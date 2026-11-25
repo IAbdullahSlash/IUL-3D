@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173c32">
+  <title>Sources and credits · Campus Atlas</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f6f7f1;color:#18352c;font:1rem/1.65 system-ui,sans-serif}
+    main{max-width:48rem;margin:auto;padding:2.5rem 1.4rem 4rem}
+    header{margin:2.2rem 0}
+    h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.055em;line-height:1.1;margin:.5rem 0}
+    h2{font-size:1.2rem;line-height:1.35;margin:0}
+    section{border-top:1px solid #c9d3c7;padding:1.4rem 0}
+    a{color:#126247;text-underline-offset:.16em}
+    a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+    p{margin:.6rem 0}
+    .links{display:flex;flex-wrap:wrap;column-gap:1.3rem;row-gap:.2rem;font-size:.94rem}
+  </style>
+</head>
+<body>
+<main>
+  <a href="./">← Campus Atlas</a>
+  <header>
+    <h1>Map sources and credits</h1>
+    <p>Integral University, Dasauli, Kursi Road, Lucknow.</p>
+  </header>
+  <section>
+    <h2>Buildings and streets</h2>
+    <p>The local dataset includes 233 building outlines and 80 road segments around the campus. It retains the Overture identifiers and uses longitude and latitude in WGS84. Sources include Overture Maps Foundation, © OpenStreetMap contributors, Google Open Buildings and Microsoft ML Building Footprints.</p>
+    <p>The extract is available under the Open Database License 1.0. Google Open Buildings and Google Research’s Open Buildings 2.5D Temporal height estimates are credited under CC BY 4.0. The upstream tiles supply remotely estimated heights for 150 outlines and modeled heights for 83.</p>
+    <div class="links"><a href="https://github.com/taqi-ai/Lucknow-LENS/blob/093755ab9fb13ad7dde968636ff3814b1432f12b/docs/3d-revamp/DATA_SOURCES.md">Lucknow Lens data credits</a><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a><a href="https://overturemaps.org/">Overture Maps Foundation</a><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div>
+  </section>
+  <section>
+    <h2>Campus landmarks and wayfinding</h2>
+    <p>Integral Campus Navigator supplies 18 community-mapped locations, including Gates 1 and 2, the mosque, academic blocks and the ground. TEDxIUL’s annotated drone photograph identifies Block C as the Central Library, Block H as the hospital, and labels Block N and the hostels. The TEDx venue guide also links the campus on Google Maps.</p>
+    <p>Entrances, walking connections and the extent of the play area are approximate. The scene depicts a public-source reconstruction. An official Phase 1 boundary, a complete building schedule and surveyed elevations are still needed to verify its coverage. Students and traffic are simulated.</p>
+    <div class="links"><a href="https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124">Integral Campus Navigator</a><a href="https://maps.app.goo.gl/z1CwZ4JQ4aJxVazMA">Campus on Google Maps</a><a href="https://www.openstreetmap.org/#map=18/26.9579/81.0001">Campus on OpenStreetMap</a></div>
+  </section>
+  <section>
+    <h2>Photography and materials</h2>
+    <p>TEDxIUL’s aerial view, façade photograph and lawn photograph informed architectural details, including white façades with blue trim, roof-mounted solar panels and the central lawn. Brick Wall 08, photographed by Amal Kumar for Poly Haven, supplies a general-purpose masonry texture. The distributed image is a resized WebP version of its diffuse map, released under CC0.</p>
+    <div class="links"><a href="https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png">Annotated campus photograph</a><a href="https://github.com/GPA95/TEDxIUL/tree/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets">More campus photographs</a><a href="https://polyhaven.com/a/brick_wall_08">Brick Wall 08</a><a href="https://polyhaven.com/license">Poly Haven license</a></div>
+  </section>
+  <section>
+    <h2>Visual references</h2>
+    <p>Hussainabad, Live and 1 km² of Indiranagar provided references for oblique neighborhood views, rooftop details, pedestrian activity and street traffic.</p>
+    <div class="links"><a href="https://lucknow-3d.vercel.app/">Hussainabad, Live</a><a href="https://indiranagar-live.vercel.app/">1 km² of Indiranagar</a></div>
+  </section>
+</main>
+</body>
+</html>

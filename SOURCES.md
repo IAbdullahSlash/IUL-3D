@@ -1,0 +1,25 @@
+# Sources and geographic accuracy
+
+[Map sources and credits](public/sources.html) is included in the published app. The model combines public geographic features, community pins, campus photographs and modeled architecture. An official Phase 1 boundary and complete block inventory remain unverified.
+
+## Site geometry
+
+`data/site-geometry.json` is a derived geographic database available under the **Open Database License 1.0**. Building footprints and roads are credited to Overture Maps Foundation, © OpenStreetMap contributors, Google Open Buildings and Microsoft ML Building Footprints. Google Open Buildings and Google Research’s Open Buildings 2.5D Temporal height estimates are credited under CC BY 4.0. [Upstream attribution](https://github.com/taqi-ai/Lucknow-LENS/blob/093755ab9fb13ad7dde968636ff3814b1432f12b/docs/3d-revamp/DATA_SOURCES.md) · [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The source is the public Lucknow Lens tile export at revision `093755ab9fb13ad7dde968636ff3814b1432f12b`. Four 500 m tiles intersect the area of interest: `tile_9_-25`, `tile_9_-24`, `tile_10_-25` and `tile_10_-24`. Upstream documents the October 2026 building and July 2026 transportation releases. We converted local metres back to WGS84 using the source projection and retained features with a vertex in the region from 80.9965° to 81.0029° E and 26.9556° to 26.9602° N. These limits include surrounding streets. [Source tiles](https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full) · [Projection](https://github.com/taqi-ai/Lucknow-LENS/blob/093755ab9fb13ad7dde968636ff3814b1432f12b/scripts/generate_overture_tiles.ts)
+
+The extract contains 233 building exteriors and 80 road segments. Coordinates use `[longitude, latitude]`. Each feature retains its upstream ID for matching and review. Tile-clipped road segments can share an ID. The tile export combines footprint providers and omits feature-specific provider names. Each building retains its upstream `heightSource` value. `gob25d` identifies 150 remotely estimated heights, and `model` identifies 83 procedural estimates. Many teaching blocks and landmarks have individually modeled elevations and façades.
+
+## Landmark positions and architectural references
+
+The 18 factual point locations in `data/destinations.geojson` are from the public student project Integral Campus Navigator. Its author describes tracing roads from OpenStreetMap. Those points identify destinations rather than surveyed entrances. The local route network, stairs, paths, play markings, stop locations and activity are modeled. [Pin inventory](https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124)
+
+The photographic references come from TEDxIUL. Its annotated aerial image labels academic blocks B, D, E and F, Central Library (Block C), Block N, Hospital (Block H), hostels, Central Canteen, Guest House and Play Ground. Visual cues include rooftop solar panels, light masonry with blue trim, central palms and lawn, a long blue canteen roof and a taller white library with red-brown roof details. These photos were viewed during development. Their pixels are not distributed with the model. [Drone photograph](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) · [Façade](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Image.png) · [Lawn](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IULawn.jpg)
+
+The TEDx venue listing identifies Dasauli, Kursi Road and embeds the Google Maps campus listing. Direct Google Maps, OSM API, Overpass, university website and live Vercel demo requests returned HTTP 403 from this build environment. Google Maps was available as a venue reference through TEDxIUL. Satellite imagery was not used to digitize the model. [Venue source](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/components/Venue.jsx#L35-L43) · [Google Maps campus link](https://maps.app.goo.gl/z1CwZ4JQ4aJxVazMA) · [OSM map](https://www.openstreetmap.org/#map=18/26.9579/81.0001)
+
+## Material and interaction references
+
+`data/media/brick-wall.webp` is a resized and converted diffuse texture from **Brick Wall 08**, Amal Kumar, Poly Haven, CC0. It represents generic brickwork. [Asset](https://polyhaven.com/a/brick_wall_08) · [CC0](https://polyhaven.com/license) · [Source download](https://github.com/zuujis-cc0/polyhaven-textures-brick-and-block/tree/071f628caa54b5012c4295617c25529fa49db21e/brick_wall_08/1k)
+
+The Hussainabad reference was inspected through the author's public repository and the Indiranagar reference through its documented screenshot. They informed the use of an oblique camera, rooftop detail and street activity. [Hussainabad, Live](https://github.com/IAbdullahSlash/Lucknow-3D) · [Indiranagar reference image](https://github.com/ummydev/awesome-claude-fable-games/blob/main/assets/covers/1-km-of-indiranagar.jpg)
