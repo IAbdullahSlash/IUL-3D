@@ -1,4 +1,5 @@
-import { places, paths } from './places.js'
+import { places, paths, projectGeo } from './places.js'
+import site from '../data/site-geometry.json' with { type: 'json' }
 
 const TAU = Math.PI * 2
 const initialHeading = -25 * Math.PI / 180
@@ -65,12 +66,28 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
   const layers = {trees:true, buildings:true, traffic:true, students:true, routes:true}
   const isRoad = p => !/walk|pedestrian|foot|trail/i.test(p.kind || '')
   const vegetation = [], random = randomGenerator(52813)
-  const intersectPath = (x,z,padding) => paths.some(p=>p.points.some((a,i)=>i && roadDistance(x,z,p.points[i-1],a) < (p.width || 5)/2+padding))
+  const occupied = new Set(places.map(p => p.footprintId).filter(Boolean))
+  const streetContext = site.roads.map(p => ({
+    points:p.line.map(point => projectGeo(...point)), width:p.width || 3, kind:p.type, name:p.name
+  }))
+  const allPaths = [...paths, ...streetContext]
+  const contextBuildings = []
+  for (const building of site.buildings) {
+    if (occupied.has(building.id)) continue
+    const ring = building.ring.map(point => projectGeo(...point))
+    const x = ring.reduce((sum, point) => sum + point[0], 0) / ring.length
+    const z = ring.reduce((sum, point) => sum + point[1], 0) / ring.length
+    if (places.some(p => contains(p,x,z,1) || ring.some(([px,pz])=>contains(p,px,pz,.3)))) continue
+    if (ring.reduce((sum,p,i)=>{ const q=ring[(i+1)%ring.length]; return sum + p[0]*q[1]-q[0]*p[1] },0)<0) ring.reverse()
+    contextBuildings.push({ring, x, z, h:clamp(building.height || 5, 3.5, 18)*.83})
+  }
+  const nearBuilding = (x,z) => contextBuildings.some(b=>hitPolygon(x,z,b.ring))
+  const intersectPath = (x,z,padding) => allPaths.some(p=>p.points.some((a,i)=>i && roadDistance(x,z,p.points[i-1],a) < (p.width || 5)/2+padding))
 
   for (let i=0;i<1800 && vegetation.length < 330;i++) {
     const x = center[0]+(random()-.5)*spanX*1.27, z = center[1]+(random()-.5)*spanZ*1.27
     const r = 1.8+random()*2.6
-    if (places.some(p=>contains(p,x,z,r+1)) || intersectPath(x,z,r+.8)) continue
+    if (nearBuilding(x,z) || places.some(p=>contains(p,x,z,r+1)) || intersectPath(x,z,r+.8)) continue
     vegetation.push({x,z,r,seed:random(),conifer:random()<.15})
   }
   // Trees planted at regular intervals along the main avenues.
@@ -81,12 +98,20 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
         const p=at(a,b,n/length), side=n%24<12?1:-1
         const offset=side*((path.width || 5)/2+3.5)
         const x=p[0]-(b[1]-a[1])/length*offset, z=p[1]+(b[0]-a[0])/length*offset
-        if (!places.some(p=>contains(p,x,z,3)) && !intersectPath(x,z,2))
+        if (!nearBuilding(x,z) && !places.some(p=>contains(p,x,z,3)) && !intersectPath(x,z,2))
           vegetation.push({x,z,r:2.7+random(),seed:random(),conifer:false})
       }
     }
   }
 
+  for(const lawn of places.filter(p=>p.kind==='garden')){
+    for(const dx of [-.38,-.17,.17,.38]){
+      for(const dz of [-.34,.34]){
+        const [x,z]=local(lawn,lawn.w*dx,lawn.d*dz)
+        vegetation.push({x,z,r:3.2,seed:random(),palm:true})
+      }
+    }
+  }
   const actors = []
   for (const path of paths) {
     const vehicle = isRoad(path), pace = vehicle?4.3:1.1
@@ -110,7 +135,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       xs.push(cos*x+sin*z); ys.push((-sin*x+cos*z)*squash)
     }
     const w=Math.max(1,Math.max(...xs)-Math.min(...xs)), h=Math.max(1,Math.max(...ys)-Math.min(...ys))
-    unit = Math.min(width*.85/w, height*.76/h)*magnification
+    unit = Math.min(width*(width<650?.98:.93)/w, height*(width<650?.76:.85)/h)*magnification
   }
 
   function projectWorld(x,z,y=0) {
@@ -166,7 +191,12 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     const outline=rect(p,0,0,w,d)
     poly(outline,0,'#a1bb82','#829b72',Math.max(.5,unit))
     if(/garden|lawn/i.test(kind)){
-      for(let i=0;i<4;i++) poly(rect(p,0,-d*.35+i*d*.23,w*.92,d*.09),.03,'#abc28c')
+      poly(rect(p,0,0,w*.96,d*.95),.01,'#8db27d')
+      poly(rect(p,0,0,w*.96,1.8),.02,'#e3d6b9')
+      poly(rect(p,0,0,1.8,d*.95),.02,'#e3d6b9')
+      disc(p.x,p.z,.08,Math.min(d,w)*.15,'#deceb1')
+      disc(p.x,p.z,.1,Math.min(d,w)*.115,'#a7bcaa')
+      disc(p.x,p.z,.18,Math.min(d,w)*.074,'#8daaa1')
       return
     }
     if(/basket|tennis|volley|badminton|court/i.test(kind)) {
@@ -180,15 +210,32 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     poly(oval(w*.49,d*.48),.1,'#b7826c')
     for(let n=0;n<4;n++){const ring=oval(w*(.485-n*.008),d*(.475-n*.008));line([...ring,ring[0]],.12,'#e1c7ae',Math.max(.4,unit*.16))}
     poly(oval(w*.453,d*.445),.13,'#9ab779')
-    for(let i=0;i<6;i++)poly(rect(p,-w*.26+i*w*.105,0,w*.052,d*.53),.14,'#a4be82')
-    if(/cricket|university ground|sports ground|^ground /i.test(kind))poly(rect(p,0,0,3.2,Math.min(21,d*.4)),.16,'#d3c295')
-    else {
-      const pitch=rect(p,0,0,w*.63,d*.53)
-      line([...pitch,pitch[0]],.2,white,Math.max(.3,unit*.22))
-      line([local(p,0,-d*.265),local(p,0,d*.265)],.2,white,Math.max(.3,unit*.22))
-      const ring=oval(Math.min(w,d)*.078,Math.min(w,d)*.078)
-      line([...ring,ring[0]],.2,white,Math.max(.3,unit*.22))
+    for(let i=-7;i<=7;i+=2){
+      const v=i*.054
+      const span=Math.sqrt(1-((Math.abs(v)+.027)/.445)**2)*w*.88
+      poly(rect(p,0,d*v,span,d*.054),.14,'#a4be82')
     }
+    const pw=Math.min(w*.55,55), pd=Math.min(d*.48,34)
+    const pitch=rect(p,0,0,pw,pd)
+    line([...pitch,pitch[0]],.19,white,Math.max(.4,unit*.23))
+    line([local(p,0,-pd/2),local(p,0,pd/2)],.19,white,Math.max(.4,unit*.23))
+    const ring=oval(pd*.16,pd*.16)
+    line([...ring,ring[0]],.19,white,Math.max(.4,unit*.23))
+    poly(rect(p,0,0,Math.min(20,w*.4),3.2),.21,'#cbbb91')
+    for(const side of [-1,1]){
+      line([local(p,side*8.6,-1.6),local(p,side*8.6,1.6)],.22,white,Math.max(.35,unit*.18))
+      const a=local(p,side*pw*.5,-2.75),b=local(p,side*pw*.5,2.75)
+      line([a,b],2.15,'#f0eddd',Math.max(.5,unit*.25))
+      for(const post of [a,b])screenPolygon([projectWorld(...post),projectWorld(...post,2.15)],null,'#f0eddd',Math.max(.5,unit*.2))
+      for(const end of [-1,1]){
+        const lamp=local(p,w*.40*side,d*.40*end)
+        screenPolygon([projectWorld(...lamp),projectWorld(...lamp,9)],null,'#778179',Math.max(.5,unit*.25))
+        prism(rect(p,w*.40*side,d*.40*end,2.4,.5),8.5,9.5,'#dddac6',['#a9ae9c','#979e91'])
+      }
+    }
+    for(let row=0;row<3;row++)prism(rect(p,0,-d*.455-row*.9,w*.27,1.3),0,.65+row*.53,'#c7c5ac',['#999f90','#a5aa99'])
+    prism(rect(p,0,-d*.46-1,w*.29,4.0),3.7,4,'#bac7b8',['#9ba69a','#a3ad9e'])
+
   }
 
   function architecture(p) {
@@ -207,8 +254,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       return
     }
     const civic = /admin|audit|mosque/i.test(p.kind)
-    const brick = /library|d-block|b-block/.test(p.kind+' '+p.id)
-    const walls=brick?['#b5856b','#d5a587']:[shade,sun]
+    const walls=/academic|library|hospital/.test(p.kind)?['#c3c4b9','#ececde']:[shade,sun]
     function wing(x,z,width,depth,height) {
       prism(rect(p,x,z,width,depth),.18,height,'#d9d1be',walls,true)
       prism(rect(p,x,z,width+.65,depth+.65),height-.22,height+.5,'#eee6d4',['#cfbca3','#daccb4'])
@@ -225,6 +271,33 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       parts.sort((a,b)=>{const u=local(p,a[0],a[1]),v=local(p,b[0],b[1]);return (v[0]-u[0])*sin+(u[1]-v[1])*cos})
       for(const part of parts)wing(...part)
     } else wing(0,0,w,d,h)
+    if(p.id==='block-b'||p.id==='block-d'){
+      for(const side of [-1,1]){
+        for(let i=-4;i<=4;i++){
+          poly(rect(p,w*i*.09,d*side*.36,w*.084,d*.135),h+1.5,'#546f92','#b5c1c6',Math.max(.35,unit*.18))
+          line([local(p,w*(i*.09-.041),d*side*.36),local(p,w*(i*.09+.041),d*side*.36)],h+1.52,'#98a7b7',Math.max(.25,unit*.14))
+        }
+      }
+    }
+    if(p.id==='library'){
+      for(const dx of [-.35,.35]){
+        const tw=w*.19, td=d*.27, z=d*.24
+        prism(rect(p,w*dx,z,tw,td),h+.5,h+3,'#e6dbc4',['#c7c4b6','#e1dfcf'])
+        for(let strip=0;strip<6;strip++){
+          const a=strip*Math.PI/6,b=(strip+1)*Math.PI/6
+          const q1=z+Math.cos(a)*td/2,q2=z+Math.cos(b)*td/2
+          const top1=h+3+Math.sin(a)*3.4,top2=h+3+Math.sin(b)*3.4
+          screenPolygon([projectWorld(...local(p,w*dx-tw/2,q1),top1),projectWorld(...local(p,w*dx+tw/2,q1),top1),
+            projectWorld(...local(p,w*dx+tw/2,q2),top2),projectWorld(...local(p,w*dx-tw/2,q2),top2)],
+            ['#96645c','#a16b60','#bc8678','#d09e90','#be8f83','#a8736a'][strip])
+        }
+      }
+    }
+    if(p.kind==='cafe'){
+      const r=rect(p,0,0,w+1.4,d+1.4),ridge1=local(p,0,-d/2-.7),ridge2=local(p,0,d/2+.7)
+      screenPolygon([projectWorld(...r[0],h+.6),projectWorld(...ridge1,h+2.65),projectWorld(...ridge2,h+2.65),projectWorld(...r[3],h+.6)],'#91c1d0')
+      screenPolygon([projectWorld(...r[1],h+.6),projectWorld(...ridge1,h+2.65),projectWorld(...ridge2,h+2.65),projectWorld(...r[2],h+.6)],'#6f9fb1')
+    }
     if(civic){
       const mosque=p.kind==='mosque'
       const [dx,dz]=local(p,0,mosque?0:d*.32)
@@ -254,6 +327,13 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       ctx.strokeStyle='#8c8068';ctx.lineWidth=Math.max(.7,r*unit*.18);ctx.beginPath();ctx.moveTo(...foot);ctx.lineTo(...top);ctx.stroke()
     }
     const [u,v]=projectWorld(x,z,r*1.86),size=r*unit
+    if(t.palm){
+      for(let j=0;j<9;j++){
+        const a=j/9*TAU+seed
+        screenPolygon([[u,v],[u+Math.cos(a-.3)*size*.79,v+Math.sin(a-.3)*size*.58-1],[u+Math.cos(a)*size*1.45,v+Math.sin(a)*size],[u+Math.cos(a+.25)*size*.8,v+Math.sin(a+.25)*size*.58]],j%2?dark:medium)
+      }
+      return
+    }
     if(t.conifer && view==='3d'){
       screenPolygon([[u,v-size*1.7],[u+size*.8,v+size*.55],[u,v+size*.8]],dark)
       screenPolygon([[u,v-size*1.7],[u-size*.83,v+size*.4],[u,v+size*.8]],medium)
@@ -285,6 +365,10 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     const meadow={x:center[0],z:center[1],rotation:0}
     poly(rect(meadow,0,0,spanX*1.1,spanZ*1.13),0,'#cbd9bc','#bdcbb1',unit*.6)
     for(const p of places)if(grass(p))ground(p)
+    for(const p of streetContext) {
+      line(p.points,.01,'#bbc1b4',Math.max(.6,(p.width+1.5)*unit))
+      line(p.points,.02,'#c8cabd',Math.max(.4,p.width*unit))
+    }
     for(const p of paths){
       const road=isRoad(p),w=p.width||4
       line(p.points,.02,road?'#a6aea1':'#b6bcab',(w+1.6)*unit)
@@ -296,7 +380,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       line(route,.11,'#f6fcdf',Math.max(5,3.2*unit));line(route,.12,'#168264',Math.max(2.6,1.7*unit),[4*unit,2.6*unit])
     }
     hitAreas=[]
-    const solids=layers.buildings?places.filter(p=>!grass(p)):[]
+    const solids=layers.buildings?places.filter(p=>!grass(p) && p.kind!=='spot'):[]
     for(const p of solids){
       const offset=(p.h||6)*.38
       const fp=rect(p,0,0,p.w,p.d).map(([x,z])=>[x+offset,z+offset*.7])
@@ -304,6 +388,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     }
     if(layers.trees)for(const t of vegetation)disc(t.x+t.r*.6,t.z+t.r*.4,.04,t.r*1.05,'rgba(76,101,69,.16)')
     const stack=solids.map(p=>({x:p.x,z:p.z,place:p}))
+    if(layers.buildings)stack.push(...contextBuildings)
     if(layers.trees)stack.push(...vegetation)
     stack.sort((a,b)=>(b.x-a.x)*sin+(a.z-b.z)*cos)
     const hit=(p,height)=>hitAreas.push({id:p.id,points:rect(p,0,0,p.w,p.d).map(([x,z])=>projectWorld(x,z,height))})
@@ -319,6 +404,8 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
           hitAreas.push({id:p.id,points:[projectWorld(...a),projectWorld(...b),projectWorld(...b,p.h),projectWorld(...a,p.h)]})
         }
         hit(p,p.h)
+      }else if(obj.ring){
+        prism(obj.ring,0,obj.h,'#d4cdbb',['#b8ac97','#c2b7a3'])
       }else tree(obj)
     }
     if(selected){
@@ -332,6 +419,20 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
   }
 
   function activity(t) {
+    if(layers.traffic){
+      for(const lot of places.filter(p=>p.kind==='parking')){
+        const paints=['#697d83','#bcaa84','#dfddd1','#8a5c51','#54737a']
+        for(let i=0;i<Math.floor(lot.w/3.6)-1;i++){
+          for(const side of [-1,1]){
+            if((i+side)%4===0)continue
+            const [x,z]=local(lot,-lot.w*.45+i*3.6,side*(lot.d/2-3))
+            const car={x,z,rotation:lot.rotation}, paint=paints[(i+side+5)%5]
+            prism(rect(car,0,0,1.8,4),.18,1,paint,['#6d786e',paint])
+            prism(rect(car,0,-.07,1.5,2.1),1,1.5,paint,['#587072','#7c8e8b'])
+          }
+        }
+      }
+    }
     for(const actor of actors){
       const {a,b,vehicle}=actor
       if(!layers[vehicle?'traffic':'students'])continue
@@ -347,16 +448,19 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       }
     }
   }
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   function frame(t){
+    raf=0
     if(!alive)return
     if(dirty || t-lastFrame>=90){
       if(dirty)paintBase()
       ctx=context;ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(backing,0,0);ctx.setTransform(ratio,0,0,ratio,0,0)
-      activity(t);lastFrame=t
+      activity(reducedMotion.matches ? 0 : t);lastFrame=t
     }
-    raf=requestAnimationFrame(frame)
+    if(!reducedMotion.matches && (layers.students || layers.traffic))raf=requestAnimationFrame(frame)
   }
   function changed(){
+    if(alive && !raf)raf=requestAnimationFrame(frame)
     camera();dirty=true
     onCameraChange({heading:(heading*180/Math.PI+360)%360,view})
   }
@@ -401,15 +505,16 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move)
   canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release)
   canvas.addEventListener('wheel',wheel,{passive:false})
+  reducedMotion.addEventListener('change',changed)
   observer.observe(host);raf=requestAnimationFrame(frame)
   return {
     focus(id){const p=places.find(p=>p.id===id);if(p){selected=id;target=[p.x,p.z];magnification=2.1;changed()}},
-    overview(){target=[...center];magnification=1;selected=null;heading=initialHeading;changed()},
-    zoom,rotate,
-    setView(value){view=value==='plan'?'plan':'3d';changed()},
+    overview(){target=[...center];magnification=1;selected=null;heading=view==='plan'?0:initialHeading;changed()},
+    zoom,rotate,north(){heading=0;changed()},
+    setView(value){view=value==='plan'?'plan':'3d';heading=view==='plan'?0:initialHeading;changed()},
     setLayer(key,enabled){layers[key]=enabled;changed()},
     setRoute(points){route=points;changed()},
     project(id){const p=places.find(p=>p.id===id);if(!p)return {x:0,y:0,visible:false};const [x,y]=projectWorld(p.x,p.z,p.h||0);return{x,y,visible:x>=0&&x<width&&y>=0&&y<height}},
-    dispose(){alive=false;cancelAnimationFrame(raf);observer.disconnect();canvas.remove()}
+    dispose(){alive=false;cancelAnimationFrame(raf);reducedMotion.removeEventListener('change',changed);observer.disconnect();canvas.remove()}
   }
 }

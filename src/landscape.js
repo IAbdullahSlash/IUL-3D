@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import source from '../data/site-geometry.json'
+import source from '../data/site-geometry.json' with { type: 'json' }
 import {randomSequence} from './model-kit.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]

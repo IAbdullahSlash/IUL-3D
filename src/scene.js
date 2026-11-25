@@ -40,7 +40,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   Object.assign(sun.shadow.camera,{left:-320,right:320,top:290,bottom:-290,near:1,far:820})
   sun.shadow.normalBias=.26;sun.shadow.bias=-.00036
   world.add(hemi,sun,sun.target)
-  const kit=modelKit(world)
+  let dirty=true
+  const markDirty=()=>{dirty=true}
+  const kit=modelKit(world,markDirty)
   const releaseLandscape=landscape(kit,world,places,paths)
   places.forEach((p,i)=>{
     kit.transformPlace(p)
@@ -56,6 +58,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   const homeCenter=new THREE.Vector3()
   let view='3d', selected=null, modeZoom=1, frame=0, previous=0, width=1,height=1, initial=true
   let movement=null,route=null,routeEnabled=true
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
+  reducedMotion.addEventListener('change',markDirty)
   const center=new THREE.Vector3()
   const pose=(target,yaw,pitch,zoom)=>{
     controls.target.copy(target)
@@ -68,6 +72,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     return {yaw:Math.atan2(dir.x,dir.z),pitch:Math.asin(dir.y/dir.length()),zoom:camera.zoom}
   }
   function report(){
+    dirty=true
     const {yaw}=cameraState()
     onCameraChange({heading:(360-THREE.MathUtils.radToDeg(yaw)+360)%360,view})
   }
@@ -113,6 +118,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   function animate(t){
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
+    if(!movement && !dirty && (reducedMotion.matches || t-previous<1000/30))return
     if(movement){
       const m=movement, progress=THREE.MathUtils.clamp((t-m.start)/510,0,1),ease=1-(1-progress)**3
       const shortest=THREE.MathUtils.euclideanModulo(m.yaw-m.from.yaw+Math.PI,Math.PI*2)-Math.PI
@@ -120,7 +126,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
       pose(center,m.from.yaw+shortest*ease,THREE.MathUtils.lerp(m.from.pitch,m.pitch,ease),THREE.MathUtils.lerp(m.from.zoom,m.zoom,ease))
       if(progress===1)movement=null
     }
-    actors.update(Math.min(.10,(t-previous)/1000));previous=t
+    if(!reducedMotion.matches)actors.update(Math.min(.10,(t-previous)/1000))
+    previous=t;dirty=false
     renderer.render(world,camera)
   }
   let down=null
@@ -145,6 +152,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     route=null
   }
   function setRoute(points){
+    dirty=true
     clearRoute()
     if(!points?.length)return
     route=new THREE.Group();route.name='Walking route'
@@ -184,6 +192,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
       requestPose(selected?controls.target:homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,camera.zoom)
     },
     setLayer(key,enabled){
+      dirty=true
       if(key==='students'||key==='traffic'){actors.setLayer(key,enabled);return}
       if(key==='routes'){routeEnabled=enabled;if(route)route.visible=enabled;return}
       kit.meshes.filter(m=>m.userData.layer===key).forEach(m=>{m.visible=enabled})
@@ -198,6 +207,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     setRoute,
     dispose(){
       cancelAnimationFrame(frame);ro.disconnect()
+      reducedMotion.removeEventListener('change',markDirty)
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
       controls.dispose();actors.dispose();clearRoute();releaseLandscape();kit.dispose()

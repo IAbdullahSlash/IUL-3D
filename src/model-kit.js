@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // Share the geometry of repeated façade panels, trees and street furniture.
-export function modelKit(scene) {
+export function modelKit(scene, onTextureLoad) {
   const geometries = {
     box: new THREE.BoxGeometry(1, 1, 1),
     cylinder: new THREE.CylinderGeometry(.5, .5, 1, 16),
@@ -13,7 +13,7 @@ export function modelKit(scene) {
     dome: new THREE.SphereGeometry(.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
   }
   const material = new THREE.MeshLambertMaterial({color: 0xffffff, flatShading: true})
-  const brickMap = new THREE.TextureLoader().load(new URL('../data/media/brick-wall.webp', import.meta.url).href)
+  const brickMap = new THREE.TextureLoader().load(new URL('../data/media/brick-wall.webp', import.meta.url).href, onTextureLoad)
   brickMap.wrapS = brickMap.wrapT = THREE.RepeatWrapping
   brickMap.colorSpace = THREE.SRGBColorSpace
   const masonry = new THREE.MeshLambertMaterial({map:brickMap})
