@@ -1,0 +1,201 @@
+// Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
+export function projectGeo(lon, lat) {
+  return [Math.round((lon - 81.00008) * 992500) / 10, Math.round((26.95803 - lat) * 1107900) / 10];
+}
+
+// Model envelopes follow the long axis of the mapped campus buildings.
+// Dimensions and entrances are interpreted from footprints and an oblique aerial.
+function place(id, name, shortName, category, kind, style, center, size, footprintId, pin, approach, description) {
+  const [x,z] = center, [w,d,h] = size;
+  const rotation = kind === 'gate' ? 1.10 : -0.466;
+  return {id,name,shortName,category,kind,style,x,z,w,d,h,rotation,footprintId,
+    lon:pin?.[0], lat:pin?.[1], approach, description};
+}
+
+export const places = [
+  place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
+    [-219, 8], [14, 45, 13], "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
+    "The western academic wing near Gate 1 and the mosque."),
+  place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
+    [-88, -48], [119, 63, 12], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
+    "A low-rise teaching complex with shaded galleries, rooftop solar panels and a central courtyard."),
+  place("block-d", "Academic Block D", "Block D", "Academic", "academic", "courtyard",
+    [-37, 86], [54, 41, 18], "1edf92fe-8cea-41e7-a33c-82a0519f0c2f", [80.999438, 26.957193], "Main avenue",
+    "A white academic wing with recessed balconies and roof-mounted solar panels beside the lawn and canteen."),
+  place("block-e", "Academic Block E", "Block E", "Academic", "academic", "lecture",
+    [27, 120], [73, 41, 19], "d0785220-9deb-45a7-8c30-43ed92888088", [81.000316, 26.957178], "Main avenue",
+    "The southern academic block overlooking the approach to the playing ground."),
+  place("block-f", "Academic Block F", "Block F", "Academic", "academic", "labs",
+    [59, 60], [76, 39, 20], "7147528d-e820-43a2-8506-997ae0901490", [81.000523, 26.95757], "Main avenue",
+    "Long galleries wrap around the teaching block between the library and the playing ground."),
+  place("library", "Central Library · Block C", "Central Library", "Academic", "library", "library",
+    [-15, 24], [51, 49, 26], "6f50f3b0-132b-4717-a203-019352ee6355", [81.000028, 26.957692], "Main avenue",
+    "Block C is the tall central library, identifiable by bands of windows and curved roof forms on the campus aerial."),
+  place("block-n", "Academic Block N", "Block N", "Academic", "academic", "lecture",
+    [16, -19], [56, 26, 24], "0cdfb3ae-6234-4c3c-9318-61b14800b840", null, "North drive",
+    "Block N appears behind the library in the campus aerial. Its footprint assignment is approximate."),
+  place("medical", "Medical Block", "Medical Block", "Academic", "academic", "medical",
+    [98, -37], [78, 27, 28], "11258567-e6bb-4e00-9276-d144aaf3ebc1", [81.001097, 26.95829], "Medical drive",
+    "The medical teaching complex is east of the library and beside Integral Hospital."),
+  place("ground", "University Ground", "University Ground", "Grounds", "ground", "oval",
+    [174, 133], [161, 162, 0.3], null, [81.001433, 26.956979], "Main avenue",
+    "The southeastern playing ground includes a cricket pitch, outfield, spectator seating and a boundary walk."),
+  place("garden", "Campus Lawn", "Campus Lawn", "Grounds", "garden", "garden",
+    [-151, 32], [53, 46, 0.2], null, [80.998544, 26.957744], "Main avenue",
+    "The landscaped lawn and palms form a gathering space between the mosque, Block B and the canteen."),
+  place("auditorium", "Central Auditorium", "Auditorium", "Amenities", "spot", "entrance",
+    [-33, 45], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
+    "A mapped auditorium destination beside the library in the central academic cluster."),
+  place("architecture", "Faculty of Architecture", "Architecture", "Academic", "spot", "entrance",
+    [50, 139], [4, 4, 0.3], null, [81.0005945, 26.9568021], "Main avenue",
+    "The mapped Faculty of Architecture, Planning and Design is in the Block E area. This stop uses the modeled block entrance."),
+  place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
+    [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
+    "The long, blue-roofed canteen sits between the lawn and Academic Block D."),
+  place("mosque", "Integral Mosque", "Mosque", "Amenities", "mosque", "mosque",
+    [-193, 24], [20, 48, 13], "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
+    "The mosque is a landmark in the western part of campus, near the lawn and Gate 1."),
+  place("gym", "Campus Gym", "Gym", "Amenities", "gym", "gym",
+    [24, -72], [23, 11, 6], "a2652029-6fd4-4f82-a2da-11ed28afd7fa", [81.000277, 26.958642], "Medical drive",
+    "A small campus gym beside the northern parking area."),
+  place("opd", "OPD Building", "Outpatient Dept.", "Amenities", "hospital", "clinical",
+    [77, 20], [76, 36, 19], "d1185b45-fda1-479d-bb49-18e5de997f01", [81.000833, 26.957721], "North drive",
+    "The outpatient department is beside Block F and the medical campus drive."),
+  place("hospital", "Integral Hospital · Block H", "Integral Hospital", "Amenities", "hospital", "clinical",
+    [241, 16], [126, 42, 23], "6d3217c1-0813-4f19-8f37-b3341ec96eaf", [81.002097, 26.958187], "Hospital approach",
+    "The main hospital occupies Block H, east of the medical teaching complex."),
+  place("parking", "University Parking", "Parking", "Access", "parking", "parking",
+    [3, -89], [45, 19, 0.2], null, [81.00015, 26.95882774298993], "Medical drive",
+    "The parking area sits just inside the northern part of campus near Gate 2."),
+  place("gate", "Gate 1", "Gate 1", "Access", "gate", "gate",
+    [-202.5, -38], [16, 5, 6], null, [80.99804, 26.958337], "Main avenue",
+    "The western entrance opens from Kursi Road to the lawn and main academic avenue."),
+  place("gate-2", "Gate 2", "Gate 2", "Access", "gate", "gate",
+    [-111.5, -124], [17, 5, 7], null, [80.998957, 26.959177], "Medical drive",
+    "The northwestern entrance leads to the medical drive, gym and university parking."),
+];
+
+export const placeById = new Map(places.map(item => [item.id,item]));
+const lane = (name,kind,width,points) => ({name,kind,width,points});
+
+// Projected centerlines from the local Overture extract, joined at tile seams.
+export const paths = [
+  lane("Kursi Road", "external", 12, [[-330.3, 107.5], [-304.7, 71.2], [-267.8, 29.1], [-266.2, 27.3], [-257.3, 17.1], [-254.1, 13.8], [-204.2, -38.8], [-140.0, -106.3], [-128.5, -119.2], [-120.3, -128.3], [-96.9, -154.4], [-78.7, -174.8], [-59.2, -194.9]]),
+  lane("Main avenue", "drive", 6.5, [[-204.2, -38.8], [-126.1, 4.5], [-81.4, 29.1], [-65.9, 37.6], [-0.4, 71.0], [31.3, 86.3], [69.6, 104.9], [85.7, 112.4], [91.1, 114.9], [122.8, 46.9], [132.4, 29.1], [138.8, 17.2], [140.5, 14.0], [144.2, 7.1], [149.1, -2.0], [158.5, -19.4], [179.9, -67.8]]),
+  lane("Medical drive", "drive", 5, [[-127.5, -132.3], [-120.3, -128.3], [-2.9, -68.2], [31.3, -50.7], [144.2, 7.1]]),
+  lane("North drive", "drive", 5, [[-135.4, -124.0], [-128.5, -119.2], [-8.4, -57.9], [31.3, -37.6], [138.8, 17.2]]),
+  lane("Link road", "walk", 3, [[-2.9, -68.2], [-8.4, -57.9]]),
+  lane("South approach", "drive", 5, [[-262.4, 29.1], [-228.9, 44.6], [-215.5, 50.9], [-187.8, 63.8], [-109.3, 101.2], [-64.6, 119.9], [-38.0, 131.1], [29.6, 168.7], [31.3, 169.9], [98.1, 218.0], [110.3, 229.1]]),
+  lane("Ground perimeter", "walk", 4, [[140.5, 14.0], [170.3, 29.1], [197.2, 42.7], [292.7, 90.8], [243.2, 192.2], [213.6, 253.5], [56.0, 173.5], [85.7, 112.4]]),
+  lane("Hospital approach", "drive", 5, [[149.1, -2.0], [194.4, 21.2], [195.5, 29.1], [197.2, 42.7]]),
+  lane('West walk','walk',3.2,[[-204.2,-38.8],[-156,-13],[-169,14],[-185,50],[-190,59],[-187.8,63.8]]),
+  lane('Library walk','walk',3.4,[[-65.9,37.6],[-55,17],[-35,-18],[-20,-48],[-8.4,-57.9]]),
+  lane('Medical footpath','walk',3,[[138.8,17.2],[140.5,14],[144.2,7.1]]),
+];
+
+function nearestPoint(target, path) {
+  let bestDistance = Infinity, best;
+  for (let i=1; i<path.points.length; i++) {
+    const a = path.points[i-1], b = path.points[i];
+    const dx = b[0]-a[0], dz = b[1]-a[1], length2 = dx*dx+dz*dz;
+    if (!length2) continue;
+    const t = Math.max(0,Math.min(1,((target[0]-a[0])*dx+(target[1]-a[1])*dz)/length2));
+    const point = [a[0]+t*dx, a[1]+t*dz], distance = Math.hypot(point[0]-target[0],point[1]-target[1]);
+    if (distance < bestDistance) { bestDistance=distance; best=point; }
+  }
+  return best;
+}
+for (const item of places) {
+  const path = paths.find(p => p.name === item.approach);
+  const roadPoint = nearestPoint([item.x,item.z],path);
+  const dx = roadPoint[0]-item.x, dz = roadPoint[1]-item.z;
+  const c = Math.cos(item.rotation), s = Math.sin(item.rotation);
+  const u = dx*c-dz*s, v = dx*s+dz*c;
+  const scale = Math.min(1,(item.w/2)/Math.abs(u),(item.d/2)/Math.abs(v));
+  item.entrance = [item.x+dx*scale,item.z+dz*scale];
+  if (item.id === 'architecture') item.entrance = [...placeById.get('block-e').entrance];
+  if (Math.hypot(item.entrance[0]-roadPoint[0],item.entrance[1]-roadPoint[1])>0.01 && item.id !== 'architecture') {
+    paths.push(lane(item.shortName+' approach','walk',2.8,[roadPoint,item.entrance]));
+  }
+}
+
+// Split paths at every shared point and junction so modeled walkways and
+// the routing graph always refer to the same geometry.
+const key = p => p.map(n => Math.round(n * 1000) / 1000).join(',');
+const dist = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+const graph = new Map();
+const cross = (a,b) => a[0]*b[1] - a[1]*b[0];
+const minus = (a,b) => [a[0]-b[0],a[1]-b[1]];
+const segments = paths.flatMap(path => path.points.slice(1).map((b,i) => ({
+  a: path.points[i], b, path,
+})));
+const candidates = [...paths.flatMap(path => path.points), ...places.map(p => p.entrance)];
+for (let i=0; i<segments.length; i++) {
+  const first = segments[i], r = minus(first.b,first.a);
+  for (const second of segments.slice(i+1)) {
+    const s = minus(second.b,second.a), denominator = cross(r,s);
+    if (!denominator) continue;
+    const gap = minus(second.a,first.a);
+    const t = cross(gap,s)/denominator, u = cross(gap,r)/denominator;
+    if (t>=0 && t<=1 && u>=0 && u<=1) candidates.push([first.a[0]+r[0]*t, first.a[1]+r[1]*t]);
+  }
+}
+function link(a,b,name) {
+  const start = key(a), end = key(b);
+  if (!graph.has(start)) graph.set(start,[]);
+  graph.get(start).push({ to:end, distance:dist(a,b), name });
+}
+for (const segment of segments) {
+  const {a,b,path} = segment;
+  if (path.kind === 'external') continue;
+  const length = dist(a,b);
+  const splitPoints = [...new Map(candidates.filter(p => Math.abs(dist(a,p)+dist(p,b)-length)<1e-6).map(p => [key(p),p])).values()]
+    .sort((p,q) => dist(a,p)-dist(a,q));
+  for (let i=1; i<splitPoints.length; i++) {
+    link(splitPoints[i-1], splitPoints[i], path.name);
+    link(splitPoints[i], splitPoints[i-1], path.name);
+  }
+}
+
+/** The shortest pedestrian path between two modeled entrances. */
+export function getRoute(fromId, toId) {
+  const from = placeById.get(fromId), to = placeById.get(toId);
+  if (!from || !to) return null;
+  const start = key(from.entrance), finish = key(to.entrance);
+  if (start === finish) return {points:[from.entrance],distance:0,steps:[`You are at ${to.name}.`]};
+  const unvisited = new Set(graph.keys()), distances = new Map([[start,0]]), previous = new Map();
+  while (unvisited.size) {
+    let nearest, best = Infinity;
+    for (const node of unvisited) {
+      const cost = distances.get(node) ?? Infinity;
+      if (cost < best) { nearest = node; best = cost; }
+    }
+    if (!nearest || nearest === finish) break;
+    unvisited.delete(nearest);
+    for (const edge of graph.get(nearest)) {
+      const cost = best + edge.distance;
+      if (cost < (distances.get(edge.to) ?? Infinity)) {
+        distances.set(edge.to,cost);
+        previous.set(edge.to,{ node:nearest, name:edge.name, distance:edge.distance });
+      }
+    }
+  }
+  if (!previous.has(finish)) return null;
+  const nodes = [finish], legs = [];
+  let current = finish;
+  while (current !== start) {
+    const step = previous.get(current);
+    nodes.unshift(step.node);
+    legs.unshift(step);
+    current = step.node;
+  }
+  const points = nodes.map(node => node.split(',').map(Number));
+  const instructions = [];
+  for (const leg of legs) {
+    if (instructions.at(-1)?.name === leg.name) instructions.at(-1).length += leg.distance;
+    else instructions.push({name:leg.name,length:leg.distance});
+  }
+  const steps = instructions.map(leg => `Follow ${leg.name} for ${Math.round(leg.length)} m.`);
+  steps.push(`Arrive at ${to.name}.`);
+  return {points, distance:Math.round(distances.get(finish)), steps};
+}
