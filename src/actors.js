@@ -1,0 +1,296 @@
+import * as THREE from 'three';
+
+const GROUND = 0.24;
+const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
+const SKIN = [0xbc8561, 0x986349, 0xce976e, 0x86593f];
+const PAINT = [0xe6dfce, 0xc55d4a, 0x829da3, 0xece8d9, 0xafb4a8, 0x4b6774, 0xc5a668];
+const RUBBER = 0x303333;
+const GLASS = 0x587781;
+const HAIR = 0x37302b;
+
+function transform(x, y, z, w, h, d) {
+  const matrix = new THREE.Matrix4().makeScale(w, h, d);
+  matrix.setPosition(x, y, z);
+  return matrix;
+}
+
+// Every figure shares these instanced meshes, including figures with different clothes and poses.
+function batchActors(scene, actors) {
+  const group = new THREE.Group();
+  const geometry = {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    round: new THREE.SphereGeometry(0.5, 8, 6),
+    wheel: new THREE.CylinderGeometry(0.5, 0.5, 1, 10).rotateZ(Math.PI / 2),
+  };
+  const surface = new THREE.MeshStandardMaterial({ roughness: 0.87, metalness: 0.03 });
+  const counts = { box: 0, round: 0, wheel: 0 };
+  for (const actor of actors) {
+    for (const part of actor.parts) part.index = counts[part.shape]++;
+  }
+  const batches = {};
+  for (const shape of Object.keys(counts)) {
+    if (!counts[shape]) continue;
+    const batch = new THREE.InstancedMesh(geometry[shape], surface, counts[shape]);
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    batch.frustumCulled = false;
+    batch.castShadow = true;
+    batch.receiveShadow = true;
+    group.add(batch);
+    batches[shape] = batch;
+  }
+  const color = new THREE.Color();
+  for (const actor of actors) {
+    for (const part of actor.parts) batches[part.shape].setColorAt(part.index, color.setHex(part.color));
+  }
+  scene.add(group);
+
+  const base = new THREE.Matrix4();
+  const joint = new THREE.Matrix4();
+  const world = new THREE.Matrix4();
+  let initial = true;
+  return {
+    group,
+    update(time) {
+      if (!group.visible) return;
+      for (const actor of actors) {
+        if (actor.parked && !initial) continue;
+        actor.locate(time);
+        base.makeRotationY(actor.yaw);
+        base.setPosition(actor.x, GROUND + actor.bob, actor.z);
+        for (const part of actor.parts) {
+          if (part.limb) {
+            const angle = actor.swing * part.limb.sign;
+            joint.makeRotationX(angle);
+            joint.setPosition(part.limb.x, part.limb.y, part.limb.z);
+            world.multiplyMatrices(base, joint).multiply(part.matrix);
+          } else {
+            world.multiplyMatrices(base, part.matrix);
+          }
+          batches[part.shape].setMatrixAt(part.index, world);
+        }
+      }
+      for (const batch of Object.values(batches)) batch.instanceMatrix.needsUpdate = true;
+      initial = false;
+    },
+    dispose() {
+      scene.remove(group);
+      for (const batch of Object.values(batches)) batch.dispose();
+      for (const shape of Object.values(geometry)) shape.dispose();
+      surface.dispose();
+    },
+  };
+}
+
+function addPart(parts, shape, color, x, y, z, w, h, d, limb) {
+  parts.push({ shape, color, matrix: transform(x, y, z, w, h, d), limb });
+}
+
+function student(index) {
+  const parts = [];
+  const shirt = BROAD_COLORS[index % BROAD_COLORS.length];
+  const skin = SKIN[index % SKIN.length];
+  const pants = index % 3 === 0 ? 0x5b6158 : 0x444d59;
+  const backpack = [0x635448, 0x456761, 0x834b41][index % 3];
+  const add = (shape, color, ...args) => addPart(parts, shape, color, ...args);
+  add('box', shirt, 0, 1.08, 0, 0.42, 0.55, 0.27);
+  add('round', skin, 0, 1.54, 0, 0.31, 0.38, 0.3);
+  add('round', HAIR, 0, 1.65, -0.025, 0.32, 0.21, 0.31);
+  if (index % 4 === 0) add('round', HAIR, 0, 1.48, -0.15, 0.2, 0.31, 0.15);
+  if (index % 4 !== 1) {
+    add('box', backpack, 0, 1.06, -0.19, 0.31, 0.38, 0.15);
+    for (const x of [-0.13, 0.13]) add('box', backpack, x, 1.17, 0.139, 0.037, 0.3, 0.025);
+  }
+  for (const side of [-1, 1]) {
+    const leg = { x: side * 0.105, y: 0.84, z: 0, sign: side };
+    const arm = { x: side * 0.25, y: 1.29, z: 0, sign: -side * 0.8 };
+    add('box', pants, 0, -0.37, 0, 0.155, 0.73, 0.18, leg);
+    add('box', RUBBER, 0, -0.765, 0.045, 0.17, 0.12, 0.29, leg);
+    add('box', shirt, 0, -0.12, 0, 0.135, 0.24, 0.155, arm);
+    add('box', skin, 0, -0.34, 0.01, 0.099, 0.24, 0.12, arm);
+  }
+  return parts;
+}
+
+function vehicle(type, index) {
+  const parts = [];
+  const box = (color, ...args) => addPart(parts, 'box', color, ...args);
+  const wheel = (x, z, radius) => addPart(parts, 'wheel', RUBBER, x, radius, z, 0.18, radius * 2, radius * 2);
+  const coach = type === 'bus';
+  const auto = type === 'auto';
+  const w = coach ? 2.45 : auto ? 1.38 : 1.8;
+  const l = coach ? 8.2 : auto ? 2.75 : 4.25;
+  const paint = coach ? 0xe2b453 : auto ? 0x438461 : PAINT[index % PAINT.length];
+  const radius = coach ? 0.44 : auto ? 0.24 : 0.32;
+  const zAxle = l * 0.325;
+  const bumper = 0x626b68;
+  if (auto) {
+    box(paint, 0, 0.62, 0, w, 0.52, l * 0.84);
+    box(0xd89f42, 0, 1.65, -0.11, w + 0.06, 0.14, l * 0.78);
+    box(0xcda645, 0, 1.2, l * 0.32, w * 0.85, 0.77, 0.09);
+    box(GLASS, 0, 1.28, l * 0.345, w * 0.68, 0.46, 0.045);
+    box(0x62594a, 0, 0.99, -l * 0.31, w * 0.91, 0.25, 0.2);
+    for (const side of [-1, 1]) {
+      box(0x504c42, side * w * 0.45, 1.22, -l * 0.35, 0.06, 0.86, 0.09);
+    }
+    wheel(0, zAxle, radius);
+  } else if (coach) {
+    box(paint, 0, 1.45, 0, w, 1.95, l);
+    box(0xf0db9b, 0, 2.48, 0, w + 0.03, 0.19, l - 0.06);
+    box(GLASS, 0, 1.89, l / 2 + 0.01, w * 0.88, 0.89, 0.04);
+    box(GLASS, 0, 1.9, -l / 2 - 0.01, w * 0.78, 0.73, 0.04);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) box(GLASS, side * (w / 2 + 0.015), 1.9, -3.23 + i * 1.07, 0.04, 0.81, 0.92);
+      box(0xb96d44, side * (w / 2 + 0.018), 0.98, 0, 0.045, 0.13, l - 0.12);
+    }
+    box(0xb9b39f, 0, 2.67, -0.8, 1.25, 0.18, 1.65);
+  } else {
+    box(paint, 0, 0.68, 0, w, 0.66, l);
+    box(GLASS, 0, 1.15, -0.15, w - 0.2, 0.53, l * 0.55);
+    box(paint, 0, 1.447, -0.21, w - 0.25, 0.12, l * 0.405);
+    for (const side of [-1, 1]) {
+      box(0x535b5c, side * (w / 2 - 0.08), 1.16, -0.08, 0.04, 0.47, 0.08);
+      box(paint, side * (w / 2 + 0.07), 1.02, 0.7, 0.17, 0.12, 0.22);
+    }
+  }
+  const lampY = coach ? 0.95 : 0.7;
+  const nose = auto ? l * 0.425 : l / 2 + 0.012;
+  for (const side of [-1, 1]) {
+    wheel(side * w * 0.474, -zAxle, radius);
+    if (!auto) wheel(side * w * 0.474, zAxle, radius);
+    box(0xf4e8c0, side * w * 0.32, lampY, nose, w * 0.18, 0.13, 0.05);
+    box(0xc5574d, side * w * 0.33, lampY, -nose, w * 0.15, 0.13, 0.05);
+  }
+  box(bumper, 0, coach ? 0.63 : 0.44, nose, w * 0.88, 0.13, 0.08);
+  return parts;
+}
+
+// Distances are in metres. A single polyline handles both directions without a visible
+// teleport when an actor reaches a path end. Curbs and opposing lanes use opposite offsets.
+function track(points) {
+  const segments = [];
+  let length = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [x, z] = points[i - 1];
+    const dx = points[i][0] - x;
+    const dz = points[i][1] - z;
+    const size = Math.hypot(dx, dz);
+    if (size < 0.01) continue;
+    segments.push({ x, z, dx: dx / size, dz: dz / size, start: length, size });
+    length += size;
+  }
+  return {
+    length,
+    place(actor, distance, offset, heading = 1) {
+      if (!segments.length) return;
+      const s = segments.find(segment => distance <= segment.start + segment.size) || segments.at(-1);
+      const along = Math.max(0, Math.min(s.size, distance - s.start));
+      actor.x = s.x + s.dx * along + s.dz * offset;
+      actor.z = s.z + s.dz * along - s.dx * offset;
+      actor.yaw = Math.atan2(s.dx * heading, s.dz * heading);
+    },
+  };
+}
+
+function mobile(parts, lane, start, speed, offset, walker, seed) {
+  return {
+    parts, x: 0, z: 0, yaw: 0, swing: 0, bob: 0,
+    locate(time) {
+      const inset = walker ? 0 : Math.min(6, lane.length * 0.12);
+      const straight = lane.length - inset * 2;
+      const arc = walker ? 0 : offset * Math.PI;
+      const lap = (straight + arc) * 2;
+      const travel = (start * lap + speed * time) % lap;
+      const heading = travel < straight + arc ? 1 : -1;
+      const leg = heading === 1 ? travel : travel - straight - arc;
+      const along = Math.min(straight, leg);
+      const station = heading === 1 ? inset + along : lane.length - inset - along;
+      const angle = leg > straight && arc ? (leg - straight) / offset : 0;
+      lane.place(this, station, walker ? offset : heading * offset * Math.cos(angle), heading);
+      if (angle) {
+        const forward = offset * Math.sin(angle);
+        this.x += Math.sin(this.yaw) * forward;
+        this.z += Math.cos(this.yaw) * forward;
+        this.yaw -= angle;
+      }
+      if (walker) {
+        const phase = speed * time * 5.2 + seed;
+        this.swing = Math.sin(phase) * 0.41;
+        this.bob = 0.035 * Math.abs(Math.cos(phase));
+      }
+    },
+  };
+}
+
+function stopped(parts, x, z, yaw) {
+  return { parts, x, z, yaw, parked: true, bob: 0, swing: 0, locate() {} };
+}
+
+export function createActors(scene, { paths, places }) {
+  const pedestrians = [];
+  const vehicles = [];
+  for (const path of paths) {
+    const lane = track(path.points);
+    if (lane.length < 9) continue;
+    const external = path.kind === 'external';
+    const roadway = external || path.kind === 'drive';
+    const count = Math.min(12, Math.max(1, Math.round(lane.length / (external ? 52 : 34))));
+    for (let i = 0; i < count; i++) {
+      const k = pedestrians.length;
+      const side = k % 2 ? 1 : -1;
+      const offset = side * (roadway ? path.width * 0.5 - 0.38 : Math.min(path.width * 0.22, 0.65));
+      const phase = ((i + 0.34 + (k % 5) * 0.09) / count + (k % 2) * 0.5) % 1;
+      pedestrians.push(mobile(student(k), lane, phase, 0.95 + 0.09 * (k % 5), offset, true, k));
+    }
+    if (!roadway || lane.length < 34 || path.width < 5.5) continue;
+    const trafficCount = Math.min(10, Math.max(1, Math.round(lane.length / (external ? 33 : 74))));
+    for (let i = 0; i < trafficCount; i++) {
+      const k = vehicles.length;
+      const type = external && i % 7 === 0 ? 'bus' : k % 4 === 1 ? 'auto' : 'car';
+      vehicles.push(mobile(vehicle(type, k), lane, (i + 0.26) / trafficCount, external ? 6.8 : 2.8, path.width * 0.215, false, k));
+    }
+    if (external && lane.length > 90 && path.width >= 10) {
+      for (const [i, fraction] of [0.19, 0.74].entries()) {
+        const actor = stopped(vehicle(i ? 'auto' : 'car', i + 3), 0, 0, 0);
+        lane.place(actor, lane.length * fraction, path.width * 0.5 - 1.28);
+        vehicles.push(actor);
+      }
+    }
+  }
+
+  const lot = places.find(place => place.id === 'parking');
+  if (lot) {
+    const columns = Math.floor((lot.w - 2) / 3.2);
+    const bay = (lot.w - 2) / Math.max(1, columns);
+    for (let i = 0; i < columns; i++) {
+      for (const side of [-1, 1]) {
+        if ((i + side + 1) % 4 === 1) continue;
+        const k = vehicles.length;
+        const x = lot.x - lot.w / 2 + 1 + (i + 0.5) * bay;
+        const z = lot.z + side * (lot.d / 2 - 3.2);
+        vehicles.push(stopped(vehicle('car', k), x, z, side === -1 ? Math.PI : 0));
+      }
+    }
+  }
+  const students = batchActors(scene, pedestrians);
+  const traffic = batchActors(scene, vehicles);
+  students.group.name = 'Students';
+  traffic.group.name = 'Traffic';
+  let time = 0;
+  students.update(time);
+  traffic.update(time);
+  return {
+    update(deltaSeconds) {
+      time += Math.max(0, Math.min(0.12, deltaSeconds));
+      students.update(time);
+      traffic.update(time);
+    },
+    setLayer(key, enabled) {
+      if (key === 'students') students.group.visible = enabled;
+      if (key === 'traffic' || key === 'vehicles') traffic.group.visible = enabled;
+    },
+    dispose() {
+      students.dispose();
+      traffic.dispose();
+    },
+  };
+}
