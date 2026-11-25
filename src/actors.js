@@ -33,7 +33,8 @@ function batchActors(scene, actors) {
     const batch = new THREE.InstancedMesh(geometry[shape], surface, counts[shape]);
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     batch.frustumCulled = false;
-    batch.castShadow = true;
+    // The terrain uses a baked shadow map. Moving agents receive its shadows.
+    batch.castShadow = false;
     batch.receiveShadow = true;
     group.add(batch);
     batches[shape] = batch;
@@ -259,15 +260,19 @@ export function createActors(scene, { paths, places }) {
 
   const lot = places.find(place => place.id === 'parking');
   if (lot) {
-    const columns = Math.floor((lot.w - 2) / 3.2);
-    const bay = (lot.w - 2) / Math.max(1, columns);
+    const bay = 3.05; // spacing between the parking-lot stripes
+    const columns = Math.floor((lot.w - 2) / bay);
+    const yaw = lot.rotation || 0;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
     for (let i = 0; i < columns; i++) {
       for (const side of [-1, 1]) {
         if ((i + side + 1) % 4 === 1) continue;
         const k = vehicles.length;
-        const x = lot.x - lot.w / 2 + 1 + (i + 0.5) * bay;
-        const z = lot.z + side * (lot.d / 2 - 3.2);
-        vehicles.push(stopped(vehicle('car', k), x, z, side === -1 ? Math.PI : 0));
+        const dx = -lot.w / 2 + 1 + (i + 0.5) * bay;
+        const dz = side * (lot.d / 2 - 3.2);
+        const x = lot.x + c * dx + s * dz;
+        const z = lot.z - s * dx + c * dz;
+        vehicles.push(stopped(vehicle('car', k), x, z, yaw + (side === -1 ? Math.PI : 0)));
       }
     }
   }
