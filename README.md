@@ -1,6 +1,6 @@
 # Integral University Campus Atlas
 
-An interactive 3D model of the Phase 1 campus in Lucknow. Search 20 destinations, select a building directly on the map, or plan a walk between campus entrances. The atlas runs from local assets and requires no map API key.
+An interactive 3D model of the Phase 1 campus in Lucknow. Search 20 mapped destinations and the departments and offices directory, select a building on the map, or plan a walk between campus entrances. The atlas runs from local assets and requires no map API key.
 
 ![Campus overview](docs/campus-overview.png)
 
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Drag to orbit the 3D view, right-drag to pan, and scroll or pinch to zoom. Switch to **2D** for a plan view. On small screens, **Campus directory** opens the place list. The app provides an illustrated canvas view for devices without WebGL 2.
+Drag to orbit the 3D view, right-drag to pan, and scroll or pinch to zoom. Switch to **2D** for a plan view. Select a landmark to open its façade or roof view. The library also has an atrium section. On small screens, **Campus directory** opens the place list. The app provides an illustrated canvas view for devices without WebGL 2.
 
 ```sh
 npm test          # Check all 400 origin–destination combinations
@@ -27,8 +27,8 @@ npm run preview  # Serve the production build locally
 
 ## Coverage and sources
 
-The model includes academic Blocks A–F and N, Central Library (Block C), the medical block, Integral Hospital (Block H), the university ground, lawn, mosque, canteen, parking, two gates and other mapped spots. The ground has a cricket pitch and outfield, modeled markings and spectator seating. Simulated students follow walking paths. Vehicles move along campus drives and Kursi Road, with additional vehicles parked in marked bays and at roadside stops.
+The model includes academic Blocks A–F and N, Central Library (Block C), the medical block, Integral Hospital (Block H), the university ground, lawn, mosque, canteen, parking, two gates and other mapped spots. The grass playing ground includes a cricket wicket, an open outfield and a row of flags along the frontage. Simulated students follow walking paths. Vehicles move along campus drives and Kursi Road, with additional vehicles parked in marked bays and at roadside stops.
 
-The reconstruction uses an Overture/OSM-derived map extract, campus destination coordinates and labeled aerial photography. The official Phase 1 boundary and full block schedule remain unverified. Elevations, individual façades, entrances, play markings and walking times are estimates. See [sources, photographs and licensing](SOURCES.md).
+The reconstruction uses an Overture/OSM-derived map extract, campus destination coordinates, a labeled aerial, ground-level photos and two university-branded films. The displayed campus extent retains the gate frontage on Kursi Road. Building heights, room positions, site boundary and walking distances remain approximate. Directory entries link to the published source for the name or location. [Sources, photographs and licensing](SOURCES.md)
 
 The directory and walking graph live in [places.js](src/places.js). The [geographic extract](data/site-geometry.json) contains the surrounding outlines and road segments in WGS84 longitude and latitude. Local model axes point east (+X), up (+Y) and south (+Z).
