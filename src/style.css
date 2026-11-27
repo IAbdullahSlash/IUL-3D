@@ -1030,3 +1030,115 @@ dialog::backdrop {
 .modal-body p.export-status {
   font-size: 12px;
 }
+
+.directory-link,
+.directory-back,
+.ref-link,
+.inspection {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.directory-link {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 0 1px 11px;
+  border-bottom: 1px solid var(--line);
+  color: #355d45;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.directory-link svg:last-child {
+  margin-left: auto;
+}
+.directory-back {
+  padding: 0;
+  margin-top: 12px;
+  color: var(--green);
+  font-size: 12px;
+}
+.building-info {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 18px;
+}
+.building-info h2 {
+  font-size: 14px;
+  margin: 0 0 9px;
+  letter-spacing: -0.2px;
+}
+.unit-entry strong,
+.ref-link {
+  font-size: 12px;
+}
+.unit-entry p,
+.location-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #5e6c61;
+}
+.ref-link {
+  padding: 5px 0;
+  justify-content: space-between;
+  color: #32694c;
+  text-decoration: none;
+}
+.ref-link:hover,
+.directory-link:hover,
+.directory-back:hover {
+  text-decoration: underline;
+}
+.inspection {
+  margin: -8px 0 18px;
+  flex-wrap: wrap;
+  color: #617066;
+  font-size: 12px;
+}
+.inspection button {
+  border: 1px solid #d3dfd3;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #385c43;
+}
+.inspection button[aria-pressed='true'] {
+  background: #e4eede;
+  border-color: #84a48d;
+}
+.unit-entry + .unit-entry {
+  margin-top: 8px;
+}
+.inspection-bar {
+  position: absolute;
+  bottom: 52px;
+  left: 20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid #d2ded2;
+  border-radius: 7px;
+  background: #fffffff5;
+  color: #4c5d51;
+  box-shadow: 0 3px 13px #233c2815;
+  font-size: 11px;
+}
+.inspection-bar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: #e4eede;
+  border-radius: 4px;
+  color: #2a573e;
+  font-size: 11px;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .inspection-bar {
+    left: 13px;
+    bottom: 90px;
+  }
+}

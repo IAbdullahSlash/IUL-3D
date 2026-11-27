@@ -5,6 +5,8 @@ import '@fontsource/dm-sans/latin-700.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 import { icon } from './icons.js'
+import { buildingProfiles, universityUnits } from './campus-directory.js'
+import { facadeViews } from './campus-signs.js'
 import { places, getRoute } from './places.js'
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
@@ -40,6 +42,25 @@ const ordered = [
   ...defaultOrder.map(byId).filter(Boolean),
   ...places.filter((p) => !defaultOrder.includes(p.id)),
 ]
+const units = [
+  ...Object.entries(buildingProfiles).flatMap(([placeId, profile]) =>
+    profile.units.map((unit) => ({ ...unit, placeId })),
+  ),
+  ...universityUnits,
+].sort((a, b) => a.name.localeCompare(b.name))
+const inspectionNames = {
+  facade: 'Façade',
+  roof: 'Roof',
+  atrium: 'Atrium section',
+}
+const searchText = (value) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[’']/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
 const cats = {
   Academic: { color: 'blue', icon: 'university' },
   Grounds: { color: 'green', icon: 'trees' },
@@ -75,6 +96,8 @@ const state = {
   filter: 'All',
   query: '',
   selected: null,
+  unit: null,
+  inspection: null,
   view: '3d',
   from: byId('gate')?.id || places[0].id,
   to: byId('block-a')?.id || places[1].id,
@@ -103,6 +126,10 @@ $('#app').innerHTML = `<header class="topbar">
       <button class="layer-button" data-action="layers" aria-expanded="false">${icon('layers', 16)}<span>Layers</span>${icon('chevron-down', 13)}</button></div>
     </div>
     <div id="layer-panel" class="popover" hidden></div>
+    <div id="inspection-bar" class="inspection-bar" hidden>
+      <button data-action="fit">${icon('arrow-left', 15)} Campus overview</button>
+      <span></span>
+    </div>
     <div class="compass-wrap"><button data-action="north" class="compass" aria-label="Reset map orientation" title="Reset map orientation"><small>N</small><svg class="needle" width="23" height="26" viewBox="0 0 24 28"><path fill="#245c49" d="m12 1 6 21-6-4z"/><path fill="#9cae9d" d="m12 1-6 21 6-4z"/></svg></button></div>
     <div class="map-tools"><div class="tool-stack">${tool('zoom-in', 'plus', 'Zoom in')}${tool('zoom-out', 'minus', 'Zoom out')}</div>${tool('fit', 'maximize', 'Fit campus to view')}</div>
     <div class="map-bottom"><button class="credit" data-action="about">${icon('info', 13)} © OpenStreetMap · Overture</button><div class="gesture">${icon('hand', 14)}<span>Drag to orbit</span><i></i>Scroll to zoom</div></div>
@@ -128,42 +155,107 @@ function row(p) {
   return `<button class="place-row" data-place="${esc(p.id)}"><span class="place-icon ${meta(p).color}">${icon(poiIcon(p), 19)}</span><span class="row-copy"><strong>${esc(p.name)}</strong><small>${esc(text)}</small></span>${icon('chevron-right', 15)}</button>`
 }
 function filteredPlaces() {
-  const q = state.query.toLowerCase().trim()
+  const q = searchText(state.query)
   return ordered.filter(
     (p) =>
       (state.page !== 'saved' || saved.has(p.id)) &&
       (state.filter === 'All' ||
         (state.filter === 'Blocks' ? isBlock(p) : !isBlock(p))) &&
-      [
-        p.name,
-        p.shortName,
-        p.category,
-        p.name.replace(/Block ([A-Z])\b/, '$1 Block'),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
+      searchText(
+        [
+          p.name,
+          p.shortName,
+          p.category,
+          ...(buildingProfiles[p.id]?.aliases || []),
+          p.name.replace(/Block ([A-Z])\b/, '$1 Block'),
+        ].join(' '),
+      ).includes(q),
   )
 }
+function unitRow(unit) {
+  const place = byId(unit.placeId)
+  return `<button class="place-row" data-unit="${units.indexOf(unit)}"><span class="place-icon ${place ? 'blue' : 'amber'}">${icon('building-2', 19)}</span><span class="row-copy"><strong>${esc(unit.name)}</strong><small>${place ? esc(place.name) : 'University directory'}</small></span>${icon('chevron-right', 15)}</button>`
+}
 function results() {
-  const matches = filteredPlaces()
+  const q = searchText(state.query)
+  const departmentPage = state.page === 'units'
+  const matches = departmentPage ? [] : filteredPlaces()
+  const showUnits =
+    departmentPage || (q && state.page === 'explore' && state.filter === 'All')
+  const matchingUnits = showUnits
+    ? units.filter((unit) =>
+        searchText(
+          [
+            unit.name,
+            unit.detail,
+            ...unit.aliases,
+            byId(unit.placeId)?.name,
+          ].join(' '),
+        ).includes(q),
+      )
+    : []
   $('#list-title').textContent =
     state.page === 'saved'
       ? 'SAVED PLACES'
-      : state.query
+      : q
         ? 'SEARCH RESULTS'
-        : 'PLACE DIRECTORY'
-  $('#count').textContent = String(matches.length).padStart(2, '0')
-  $('#results').innerHTML = matches.length
-    ? matches.map(row).join('')
-    : `<div class="empty">${icon(state.page === 'saved' ? 'bookmark' : 'search', 26)}<strong>${state.page === 'saved' && !saved.size ? 'No saved places yet' : 'No matching places'}</strong><p>${state.page === 'saved' && !saved.size ? 'Open a place and use its bookmark to keep it here.' : 'Try a different search or category.'}</p></div>`
+        : departmentPage
+          ? 'DIRECTORY ENTRIES'
+          : 'PLACE DIRECTORY'
+  $('#count').textContent = String(
+    matches.length + matchingUnits.length,
+  ).padStart(2, '0')
+  const rows = matches.map(row).join('') + matchingUnits.map(unitRow).join('')
+  $('#results').innerHTML =
+    rows ||
+    `<div class="empty">${icon(state.page === 'saved' ? 'bookmark' : 'search', 26)}<strong>${state.page === 'saved' && !saved.size ? 'No saved places yet' : 'No matches'}</strong><p>${state.page === 'saved' && !saved.size ? 'Open a place and use its bookmark to keep it here.' : 'Try a building, department or office name.'}</p></div>`
 }
 function footer() {
-  return `<div class="side-foot"><button class="primary" data-page="route">${icon('route', 18)}<span>Plan a route</span>${icon('arrow-right', 17)}</button></div>`
+  return `<div class="side-foot">${state.page === 'explore' ? `<button class="directory-link" data-page="units">${icon('building-2', 16)} Departments &amp; offices ${icon('chevron-right', 15)}</button>` : ''}<button class="primary" data-page="route">${icon('route', 18)}<span>Plan a route</span>${icon('arrow-right', 17)}</button></div>`
+}
+function departmentDirectory() {
+  return `${titleBar('UNIVERSITY DIRECTORY', 'Departments &amp; offices', 'Integral University, Lucknow')}<div class="directory-tools"><label class="search">${icon('search', 17)}<input id="search" placeholder="Search departments and offices" aria-label="Search departments and offices" value="${esc(state.query)}"></label><button class="directory-back" data-page="explore">${icon('arrow-left', 14)} Campus places</button></div>
+    <div class="list-heading"><span id="list-title"></span><span id="count"></span></div><div id="results" class="scroll"></div>${footer()}`
+}
+function unitDetail(unit) {
+  const place = byId(unit.placeId)
+  return `<div class="back-row"><button data-action="back">${icon('arrow-left', 16)} Back to directory</button></div>
+  <div class="detail scroll"><div class="big-icon place-icon blue">${icon('building-2', 30)}</div><p class="eyebrow">UNIVERSITY DIRECTORY</p>
+  <h1>${esc(unit.name)}</h1><p class="desc">${esc(unit.detail)}</p>
+  ${place ? `<button class="primary" data-place="${esc(place.id)}">${icon('map-pin', 16)} View ${esc(place.shortName)} ${icon('arrow-right', 16)}</button>` : '<p class="location-note">The available sources identify this unit at Integral University. Its office or room location is unconfirmed.</p>'}
+  <a class="external" href="${esc(unit.source)}" target="_blank" rel="noreferrer">Directory source ${icon('arrow-up-right', 14)}</a></div>`
+}
+function buildingInformation(p) {
+  const info = buildingProfiles[p.id]
+  if (!info) return ''
+  const section = (heading, content) =>
+    content
+      ? `<section class="building-info"><h2>${heading}</h2>${content}</section>`
+      : ''
+  const entries = info.units
+    .map(
+      (unit) =>
+        `<div class="unit-entry"><a class="ref-link" href="${esc(unit.source)}" target="_blank" rel="noreferrer"><strong>${esc(unit.name)}</strong> ${icon('arrow-up-right', 13)}</a><p>${esc(unit.detail)}</p></div>`,
+    )
+    .join('')
+  const refs = info.references
+    .map(
+      (ref) =>
+        `<a class="ref-link" href="${esc(ref.url)}" target="_blank" rel="noreferrer">${esc(ref.title)} ${icon('arrow-up-right', 13)}</a>`,
+    )
+    .join('')
+  return section('At this location', entries) + section('References', refs)
+}
+function inspectionControls(p) {
+  if (!facadeViews[p.id] || fallback) return ''
+  const modes = ['facade']
+  if (p.kind !== 'gate' && p.kind !== 'spot') modes.push('roof')
+  if (p.id === 'library') modes.push('atrium')
+  return `<div class="inspection" role="group" aria-label="Building views">${modes.map((mode) => `<button aria-pressed="${state.inspection === mode}" data-inspect="${mode}">${inspectionNames[mode]}</button>`).join('')}</div>`
 }
 function directory() {
   return `${titleBar(state.page === 'saved' ? 'YOUR COLLECTION' : 'CAMPUS EXPLORER', state.page === 'saved' ? 'Saved places' : 'Integral University', 'Lucknow, Uttar Pradesh')}
-   <div class="directory-tools"><label class="search">${icon('search', 17)}<input id="search" placeholder="Search campus places" aria-label="Search campus places" value="${esc(state.query)}"><kbd>/</kbd></label>
+   <div class="directory-tools"><label class="search">${icon('search', 17)}<input id="search" placeholder="Search buildings and offices" aria-label="Search campus places" value="${esc(state.query)}"><kbd>/</kbd></label>
    <div class="chips" aria-label="Filter places">${['All', 'Blocks', 'Spots'].map((f, i) => `<button data-filter="${f}" aria-pressed="${state.filter === f}" class="${state.filter === f ? 'selected' : ''}">${i ? icon(i === 1 ? 'building-2' : 'map-pin', 13) : ''}${f === 'All' ? 'All places' : f}</button>`).join('')}</div></div>
    <div class="list-heading"><span id="list-title"></span><span id="count"></span></div><div id="results" class="scroll"></div>${footer()}`
 }
@@ -171,9 +263,9 @@ function detail(p) {
   return `<div class="back-row"><button data-action="back">${icon('arrow-left', 16)} Back to ${state.page === 'saved' ? 'saved places' : 'directory'}</button><button class="icon-btn" data-action="save" aria-label="${saved.has(p.id) ? 'Remove from' : 'Add to'} saved places" aria-pressed="${saved.has(p.id)}">${icon('bookmark', 18)}</button></div>
   <div class="detail scroll"><div class="big-icon place-icon ${meta(p).color}">${icon(poiIcon(p), 31)}</div>
   <p class="eyebrow">${esc(p.category.toUpperCase())}</p><h1>${esc(p.name)}</h1><p class="subtitle">${icon('map-pin', 15)} Phase 1 · Integral University</p>
-  <p class="desc">${esc(p.description)}</p><button class="primary" data-action="directions-here">${icon('route', 17)} Directions here ${icon('arrow-right', 16)}</button>
+  <p class="desc">${esc(p.description)}</p>${inspectionControls(p)}<button class="primary" data-action="directions-here">${icon('route', 17)} Directions here ${icon('arrow-right', 16)}</button>
   <button class="secondary" data-action="save">${icon('bookmark', 16)} ${saved.has(p.id) ? 'Saved to your places' : 'Save place'}</button>
-  <a class="external" href="${p.lat && p.lon ? 'https://www.google.com/maps/search/?api=1&query=' + Number(p.lat) + ',' + Number(p.lon) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.name + ' Integral University Lucknow')}" target="_blank" rel="noreferrer">Open in Google Maps ${icon('arrow-up-right', 14)}</a></div>`
+  ${buildingInformation(p)}<a class="external" href="${p.lat && p.lon ? 'https://www.google.com/maps/search/?api=1&query=' + Number(p.lat) + ',' + Number(p.lon) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.name + ' Integral University Lucknow')}" target="_blank" rel="noreferrer">Open in Google Maps ${icon('arrow-up-right', 14)}</a></div>`
 }
 function selectOptions(selected) {
   return ordered
@@ -190,12 +282,18 @@ function planner() {
   ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>Approximate route through campus</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
 }
 function sidebar() {
-  $('#sidebar').innerHTML = state.selected
-    ? detail(byId(state.selected))
-    : state.page === 'route'
-      ? planner()
-      : directory()
-  if (!state.selected && state.page !== 'route') results()
+  $('#sidebar').innerHTML =
+    state.unit !== null
+      ? unitDetail(units[state.unit])
+      : state.selected
+        ? detail(byId(state.selected))
+        : state.page === 'route'
+          ? planner()
+          : state.page === 'units'
+            ? departmentDirectory()
+            : directory()
+  if (state.unit === null && !state.selected && state.page !== 'route')
+    results()
   document
     .querySelectorAll('nav [data-page]')
     .forEach((el) =>
@@ -207,6 +305,8 @@ function sidebar() {
   $('#sidebar').classList.toggle('open', state.drawer)
 }
 function setPage(page) {
+  state.unit = null
+  state.inspection = null
   state.page = page
   state.selected = null
   state.filter = 'All'
@@ -219,8 +319,10 @@ function setPage(page) {
 }
 function pick(id) {
   if (!byId(id)) return
-  if (state.page === 'route') state.page = 'explore'
+  if (state.page === 'route' || state.page === 'units') state.page = 'explore'
   clearRoute()
+  state.unit = null
+  state.inspection = null
   state.selected = id
   state.drawer = true
   scene?.focus(id)
@@ -232,6 +334,8 @@ function clearRoute() {
   scene?.setRoute(null)
 }
 function setView(view) {
+  const wasInspecting = !!state.inspection
+  state.inspection = null
   state.view = view
   scene?.setView(view)
   document
@@ -241,6 +345,11 @@ function setView(view) {
     )
   $('.gesture span').textContent =
     view === 'plan' || fallback ? 'Drag to pan' : 'Drag to orbit'
+  if (wasInspecting) {
+    scene?.overview()
+    sidebar()
+    makeLabels()
+  }
 }
 function layerPanel() {
   $('#layer-panel').innerHTML = `<b>Map layers</b>${Object.entries({
@@ -262,20 +371,31 @@ function toggleLayers(open = $('#layer-panel').hidden) {
 }
 let markers = []
 function makeLabels() {
-  const ids = state.selected
-    ? [state.selected]
-    : state.route
-      ? [state.from, state.to]
-      : [
-          'block-a',
-          'block-b',
-          'library',
-          'ground',
-          'mosque',
-          'gate',
-          'block-d',
-          'auditorium',
-        ]
+  const bar = $('#inspection-bar')
+  bar.hidden = !state.inspection
+  $('.layer-button').hidden = !!state.inspection
+  if (state.inspection)
+    bar.querySelector('span').textContent = inspectionNames[state.inspection]
+  const ids = state.inspection
+    ? []
+    : state.selected
+      ? [state.selected]
+      : state.route
+        ? [state.from, state.to]
+        : [
+            'block-a',
+            'block-b',
+            'library',
+            'ground',
+            'gate',
+            'block-d',
+            'block-e',
+            'block-f',
+            'block-n',
+            'hospital',
+            'mosque',
+            'auditorium',
+          ]
   $('#labels').innerHTML = ids
     .filter(byId)
     .map((id) => {
@@ -369,6 +489,28 @@ document.addEventListener('click', (ev) => {
   if (!ev.target.closest('#layer-panel,.layer-button')) toggleLayers(false)
   if (!target) return
   const { action, page, place, pin, view, filter } = target.dataset
+  if (target.dataset.unit !== undefined) {
+    state.unit = Number(target.dataset.unit)
+    state.selected = null
+    state.inspection = null
+    const placeId = units[state.unit].placeId
+    if (placeId) scene?.focus(placeId)
+    else scene?.overview()
+    sidebar()
+    makeLabels()
+    return
+  }
+  if (target.dataset.inspect) {
+    const mode = target.dataset.inspect
+    if (state.view !== '3d') setView('3d')
+    state.inspection = mode
+    scene?.inspect(state.selected, mode)
+    sidebar()
+    makeLabels()
+    if (window.matchMedia('(max-width:700px)').matches) closeDrawer()
+    $('#viewport').focus({ preventScroll: true })
+    return
+  }
   if (page) {
     setPage(page)
     return
@@ -393,6 +535,8 @@ document.addEventListener('click', (ev) => {
       scene?.overview()
       break
     case 'back':
+      state.unit = null
+      state.inspection = null
       state.selected = null
       scene?.overview()
       sidebar()
@@ -410,6 +554,9 @@ document.addEventListener('click', (ev) => {
       else scene?.overview()
       break
     case 'fit':
+      state.inspection = null
+      sidebar()
+      makeLabels()
       scene?.overview()
       break
     case 'zoom-in':
