@@ -1,4 +1,5 @@
 import {randomSequence} from './model-kit.js'
+import {landmarkBuilding} from './landmark-buildings.js'
 
 const sandstone = ['#e8ccb0','#ead9bb','#dfc7a4','#e3c7ae','#ebd9bc']
 const brick = ['#b76b52','#ac614b','#bc7960','#a86450']
@@ -120,54 +121,9 @@ export function academicBuilding(k,p,index) {
     style.band='#c1cacc';style.accent=p.id==='block-n'?'#a4767d':'#8da6b0'
     style.surround='#c1c3b8';style.brick=false;style.fins=false;style.ribbon=true
   }
-  if(p.id==='block-b'){
-    style.floors=2
-    style.accent='#6a96b7'
-    const wingD=d*.27,wingW=w*.12,level=h-1.3
-    for(const sign of [-1,1]){
-      const wz=z+sign*(d-wingD)/2
-      wing(k,x,wz,w,wingD,level,style,rnd)
-      solarField(k,x,wz,w*.80,wingD*.62,level+.75)
-      k.box(x,level+.44,wz,w+.51,.22,wingD+.82,'#76a5c4')
-      const wx=x+sign*(w-wingW)/2
-      wing(k,wx,z,wingW,d-2*wingD,level,style,rnd)
-      solarField(k,wx,z,wingW*.67,(d-2*wingD)*.72,level+.75)
-    }
-    porteCochere(k,x,z+d/2,Math.min(13,w*.22),4.4,style)
-    k.box(x,.15,z,w-wingW*2-.75,.17,d-wingD*2-.75,'#a3b08c')
-    k.owner(null);return
-  }
-  if(p.id==='library'){
-    style.floors=6
-    wing(k,x,z,w,d,h,style,rnd)
-    for(const side of [-1,1]){
-      const tx=x+side*w*.34,tw=w*.14
-      k.box(tx,h*.54,z+d*.491,tw,h*1.06,4.7,'#edece3')
-      k.box(tx,h*.49,z+d*.491+2.43,tw*.39,h*.79,.16,'#89999a')
-      k.part('vault',tx,h*1.076,z+d*.491-1,tw+1,tw*1.1,8.0,'#986b6e')
-      k.part('vault',tx,h+.73,z-d*.27,tw,tw*.9,8,'#a47a79')
-    }
-    k.part('vault',x,h+.73,z-d*.08,w*.48,w*.27,d*.54,'#a1abaa')
-    for(let j=-3;j<=3;j++)k.part('vault',x,h+.77,z-d*.08+j*d*.076,w*.484,w*.27,.18,'#b9c2be')
-    k.box(x,h*.42,z+d/2+.16,w*.31,h*.72,.78,'#9e7779')
-    for(let i=-2;i<3;i++)k.box(x+i*w*.065,h*.42,z+d/2+.64,.35,h*.70,.2,'#ddd9ce')
-    porteCochere(k,x,z+d/2,Math.min(10,w*.29),4.1,style)
-    k.owner(null);return
-  }
-  if(p.id==='block-d'){
-    style.floors=4
-    wing(k,x,z,w,d,h,style,rnd)
-    for(const side of [-1,1]){
-      const xx=x+side*w*.33
-      k.box(xx,h*.53,z+d*.49,w*.13,h*1.04,4.0,'#e2e4d9')
-      for(let y=0;y<4;y++){
-        k.box(xx,h*(y+.47)/4,z+d*.49+2.04,w*.085,h*.135,.13,'#64767a')
-        k.part('dome',xx,h*(y+.47)/4+h*.067,z+d*.49+2.04,w*.085,h*.12,.15,'#65767a')
-      }
-      solarField(k,xx,z-d*.18,w*.22,d*.44,h+.68)
-    }
-    porteCochere(k,x,z+d/2,Math.min(w*.45,20),4.2,style)
-    k.owner(null);return
+  if(landmarkBuilding(k,p)) {
+    k.owner(null)
+    return
   }
   if(p.id==='cafeteria'){
     style.body='#d4d4bc';style.floors=1
@@ -216,6 +172,24 @@ export function academicBuilding(k,p,index) {
 export function gate(k,p) {
   const {x,z,w,h}=p
   k.layer('buildings'); k.owner(p.id)
+  if (p.id === 'gate') {
+    // The campus film shows a plain lintel, square pillars and blue bands.
+    const ivory='#efecd8', stripe='#56849e'
+    k.box(x,5.72,z,w,1.18,1.64,ivory)
+    for (const side of [-1,1]) {
+      const px=x+side*(w/2-.95)
+      k.box(px,2.67,z,1.9,5.34,1.86,ivory)
+      k.box(px,.24,z,2.12,.48,2.06,'#b6b4a6')
+      k.box(px,.58,z,1.96,.16,1.93,stripe)
+      k.box(px,4.0,z,1.96,.22,1.93,stripe)
+      k.box(px+side*2.59,1.21,z,4.16,2.42,.71,ivory)
+      k.box(px+side*2.59,2.31,z,4.16,.14,.76,stripe)
+      k.box(px,1.12,z+1.74,.48,2.22,.48,ivory)
+      k.box(px,.39,z+1.74,.52,.21,.52,stripe)
+    }
+    k.owner(null)
+    return
+  }
   const span=Math.max(w,11), height=Math.max(4.7,h*.8)
   for(const s of [-1,1]) {
     const tx=x+s*span*.42

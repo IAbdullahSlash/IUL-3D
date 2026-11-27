@@ -1,8 +1,40 @@
 import * as THREE from 'three'
 
+export function copyInstances(mesh, indices, material = mesh.material) {
+  const subset = new THREE.InstancedMesh(mesh.geometry, material, indices.length)
+  const matrix = new THREE.Matrix4()
+  const color = new THREE.Color()
+  mesh.updateWorldMatrix(true, false)
+  indices.forEach((source, target) => {
+    mesh.getMatrixAt(source, matrix)
+    subset.setMatrixAt(target, matrix.premultiply(mesh.matrixWorld))
+    if (mesh.instanceColor) {
+      mesh.getColorAt(source, color)
+      subset.setColorAt(target, color)
+    }
+  })
+  subset.castShadow = mesh.castShadow
+  subset.receiveShadow = mesh.receiveShadow
+  return subset
+}
+
 // Share the geometry of repeated façade panels, trees and street furniture.
 export function modelKit(scene, onTextureLoad) {
+  // A solid spandrel around a pointed opening, open along its bottom edge.
+  // Real voids reveal the gallery, glazing or stairs behind the arcade.
+  const arch = new THREE.Shape()
+  arch.moveTo(-.5,-.5)
+  arch.lineTo(-.5,.5)
+  arch.lineTo(.5,.5)
+  arch.lineTo(.5,-.5)
+  arch.lineTo(.40,-.5)
+  arch.lineTo(.40,.12)
+  arch.quadraticCurveTo(.29,.30,0,.43)
+  arch.quadraticCurveTo(-.29,.30,-.40,.12)
+  arch.lineTo(-.40,-.5)
+  arch.closePath()
   const geometries = {
+    pointedOpening: new THREE.ExtrudeGeometry(arch,{depth:1,bevelEnabled:false,curveSegments:6}).translate(0,0,-.5),
     box: new THREE.BoxGeometry(1, 1, 1),
     cylinder: new THREE.CylinderGeometry(.5, .5, 1, 16),
     round: new THREE.CylinderGeometry(.5, .5, 1, 48),
@@ -17,6 +49,7 @@ export function modelKit(scene, onTextureLoad) {
   brickMap.wrapS = brickMap.wrapT = THREE.RepeatWrapping
   brickMap.colorSpace = THREE.SRGBColorSpace
   const masonry = new THREE.MeshLambertMaterial({map:brickMap})
+  const canopyGlass = new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide})
   masonry.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
       #ifdef USE_INSTANCING
@@ -65,10 +98,12 @@ export function modelKit(scene, onTextureLoad) {
   function finish() {
     const tint = new THREE.Color()
     for (const {layer,shape,instances} of batches.values()) {
-      const mesh = new THREE.InstancedMesh(geometries[shape==='brick'?'box':shape],shape==='brick'?masonry:material,instances.length)
+      const geometry = geometries[{brick:'box',canopyGlass:'box',skylight:'vault'}[shape] || shape]
+      const glass = shape==='skylight' || shape==='canopyGlass'
+      const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : shape==='brick' ? masonry : material,instances.length)
       mesh.userData.layer=layer
       mesh.userData.owners=[]
-      mesh.castShadow=layer==='trees'||layer==='buildings'||layer==='furniture'
+      mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
       mesh.receiveShadow=true
       instances.forEach(([matrix,color,id],index)=>{
         mesh.setMatrixAt(index,matrix)
@@ -84,7 +119,7 @@ export function modelKit(scene, onTextureLoad) {
   function dispose() {
     meshes.forEach(mesh=>{scene.remove(mesh);mesh.dispose()})
     Object.values(geometries).forEach(g=>g.dispose())
-    material.dispose(); masonry.dispose(); brickMap.dispose()
+    material.dispose(); masonry.dispose(); canopyGlass.dispose(); brickMap.dispose()
   }
   return {box,part,cylinder,strip,oval,finish,meshes,ownerMeshes,dispose,
     transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value}}

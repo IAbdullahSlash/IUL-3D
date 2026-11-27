@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { places } from './places.js'
+import { copyInstances } from './model-kit.js'
 
 /** Freeze a portable snapshot. Each named landmark can be selected independently in a 3D editor. */
 export async function exportCampusModel(world) {
@@ -17,8 +18,6 @@ export async function exportCampusModel(world) {
   world.updateMatrixWorld(true)
   const groups = new Map()
   const materials = new Map()
-  const matrix = new THREE.Matrix4()
-  const color = new THREE.Color()
   function group(name) {
     if (!groups.has(name)) {
       const container = new THREE.Group()
@@ -30,36 +29,38 @@ export async function exportCampusModel(world) {
   }
   function portableMaterial(source) {
     if (!materials.has(source)) {
+      const Material = source.isMeshBasicMaterial
+        ? THREE.MeshBasicMaterial
+        : THREE.MeshStandardMaterial
       materials.set(
         source,
-        new THREE.MeshStandardMaterial({
+        new Material({
           color: source.color,
           map: source.map,
           vertexColors: source.vertexColors,
           side: source.side,
-          roughness: 0.9,
-          metalness: 0,
+          transparent: source.transparent,
+          opacity: source.opacity,
+          depthWrite: source.depthWrite,
+          alphaTest: source.alphaTest,
+          ...(source.isMeshBasicMaterial
+            ? {}
+            : { roughness: 0.9, metalness: 0 }),
         }),
       )
     }
     return materials.get(source)
   }
   const batches = []
-  const clippedGeometry = new THREE.PlaneGeometry(780, 580)
   world.traverse((obj) => {
     if (!obj.isMesh || obj.parent.name === 'Walking route') return
     const material = portableMaterial(obj.material)
     if (!obj.isInstancedMesh) {
-      // The viewer extends the turf for panning. Frame the exported site more closely.
-      const isTerrain =
-        obj.geometry.type === 'PlaneGeometry' &&
-        obj.geometry.parameters.width > 2000
-      const mesh = new THREE.Mesh(
-        isTerrain ? clippedGeometry : obj.geometry,
-        material,
-      )
+      const mesh = new THREE.Mesh(obj.geometry, material)
+      mesh.name = obj.name
       obj.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale)
-      group(obj.name || 'Site and surroundings').add(mesh)
+      const owner = places.find((p) => p.id === obj.userData.placeId)
+      group(owner?.name || obj.name || 'Campus grounds').add(mesh)
       return
     }
     const sets = new Map()
@@ -74,19 +75,7 @@ export async function exportCampusModel(world) {
       sets.get(name).push(i)
     }
     for (const [name, indices] of sets) {
-      const batch = new THREE.InstancedMesh(
-        obj.geometry,
-        material,
-        indices.length,
-      )
-      indices.forEach((sourceIndex, targetIndex) => {
-        obj.getMatrixAt(sourceIndex, matrix)
-        batch.setMatrixAt(targetIndex, matrix.premultiply(obj.matrixWorld))
-        if (obj.instanceColor) {
-          obj.getColorAt(sourceIndex, color)
-          batch.setColorAt(targetIndex, color)
-        }
-      })
+      const batch = copyInstances(obj, indices, material)
       group(name).add(batch)
       batches.push(batch)
     }
@@ -98,7 +87,6 @@ export async function exportCampusModel(world) {
     })
     return new Blob([bytes], { type: 'model/gltf-binary' })
   } finally {
-    clippedGeometry.dispose()
     for (const batch of batches) batch.dispose()
     for (const material of materials.values()) material.dispose()
   }

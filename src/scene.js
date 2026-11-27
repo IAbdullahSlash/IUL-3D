@@ -1,14 +1,23 @@
 import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {modelKit} from './model-kit.js'
+import {createBuildingView} from './building-view.js'
 import {academicBuilding,gate,mosque} from './architecture.js'
 import {landscape} from './landscape.js'
 import {createActors} from './actors.js'
-import {places,paths} from './places.js'
+import {places} from './places.js'
+import {campusPaths as paths,siteOutline} from './campus-site.js'
+import {addCampusSigns, facadeViews, localPosition} from './campus-signs.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
 const distance=820
+const overviewNear=80
+
+function direction(yaw,pitch) {
+  return new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+}
+
 export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65))
@@ -23,14 +32,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   renderer.domElement.setAttribute('aria-label','Interactive 3D campus map')
   const world=new THREE.Scene()
   world.fog=new THREE.Fog('#d4dac7',950,1800)
-  const camera=new THREE.OrthographicCamera(-220,220,160,-160,80,1700)
+  const camera=new THREE.OrthographicCamera(-220,220,160,-160,overviewNear,1700)
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.enableDamping=false
   controls.enablePan=true
   controls.screenSpacePanning=false
   controls.minPolarAngle=.003
   controls.maxPolarAngle=Math.PI*.445
-  controls.minZoom=.58;controls.maxZoom=14
+  controls.minZoom=.58;controls.maxZoom=24
   controls.rotateSpeed=.52;controls.zoomSpeed=.86;controls.panSpeed=.87
   const hemi=new THREE.HemisphereLight(0xf3f7ff,0xbdc9c1,1.64)
   const sun=new THREE.DirectionalLight(0xfffcf8,2.30)
@@ -52,24 +61,28 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     kit.transformPlace(null)
   })
   kit.finish()
+  const signage=addCampusSigns(world,places)
   const actors=createActors(world,{places,paths})
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2()
-  const coords=new THREE.Vector3(),offset=new THREE.Vector3()
+  const coords=new THREE.Vector3()
   const homeCenter=new THREE.Vector3()
   let view='3d', selected=null, modeZoom=1, frame=0, previous=0, width=1,height=1, initial=true
-  let movement=null,route=null,routeEnabled=true
+  let movement=null,route=null,routeEnabled=true,buildingView=null
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   reducedMotion.addEventListener('change',markDirty)
   const center=new THREE.Vector3()
-  const pose=(target,yaw,pitch,zoom)=>{
+  const pose=(target,yaw,pitch,zoom,near=camera.near)=>{
     controls.target.copy(target)
-    camera.position.copy(target).add(offset.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(distance))
+    camera.position.copy(target).addScaledVector(direction(yaw,pitch),distance)
     camera.zoom=THREE.MathUtils.clamp(zoom,controls.minZoom,controls.maxZoom)
-    camera.updateProjectionMatrix();controls.update();camera.updateMatrixWorld()
+    camera.near=near
+    camera.updateProjectionMatrix()
+    controls.update()
+    camera.updateMatrixWorld()
   }
   function cameraState(){
     const dir=camera.position.clone().sub(controls.target)
-    return {yaw:Math.atan2(dir.x,dir.z),pitch:Math.asin(dir.y/dir.length()),zoom:camera.zoom}
+    return {yaw:Math.atan2(dir.x,dir.z),pitch:Math.asin(dir.y/dir.length()),zoom:camera.zoom,near:camera.near}
   }
   function report(){
     dirty=true
@@ -78,7 +91,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   }
   function fit(){
     // Fit the campus in its current viewport aspect, including rotated footprints.
-    const dots=[]
+    const dots=siteOutline.map(([x,z])=>[x,z,0])
     for(const p of places) for(const signX of [-1,1])for(const signZ of [-1,1]){
       const a=p.rotation||0,dx=signX*p.w/2,dz=signZ*p.d/2
       dots.push([p.x+dx*Math.cos(a)+dz*Math.sin(a),p.z+dz*Math.cos(a)-dx*Math.sin(a),p.h||0])
@@ -90,16 +103,16 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     const lx=Math.min(...hx),rx=Math.max(...hx),ly=Math.min(...hy),ry=Math.max(...hy)
     const flat=(ry+ly)*-.5/Math.sin(pitch),horizontal=(rx+lx)/2
     homeCenter.set(horizontal*Math.cos(yaw)+flat*Math.sin(yaw),0,flat*Math.cos(yaw)-horizontal*Math.sin(yaw))
-    const span=Math.max((rx-lx)*1.085*height/width,(ry-ly)*1.11)
+    const span=Math.max((rx-lx)*1.075*height/width,(ry-ly)*1.12)
     camera.top=span/2;camera.bottom=-span/2;camera.right=span*width/height/2;camera.left=-camera.right
     camera.updateProjectionMatrix()
   }
-  function requestPose(target,yaw,pitch,zoom,instant=false){
+  function requestPose(target,yaw,pitch,zoom,near=camera.near){
     const state=cameraState()
-    if(instant||window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      movement=null;pose(target,yaw,pitch,zoom);report();return
+    if(reducedMotion.matches) {
+      movement=null;pose(target,yaw,pitch,zoom,near);report();return
     }
-    movement={start:performance.now(),startTarget:controls.target.clone(),target:target.clone(),from:state,yaw,pitch,zoom}
+    movement={start:performance.now(),startTarget:controls.target.clone(),target:target.clone(),from:state,yaw,pitch,zoom,near}
   }
   function resize(){
     width=Math.max(1,host.clientWidth); height=Math.max(1,host.clientHeight)
@@ -118,29 +131,33 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   function animate(t){
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
-    if(!movement && !dirty && (reducedMotion.matches || t-previous<1000/30))return
+    if(!movement && !dirty && (buildingView || reducedMotion.matches || t-previous<1000/30))return
     if(movement){
       const m=movement, progress=THREE.MathUtils.clamp((t-m.start)/510,0,1),ease=1-(1-progress)**3
       const shortest=THREE.MathUtils.euclideanModulo(m.yaw-m.from.yaw+Math.PI,Math.PI*2)-Math.PI
       center.copy(m.startTarget).lerp(m.target,ease)
-      pose(center,m.from.yaw+shortest*ease,THREE.MathUtils.lerp(m.from.pitch,m.pitch,ease),THREE.MathUtils.lerp(m.from.zoom,m.zoom,ease))
+      const lerp=THREE.MathUtils.lerp
+      pose(center,m.from.yaw+shortest*ease,lerp(m.from.pitch,m.pitch,ease),lerp(m.from.zoom,m.zoom,ease),lerp(m.from.near,m.near,ease))
       if(progress===1)movement=null
     }
-    if(!reducedMotion.matches)actors.update(Math.min(.10,(t-previous)/1000))
+    if(!buildingView&&!reducedMotion.matches)actors.update(Math.min(.10,(t-previous)/1000))
     previous=t;dirty=false
-    renderer.render(world,camera)
+    renderer.render(buildingView?.scene || world,camera)
   }
   let down=null
   const start=e=>{down={x:e.clientX,y:e.clientY,time:performance.now()}}
   function pick(e) {
     if(!down||e.button!==0||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||performance.now()-down.time>600){down=null;return}
     down=null
+    if(buildingView)return
     const rect=renderer.domElement.getBoundingClientRect()
     pointer.set(2*(e.clientX-rect.left)/width-1,1-2*(e.clientY-rect.top)/height)
     raycaster.setFromCamera(pointer,camera)
-    const hits=raycaster.intersectObjects(kit.ownerMeshes.filter(m=>m.visible),false)
+    raycaster.near=camera.near
+    raycaster.far=camera.far
+    const hits=raycaster.intersectObjects([...kit.ownerMeshes,...signage.boards].filter(m=>m.visible),false)
     for(const hit of hits){
-      const id=hit.object.userData.owners[hit.instanceId]
+      const id=hit.object.userData.placeId || hit.object.userData.owners?.[hit.instanceId]
       if(id){onSelect(id);return}
     }
   }
@@ -169,27 +186,63 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     }
     route.visible=routeEnabled;world.add(route)
   }
+
+  function closeBuildingView(){
+    if(!buildingView)return
+    buildingView.dispose()
+    buildingView=null
+    dirty=true
+  }
+
   resize();frame=requestAnimationFrame(animate)
   return {
     model:world,
+    inspect(id, mode){
+      const detail=facadeViews[id]
+      if(!detail)return
+      const p=byId.get(detail.building || id)
+      if(buildingView?.building!==p.id){
+        closeBuildingView()
+        buildingView=createBuildingView(p,kit.ownerMeshes,signage.boards)
+        renderer.shadowMap.needsUpdate=true
+      }
+      selected=id
+      view='3d'
+      controls.enableRotate=true
+      controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE
+      const roof=mode==='roof'
+      const atrium=mode==='atrium'
+      const target=roof ? new THREE.Vector3(p.x,p.h*.46,p.z)
+        : atrium ? localPosition(p,0,11,-2) : localPosition(p,detail.x,detail.y,detail.z)
+      const span=roof ? Math.max(p.w,p.d)*1.42 : atrium ? 44 : detail.width
+      const verticalSpan=roof ? Math.max(p.w,p.d)*1.12 : atrium ? 33
+        : id==='auditorium' ? 17 : Math.max(18,p.h*1.59)
+      const zoom=Math.min(camera.right*2/span,camera.top*2/verticalSpan)
+      const yaw=p.rotation+(atrium?.13:detail.yaw)
+      const pitch=roof?1.21:atrium?.32:.26
+      requestPose(target,yaw,pitch,zoom,atrium?distance-3:overviewNear)
+    },
     focus(id){
+      closeBuildingView()
       const p=byId.get(id)
       if(!p)return
       selected=id
       const s=cameraState(),target=new THREE.Vector3(p.x,Math.max(0,p.h*.20),p.z)
       const available=Math.min(camera.top*2,camera.right*2)
-      requestPose(target,s.yaw,s.pitch,THREE.MathUtils.clamp(available/(Math.max(p.w,p.d)*1.8+19),1.45,5.5))
+      requestPose(target,s.yaw,s.pitch,THREE.MathUtils.clamp(available/(Math.max(p.w,p.d)*1.8+19),1.45,5.5),overviewNear)
     },
     overview(){
+      closeBuildingView()
       selected=null;fit()
-      requestPose(homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,1)
+      requestPose(homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,1,overviewNear)
     },
-    zoom(delta){const s=cameraState();requestPose(controls.target,s.yaw,s.pitch,THREE.MathUtils.clamp((movement?.zoom??s.zoom)*1.24**delta,.58,14))},
+    zoom(delta){const s=cameraState();requestPose(controls.target,s.yaw,s.pitch,(movement?.zoom??s.zoom)*1.24**delta)},
     north(){const s=cameraState();requestPose(controls.target,0,s.pitch,s.zoom)},
     rotate(delta){const s=cameraState();requestPose(controls.target,(movement?.yaw??s.yaw)+delta,s.pitch,s.zoom)},
     setView(next){
+      closeBuildingView()
       view=next==='plan'?'plan':'3d';controls.enableRotate=view!=='plan';controls.mouseButtons.LEFT=view==='plan'?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;fit()
-      requestPose(selected?controls.target:homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,camera.zoom)
+      requestPose(selected?controls.target:homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,camera.zoom,overviewNear)
     },
     setLayer(key,enabled){
       dirty=true
@@ -210,7 +263,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
       reducedMotion.removeEventListener('change',markDirty)
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
-      controls.dispose();actors.dispose();clearRoute();releaseLandscape();kit.dispose()
+      controls.dispose();closeBuildingView();actors.dispose();signage.dispose();clearRoute();releaseLandscape();kit.dispose()
       sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()
     }
   }

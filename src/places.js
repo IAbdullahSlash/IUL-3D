@@ -39,13 +39,13 @@ export const places = [
     "The medical teaching complex is east of the library and beside Integral Hospital."),
   place("ground", "University Ground", "University Ground", "Grounds", "ground", "oval",
     [174, 133], [161, 162, 0.3], null, [81.001433, 26.956979], "Main avenue",
-    "The southeastern playing ground includes a cricket pitch, outfield, spectator seating and a boundary walk."),
+    "The southeastern playing ground has an open grass outfield and a cricket wicket, with a line of flags along its frontage."),
   place("garden", "Campus Lawn", "Campus Lawn", "Grounds", "garden", "garden",
     [-151, 32], [53, 46, 0.2], null, [80.998544, 26.957744], "Main avenue",
     "The landscaped lawn and palms form a gathering space between the mosque, Block B and the canteen."),
   place("auditorium", "Central Auditorium", "Auditorium", "Amenities", "spot", "entrance",
-    [-33, 45], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
-    "A mapped auditorium destination beside the library in the central academic cluster."),
+    [-30.0, 46.3], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
+    "The auditorium’s red-framed canopy and star-shaped entrance are visible in the campus film. The modeled portal sits along the library frontage."),
   place("architecture", "Faculty of Architecture", "Architecture", "Academic", "spot", "entrance",
     [50, 139], [4, 4, 0.3], null, [81.0005945, 26.9568021], "Main avenue",
     "The mapped Faculty of Architecture, Planning and Design is in the Block E area. This stop uses the modeled block entrance."),
@@ -69,7 +69,7 @@ export const places = [
     "The parking area sits just inside the northern part of campus near Gate 2."),
   place("gate", "Gate 1", "Gate 1", "Access", "gate", "gate",
     [-202.5, -38], [16, 5, 6], null, [80.99804, 26.958337], "Main avenue",
-    "The western entrance opens from Kursi Road to the lawn and main academic avenue."),
+    "The western entrance opens from Kursi Road to the main academic avenue. Green university lettering spans the cream beam above the gateway."),
   place("gate-2", "Gate 2", "Gate 2", "Access", "gate", "gate",
     [-111.5, -124], [17, 5, 7], null, [80.998957, 26.959177], "Medical drive",
     "The northwestern entrance leads to the medical drive, gym and university parking."),
@@ -93,6 +93,18 @@ export const paths = [
   lane('Medical footpath','walk',3,[[138.8,17.2],[140.5,14],[144.2,7.1]]),
 ];
 
+// Entrances visible in the campus images supersede the box-edge estimates.
+// Values are building-local metres, matching the modeled porch and steps.
+const entranceOffsets = {
+  'block-b': [6, 50.5],
+  'block-d': [-28.9, 0],
+  'block-e': [38.5, 0],
+};
+function entranceFromOffset(place, [x,z]) {
+  const c = Math.cos(place.rotation), s = Math.sin(place.rotation);
+  return [place.x + x*c + z*s, place.z - x*s + z*c];
+}
+
 function nearestPoint(target, path) {
   let bestDistance = Infinity, best;
   for (let i=1; i<path.points.length; i++) {
@@ -106,13 +118,15 @@ function nearestPoint(target, path) {
   return best;
 }
 for (const item of places) {
-  const path = paths.find(p => p.name === item.approach);
-  const roadPoint = nearestPoint([item.x,item.z],path);
+  const path = paths.find(p => p.name === (item.id === 'block-e' ? 'Ground perimeter' : item.approach));
+  const offset = entranceOffsets[item.id];
+  const knownEntrance = offset ? entranceFromOffset(item, offset) : null;
+  const roadPoint = nearestPoint(knownEntrance || [item.x,item.z],path);
   const dx = roadPoint[0]-item.x, dz = roadPoint[1]-item.z;
   const c = Math.cos(item.rotation), s = Math.sin(item.rotation);
   const u = dx*c-dz*s, v = dx*s+dz*c;
   const scale = Math.min(1,(item.w/2)/Math.abs(u),(item.d/2)/Math.abs(v));
-  item.entrance = [item.x+dx*scale,item.z+dz*scale];
+  item.entrance = knownEntrance ?? [item.x+dx*scale,item.z+dz*scale];
   if (item.id === 'architecture') item.entrance = [...placeById.get('block-e').entrance];
   if (Math.hypot(item.entrance[0]-roadPoint[0],item.entrance[1]-roadPoint[1])>0.01 && item.id !== 'architecture') {
     paths.push(lane(item.shortName+' approach','walk',2.8,[roadPoint,item.entrance]));

@@ -1,10 +1,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import source from '../data/site-geometry.json' with { type: 'json' }
+import { campusFootprints, campusStreets, inCampus, namedFootprints, siteOutline } from './campus-site.js'
 import {randomSequence} from './model-kit.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
-const project=([lon,lat])=>[(lon-81.00008)*99250,(26.95803-lat)*110790]
 function pointLineDist(x,z,a,b) {
   const dx=b[0]-a[0],dz=b[1]-a[1],len=dx*dx+dz*dz
   const t=len?THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/len,0,1):0
@@ -19,53 +18,33 @@ function nearPlace(x,z,p,extra=0){
   return Math.abs(a)<p.w/2+extra && Math.abs(b)<p.d/2+extra
 }
 
+// The ground-level panorama shows a broad uninterrupted outfield and a line of
+// coloured pennants by the medical frontage. The cricket crease is interpreted.
 function field(k,p) {
-  const {x,z,w,d}=p, rx=w*.48,rz=d*.47
-  k.layer('terrain');k.owner(p.id)
-  k.box(x,.001,z,w,.1,d,'#a5ae80')
-  k.part('round',x,.082,z,rx*2,.075,rz*2,'#bf9980')
-  for(let i=1;i<4;i++)k.oval(x,z,rx-i*.82,rz-i*.82,.13,.143,'#e2c5a7')
-  k.part('round',x,.116,z,rx*2-6.5,.08,rz*2-6.5,'#73a273')
-  k.oval(x,z,rx-5,rz-5,.23,.20,'#dfdec1')
-  // Mow alternating turf bands clipped to the oval.
-  for(let i=-8;i<=8;i+=2){
-    const zz=i/10, band=rz*.099, length=2*(rx-5.6)*Math.sqrt(Math.max(0,1-(Math.abs(zz)+.05)**2))
-    k.box(x,.168,z+zz*(rz-5),length,.034,band,'#82ae7c')
+  const {x,z,w,d}=p
+  k.owner(p.id);k.layer('terrain')
+  k.box(x,.016,z,w,.14,d,'#88a96f')
+  const tones=['#85a66d','#88a96f','#8aab73','#8dad76','#89a970']
+  for(let i=0;i<16;i++){
+    const zz=z-d/2+(i+.5)*d/16
+    k.box(x,.092,zz,w-.18,.04,d/16+.03,tones[i%tones.length])
   }
-  const pw=Math.min(rx*1.22,54),pd=Math.min(rz*1.08,32)
-  for(const s of [-1,1]){
-    k.strip(x-pw/2,z+s*pd/2,x+pw/2,z+s*pd/2,.22,.21,'#e1e4c8')
-    k.strip(x+s*pw/2,z-pd/2,x+s*pw/2,z+pd/2,.22,.21,'#e1e4c8')
-    const gx=x+s*pw/2, end=gx-s*pw*.13
-    for(const t of [-1,1])k.strip(gx,z+t*pd*.24,end,z+t*pd*.24,.19,.21,'#e1e4c8')
-    k.strip(end,z-pd*.24,end,z+pd*.24,.19,.21,'#e1e4c8')
-  }
-  k.strip(x,z-pd/2,x,z+pd/2,.20,.212,'#e1e4c8')
-  k.oval(x,z,pd*.15,pd*.15,.2,.212,'#e1e4c8')
-  k.box(x,.207,z,Math.min(20,rx*.61),.066,3.4,'#c3b18a')
-  for(const sign of [-1,1]){
-    const xx=x+sign*(Math.min(20,rx*.61)*.43)
-    k.box(xx,.25,z,.14,.065,3.4,'#efebd5')
-    for(let j=-1;j<2;j++)k.cylinder(xx,.57,z+j*.15,.08,.72,.08,'#b78a57')
+  // A cricket wicket is much paler than the surrounding outfield.
+  k.box(x,.128,z,20.12,.06,3.05,'#b9b08a')
+  for(const end of [-1,1]){
+    const xx=x+end*9
+    k.box(xx,.171,z,.12,.05,3.1,'#e2dfc5')
+    for(let i=-1;i<=1;i++)k.cylinder(xx+end*.75,.50,z+i*.13,.07,.72,.07,'#b08452')
   }
   k.layer('furniture')
-  for(const sign of [-1,1]){
-    const gx=x+sign*pw/2
-    for(const t of [-1,1])k.cylinder(gx,1.15,z+t*2.8,.14,2.3,.14,'#f0f0dc')
-    k.box(gx,2.27,z,.15,.15,5.73,'#f0f0dc')
-    k.box(gx+sign*.83,.09,z,.10,.12,5.65,'#d8dece')
+  const flags=['#cb6449','#e3ba4b','#529b75','#447f9c','#e5e3c9']
+  for(let i=0;i<9;i++){
+    const xx=x+(i-4)*9.2, zz=z-d/2+1.4
+    k.cylinder(xx,2.55,zz,.10,5.1,.10,'#e6e4d5')
+    k.box(xx+.55,4.70,zz,1.1,.60,.05,flags[i%flags.length],-.15)
+    k.box(xx+.40,4.29,zz,.79,.26,.05,flags[i%flags.length],-.15)
+    k.cylinder(xx+.012,.18,zz,.43,.36,.43,'#a8a69a')
   }
-  for(const side of [-1,1])for(const end of [-1,1]){
-    const xx=x+side*rx*.8,zz=z+end*rz*.82
-    k.cylinder(xx,5.1,zz,.27,10.2,.27,'#787e72')
-    k.box(xx,10.35,zz,2.85,1.05,.32,'#757c72')
-    for(let t=-1;t<2;t++)k.box(xx+t*.87,10.35,zz-end*.2,.73,.71,.14,'#dedec8')
-  }
-  // Small open bleachers and canopy alongside the athletics oval.
-  const bz=z-rz+.8
-  for(let i=0;i<3;i++)k.box(x,.36+i*.43,bz-i*.66,rx*.68,.54+i*.5,.75,'#bcbcac')
-  for(const s of [-1,1])k.cylinder(x+s*rx*.30,2.1,bz-1.7,.18,4.2,.18,'#7b8276')
-  k.box(x,4.2,bz-1.1,rx*.72,.22,3.7,'#b4c0b3',0,-.1)
   k.owner(null)
 }
 
@@ -107,27 +86,47 @@ function lamp(k,x,z){
   k.box(x+.82,5.26,z,.68,.23,.38,'#59665b')
   k.box(x+.82,5.13,z,.57,.08,.30,'#e2dfc1')
 }
+function lawnPalm(k,x,z,height,phase) {
+  k.layer('trees')
+  k.cylinder(x,height*.47,z,.50,height*.94,.50,'#91866d')
+  // Whitewash and red bands at the base are visible in the lawn photograph.
+  for(let i=0;i<4;i++) k.cylinder(x,.23+i*.43,z,.54,.43,.54,i%2?'#ae5947':'#efe9d8')
+  for(let i=0;i<12;i++) {
+    const angle=i*Math.PI/6+phase,dx=Math.sin(angle),dz=Math.cos(angle)
+    const tone=i%3?'#567c4f':'#729258'
+    k.part('bush',x+dx*1.55,height+.08,z+dz*1.55,.95,.45,3.6,tone,angle,-.13)
+    k.part('bush',x+dx*3.19,height-.90,z+dz*3.19,.67,.24,2.6,tone,angle,.72)
+  }
+}
+
 function garden(k,p,rnd){
   const {x,z,w,d}=p
   k.owner(p.id);k.layer('terrain')
-  k.box(x,.04,z,w,.13,d,'#b4ba95')
-  k.box(x,.12,z,w-2,.09,d-2,'#9daf81')
-  const rr=Math.min(w,d)*.23
-  k.part('round',x,.16,z,2*rr,.14,2*rr,'#d7cdb4')
-  k.part('round',x,.24,z,rr*1.58,.19,rr*1.58,'#9db187')
-  k.box(x,.19,z,w*.95,.055,1.9,'#d8cdb5')
-  k.box(x,.19,z,1.9,.055,d*.95,'#d8cdb5')
-  for(const mx of [-1,1])for(const mz of [-1,1]){
-    plantedTree(k,x+mx*w*.36,z+mz*d*.32,Math.min(7,d*.26),rnd)
-    k.layer('trees')
-    k.box(x+mx*w*.24,.60,z+mz*d*.25,w*.17,1.0,1.15,'#738e60')
-    bench(k,x+mx*rr*.92,z+mz*rr*.5,mx*1.57)
+  // A broad open lawn bordered by brick paving, palm rows and clipped beds.
+  k.box(x,.04,z,w,.14,d,'#b68b77')
+  k.box(x,.14,z,w-2.45,.17,d-2.45,'#739454')
+  for(let i=0;i<5;i++) k.box(x,.228,z+(i-2)*d*.17,w-2.9,.025,d*.087,'#7a9958')
+  const bedX=x-w*.22, bedZ=z+d*.11
+  k.part('round',bedX,.26,bedZ,6,.24,9,'#918363')
+  k.layer('trees')
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8
+    k.part('bush',bedX+Math.cos(a)*2.30,.64,bedZ+Math.sin(a)*3.7,1.48,1.26,1.66,'#577045',a)
   }
-  k.layer('furniture')
-  k.cylinder(x,.34,z,rr*.96,.40,rr*.96,'#c8c7b1')
-  k.cylinder(x,.56,z,rr*.79,.085,rr*.79,'#91ada1')
-  k.cylinder(x,1.16,z,.55,1.4,.55,'#c9c5ac')
-  k.cylinder(x,1.78,z,1.73,.28,1.73,'#d9d4c1')
+  k.cylinder(bedX,1.55,bedZ,.38,2.8,.38,'#776f58')
+  for(let i=0;i<3;i++) k.part('cone',bedX,1.95+i*1.48,bedZ,3.1-i*.74,3.8-i*.43,3.1-i*.74,'#4d7049')
+  // Two ranks leave the central grass panel open as in the aerial.
+  for(let i=0;i<4;i++)for(const sign of [-1,1]){
+    lawnPalm(k,x+sign*w*.35,z+(i-1.5)*d*.205,7.3+rnd()*1.2,rnd()*.8)
+  }
+  // Hedge breaks admit the crossing from the main avenue.
+  for(const sign of [-1,1]) {
+    for(let i=0;i<5;i++){
+      const px=x+sign*(w*.12+i*w*.067)
+      k.part('bush',px,.93,z-d*.43,2.35,1.55,1.65,'#577747')
+    }
+    bench(k,x+sign*w*.35,z+d*.47,Math.PI)
+  }
   k.owner(null)
 }
 function parking(k,p) {
@@ -144,12 +143,10 @@ function parking(k,p) {
 
 function contextBuildings(k,scene,places,roads) {
   const raw=[], polygons=[], rnd=randomSequence(2026)
-  const used=new Set(places.map(p=>p.footprintId).filter(Boolean))
-  for(const b of source.buildings) {
-    if(used.has(b.id))continue
-    const ring=b.ring.map(project)
+  for(const b of campusFootprints) {
+    const ring=b.ring
     const x=ring.reduce((n,p)=>n+p[0],0)/ring.length, z=ring.reduce((n,p)=>n+p[1],0)/ring.length
-    if(Math.abs(x)>350||Math.abs(z)>223)continue
+    if(namedFootprints.some(poly=>insidePolygon(x,z,poly)))continue
     if(places.some(p=>nearPlace(x,z,p,3)||ring.some(pt=>nearPlace(...pt,p,1.6))))continue
     if(roads.some(s=>pointLineDist(x,z,s.a,s.b)<s.half))continue
     const h=THREE.MathUtils.clamp(b.height||5,3.4,18)*.83
@@ -207,37 +204,41 @@ export function landscape(k,scene,places,paths) {
   const rand=randomSequence(71532),segments=[]
   const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind})))
   k.layer('terrain')
-  const ground = document.createElement('canvas');ground.width=ground.height=256
-  const ctx=ground.getContext('2d')
-  ctx.fillStyle='#adbea5';ctx.fillRect(0,0,256,256)
-  for(let i=0;i<21000;i++){
-    ctx.fillStyle=rand()>.5?'rgba(74,91,62,.12)':'rgba(235,224,189,.22)'
-    ctx.fillRect(rand()*256,rand()*256,rand()*2.3+.3,rand()*2+.4)
+  // A shallow cutaway base isolates the campus and its road frontage. The
+  // outline is a model extent; surveyed boundary markers are deliberately absent.
+  scene.background=new THREE.Color('#e9eee6')
+  const shape = new THREE.Shape(siteOutline.map(([x,z])=>new THREE.Vector2(x,-z)))
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:1.6,bevelEnabled:false})
+  geometry.rotateX(-Math.PI/2);geometry.translate(0,-1.79,0)
+  const groundMat=new THREE.MeshLambertMaterial({color:'#a9ba96'})
+  const edgeMat=new THREE.MeshLambertMaterial({color:'#a5ab95'})
+  // Single vertex-colored material also survives glTF export.
+  const normal=geometry.getAttribute('normal'),colors=[]
+  for(let i=0;i<normal.count;i++){
+    const tint=normal.getY(i)>.9 ? groundMat.color : edgeMat.color
+    colors.push(tint.r,tint.g,tint.b)
   }
-  const turf=new THREE.CanvasTexture(ground)
-  turf.wrapS=turf.wrapT=THREE.RepeatWrapping;turf.repeat.set(95,95);turf.colorSpace=THREE.SRGBColorSpace
-  const mat=new THREE.MeshLambertMaterial({map:turf})
-  const plane=new THREE.Mesh(new THREE.PlaneGeometry(3400,3400),mat)
-  plane.rotation.x=-Math.PI/2; plane.position.y=-.16;plane.receiveShadow=true;scene.add(plane)
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  const material=new THREE.MeshLambertMaterial({vertexColors:true})
+  const base=new THREE.Mesh(geometry,material)
+  base.name='Campus site';base.receiveShadow=true;scene.add(base)
+  groundMat.dispose();edgeMat.dispose()
 
-  for(const road of source.roads){
-    const points=road.line.map(project)
-    for(let j=1;j<points.length;j++){
-      const a=points[j-1],b=points[j]
-      if(Math.abs((a[0]+b[0])/2)>440||Math.abs((a[1]+b[1])/2)>305)continue
-      const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
+  for(const road of campusStreets){
+    const [a,b]=road.points
+    const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
       if(modeled.some(s=>pointLineDist(mx,mz,s.a,s.b)<s.half+2))continue
       if(places.some(p=>nearPlace(mx,mz,p,1.2)))continue
       const w=THREE.MathUtils.clamp(road.width||4,2.5,13)
       segments.push({a,b,half:w/2,kind:'context'})
       k.strip(...a,...b,w+1,.001,'#d4cfbc')
-      k.strip(...a,...b,w,.026,road.type==='footway'?'#c9c4b0':'#a5aa9e')
-      k.cylinder(...[a[0],.0,a[1]],w,.051,w,'#a5aa9e')
-    }
+      k.strip(...a,...b,w,.026,road.kind==='footway'?'#c9c4b0':'#a5aa9e')
+      k.cylinder(a[0],.0,a[1],w,.051,w,'#a5aa9e')
   }
   for(const p of paths){
     const road=p.kind!=='walk', major=p.kind==='external'
-    const color=major?'#737d75':road?'#9ca294':'#d6cbb5'
+    const promenade=p.name==='Main avenue'
+    const color=major?'#747e79':promenade?'#bb8f83':road?'#a4a699':'#c6a393'
     for(let j=0;j<p.points.length-1;j++){
       const a=p.points[j],b=p.points[j+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])
       if(!len)continue
@@ -246,6 +247,21 @@ export function landscape(k,scene,places,paths) {
       k.strip(...a,...b,p.width,road?.175:.155,color)
       k.cylinder(a[0],.125,a[1],p.width,road?.102:.063,p.width,color)
       const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
+      if(promenade) {
+        // Rose paving, stone edging and a line of small solar lamps are visible
+        // along the Block B frontage in the labeled aerial.
+        for(const side of [-1,1]) {
+          const offset=side*(p.width/2+1)
+          const sx=-dz*offset, sz=dx*offset
+          k.strip(a[0]+sx,a[1]+sz,b[0]+sx,b[1]+sz,1.4,.22,'#ca9d8d',.12)
+          const lx=a[0]+sx+dx*len/2, lz=a[1]+sz+dz*len/2
+          if(len>26) {
+            lamp(k,lx,lz)
+            k.box(lx,5.63,lz,1.25,.12,.82,'#536e77',Math.atan2(dx,dz),-.25)
+            k.layer('terrain')
+          }
+        }
+      }
       if(major) {
         for(let t=1;t+2.6<len;t+=7)k.strip(a[0]+dx*t,a[1]+dz*t,a[0]+dx*(t+2.6),a[1]+dz*(t+2.6),.21,.225,'#e0d9be')
         for(const side of [-1,1]) {
@@ -262,7 +278,7 @@ export function landscape(k,scene,places,paths) {
   }
   const allSeg=[...segments,...modeled]
   const ctxBuildings=contextBuildings(k,scene,places,modeled)
-  const fitTrees = (x,z,r)=>!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
@@ -286,5 +302,5 @@ export function landscape(k,scene,places,paths) {
     if(p.kind==='parking')parking(k,p)
     k.transformPlace?.(null)
   }
-  return ()=>{ctxBuildings.dispose();mat.dispose();turf.dispose();plane.geometry.dispose();scene.remove(plane)}
+  return ()=>{ctxBuildings.dispose();geometry.dispose();material.dispose();scene.remove(base)}
 }
