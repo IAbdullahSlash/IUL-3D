@@ -25,6 +25,8 @@ npm run build    # Generate dist/ for a static web host
 npm run preview  # Serve the production build locally
 ```
 
+To make a standalone preview, run `npm run export:preview` and open `dist/campus-atlas-preview.html` in your browser. The file includes the model and assets for offline use. You can pass a different output path after `--`.
+
 ## Coverage and sources
 
 The model includes academic Blocks A–F and N, Central Library (Block C), the medical block, Integral Hospital (Block H), the university ground, lawn, mosque, canteen, parking, two gates and other mapped spots. The grass playing ground includes a cricket wicket, an open outfield and a row of flags along the frontage. Simulated students follow walking paths. Vehicles move along campus drives and Kursi Road, with additional vehicles parked in marked bays and at roadside stops.
