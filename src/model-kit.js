@@ -206,8 +206,8 @@ export function modelKit(scene, onTextureLoad) {
   function finish() {
     const tint = new THREE.Color()
     for (const {layer,shape,instances} of batches.values()) {
-      const geometry = geometries[{brick:'box',canopyGlass:'box',skylight:'vault'}[shape] || shape]
-      const glass = shape==='skylight' || shape==='canopyGlass'
+      const geometry = geometries[{brick:'box',canopyGlass:'box'}[shape] || shape]
+      const glass = shape==='canopyGlass'
       const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,instances.length)
       mesh.userData.layer=layer
       mesh.userData.owners=[]

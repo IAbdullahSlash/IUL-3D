@@ -106,12 +106,23 @@ export const buildingProfiles = {
         'Block H is the hospital building labeled in the campus aerial.',
         aerial,
       ),
+      unit(
+        'Emergency and Blood Bank',
+        'The field panorama shows both signs on the eastern frontage. The hospital’s Emergency frontage view shows their modeled positions.',
+        fieldPanorama,
+      ),
     ],
     [
       reference('University hospital', university + '/iimsr/Hospital.aspx'),
-      reference('Rooftop lettering · field panorama', fieldPanorama),
+      reference('Rooftop lettering and Emergency frontage · field panorama', fieldPanorama),
       photograph,
     ],
+  ),
+  medical: profile(
+    ['Medical Block', 'Medical Teaching Block'],
+    [],
+    [reference('Medical Block map pin', campusPins),
+      reference('Mapped building footprint and height', 'https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full')],
   ),
   architecture: profile(
     ['Faculty of Architecture, Planning and Design', 'Architecture faculty'],

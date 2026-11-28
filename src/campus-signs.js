@@ -3,6 +3,7 @@ import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
+import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
 export const facadeViews = {
@@ -45,8 +46,19 @@ export const facadeViews = {
     yaw: 0.12,
     width: 26,
   },
-  medical: { x: 0, z: 5, y: 14, yaw: 0.21, width: 95 },
-  hospital: { x: 0, z: 4, y: 14, yaw: 0.13, width: 144 },
+  medical: {
+    x: 0, z: medicalLayout.wing.z, y: 14.8, yaw: -0.31, pitch: 0.34, width: 104, height: 54,
+    roof: { x: 0, z: 0, y: 13.7, yaw: -0.23, pitch: 1.17, width: 105, height: 89 },
+  },
+  hospital: {
+    x: -0.4, z: 19.7, y: 12.2, yaw: -0.16, pitch: 0.25, width: 150, height: 62,
+    roof: { x: 0, z: 1.8, y: 12.2, yaw: -0.37, pitch: 1.17, width: 165, height: 114 },
+    emergency: { x: hospitalLayout.emergency.x - 7.2, z: 25.4, y: 8.8, yaw: 0.08, pitch: 0.24, width: 58, height: 34 },
+  },
+  opd: {
+    x: -7, z: outpatientLayout.front + 4.5, y: 9.55, yaw: Math.PI - 0.29,
+    pitch: 0.30, width: 97, height: 52, keyRotation: Math.PI - 0.56,
+  },
   gate: { x: 0, z: 0, y: 3.8, yaw: -Math.PI + 0.1, width: 30 },
 }
 
@@ -160,28 +172,29 @@ export function addCampusSigns(world, places) {
     0,
     'library',
   )
-  const hospital = byId.get('hospital')
-  const signZ = hospital.d * 0.24 - 0.926
+  const { sign, emergency } = hospitalLayout
   board(
     'hospital',
     'INTEGRAL INSTITUTE OF MEDICAL SCIENCES & RESEARCH',
-    0,
-    hospital.h + 2.55,
-    signZ,
-    58,
-    1.55,
+    sign.x,
+    sign.y,
+    sign.z + 0.06,
+    sign.w,
+    1.25,
     '#214788',
   )
   board(
     'hospital',
     '+ INTEGRAL HOSPITAL +',
-    0,
-    hospital.h + 1.27,
-    signZ,
-    32,
-    1.31,
+    sign.x,
+    sign.y - 1.02,
+    sign.z + 0.06,
+    23,
+    0.93,
     '#214788',
   )
+  board('hospital', 'EMERGENCY', emergency.x, emergency.y, emergency.z, 7.7, 0.49, '#943f46', '#eee7dc')
+  board('hospital', 'BLOOD BANK', emergency.bloodBankX, emergency.y, emergency.z, 7.45, 0.49, '#943f46', '#eee7dc')
   return {
     boards,
     dispose() {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
+import { hospitalAmbulanceBays } from './clinical-layouts.js';
 
 const GROUND = 0.24;
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
@@ -195,6 +196,27 @@ function motorbike(index) {
   return parts;
 }
 
+function ambulance() {
+  const parts = [];
+  const box = (color, ...args) => addPart(parts, 'box', color, ...args);
+  const white = 0xe6e0d5, red = 0xb64745;
+  box(white, 0, 1.26, -0.38, 2.15, 1.87, 4.38);
+  box(white, 0, 0.81, 1.96, 2.09, 0.97, 1.19);
+  box(GLASS, 0, 1.76, 1.819, 1.79, 0.61, 0.083);
+  box(GLASS, 0, 1.58, -2.58, 1.58, 0.65, 0.1);
+  box(red, 0, 2.232, 1.36, 1.35, 0.18, 0.25);
+  for (const side of [-1, 1]) {
+    box(red, side * 1.085, 0.94, -0.12, 0.062, 0.195, 4.74);
+    box(GLASS, side * 1.085, 1.63, 0.52, 0.061, 0.56, 1.54);
+    box(red, side * 1.083, 1.54, -1.23, 0.06, 0.14, 0.65);
+    box(red, side * 1.084, 1.54, -1.23, 0.06, 0.6, 0.14);
+    box(0xf4e9cc, side * 0.77, 0.85, 2.57, 0.36, 0.17, 0.068);
+    for (const z of [-1.53, 1.51])
+      addPart(parts, 'wheel', RUBBER, side * 0.96, 0.34, z, 0.24, 0.68, 0.68);
+  }
+  return parts;
+}
+
 // Distances are in metres. A single polyline handles both directions without a visible
 // teleport when an actor reaches a path end. Curbs and opposing lanes use opposite offsets.
 function track(points) {
@@ -320,6 +342,10 @@ export function createActors(scene, { paths, places }) {
   const blockD = places.find(place => place.id === 'block-d');
   if (blockD) {
     blockDParkedBikes.forEach(({ offset, yaw }, i) => parkAtBuilding(blockD, offset, yaw, motorbike(i)));
+  }
+  const hospital = places.find(place => place.id === 'hospital');
+  if (hospital) {
+    for (const bay of hospitalAmbulanceBays) parkAtBuilding(hospital, bay, Math.PI / 2, ambulance());
   }
   const students = batchActors(scene, pedestrians);
   const traffic = batchActors(scene, vehicles);

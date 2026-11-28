@@ -2,6 +2,7 @@ import { blockBEntrance, rearRoofHeight } from './block-b-layout.js'
 import { blockDEntrance } from './block-d-layout.js'
 import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
+import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
 export function projectGeo(lon, lat) {
@@ -41,8 +42,8 @@ export const places = [
     [16, -19], [blockNLayout.w, blockNLayout.d, blockNLayout.deck], "0cdfb3ae-6234-4c3c-9318-61b14800b840", null, "North drive",
     "The labeled aerial shows pale lavender walls, arched window bays and taller end towers behind the library. Its mapped footprint and entrance are provisional."),
   place("medical", "Medical Block", "Medical Block", "Academic", "academic", "medical",
-    [98, -37], [78, 27, 28], "11258567-e6bb-4e00-9276-d144aaf3ebc1", [81.001097, 26.95829], "Medical drive",
-    "The medical teaching complex is east of the library and beside Integral Hospital."),
+    [98, -37], medicalLayout.size, "11258567-e6bb-4e00-9276-d144aaf3ebc1", [81.001097, 26.95829], "Medical drive",
+    "The teaching wing beside Medical Drive follows a stepped mapped footprint. Its window bands and covered entrance are reconstructed."),
   place("ground", "University Ground", "University Ground", "Grounds", "ground", "oval",
     [174, 133], [161, 162, 0.3], null, [81.001433, 26.956979], "Main avenue",
     "The southeastern playing ground has an open grass outfield and a cricket wicket, with a line of flags along its frontage."),
@@ -65,11 +66,11 @@ export const places = [
     [24, -72], [23, 11, 6], "a2652029-6fd4-4f82-a2da-11ed28afd7fa", [81.000277, 26.958642], "Medical drive",
     "A small campus gym beside the northern parking area."),
   place("opd", "OPD Building", "Outpatient Dept.", "Amenities", "hospital", "clinical",
-    [77, 20], [76, 36, 19], "d1185b45-fda1-479d-bb49-18e5de997f01", [81.000833, 26.957721], "North drive",
-    "The outpatient department is beside Block F and the medical campus drive."),
+    [77, 20], outpatientLayout.size, "d1185b45-fda1-479d-bb49-18e5de997f01", [81.000833, 26.957721], "North drive",
+    "The outpatient building sits between Block F and the medical campus drive. The model uses the mapped footprint and an estimated covered entrance on the drive side."),
   place("hospital", "Integral Hospital · Block H", "Integral Hospital", "Amenities", "hospital", "clinical",
-    [241, 16], [126, 42, 23], "6d3217c1-0813-4f19-8f37-b3341ec96eaf", [81.002097, 26.958187], "Hospital approach",
-    "The main hospital occupies Block H, east of the medical teaching complex."),
+    [241, 16], hospitalLayout.size, "6d3217c1-0813-4f19-8f37-b3341ec96eaf", [81.002097, 26.958187], "Hospital approach",
+    "Stepped ward wings flank the glazed tower and red-trimmed external stairs. Blue hospital lettering spans the west roof. The east frontage includes signs for Emergency and the Blood Bank."),
   place("parking", "University Parking", "Parking", "Access", "parking", "parking",
     [3, -89], [45, 19, 0.2], null, [81.00015, 26.95882774298993], "Medical drive",
     "The parking area sits just inside the northern part of campus near Gate 2."),
@@ -110,6 +111,9 @@ const entranceOffsets = {
   'block-n': blockNLayout.entrance,
   library: libraryLayout.entrance,
   auditorium: libraryLayout.auditorium.entrance,
+  hospital: hospitalLayout.entrance,
+  medical: medicalLayout.entrance,
+  opd: outpatientLayout.entrance,
 };
 function entranceFromOffset(place, [x,z]) {
   const c = Math.cos(place.rotation), s = Math.sin(place.rotation);

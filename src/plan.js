@@ -13,8 +13,12 @@ import {
   blockFArrays, blockFLayout, blockFRoofRooms, blockNLayout, courtWings,
 } from './teaching-layouts.js'
 import { libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
+import {
+  hospitalAmbulanceBays, hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
+  medicalLayout, outpatientLayout,
+} from './clinical-layouts.js'
 
-const refinedBlocks = new Set(['block-a', 'block-b', 'library', 'block-d', 'block-e', 'block-f', 'block-n'])
+const refinedBlocks = new Set(['block-a', 'block-b', 'library', 'block-d', 'block-e', 'block-f', 'block-n', 'medical', 'hospital', 'opd'])
 
 const TAU = Math.PI * 2
 const initialHeading = -25 * Math.PI / 180
@@ -277,6 +281,14 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       drawLibrary(p)
       return
     }
+    if (p.id === 'hospital') {
+      drawHospital(p)
+      return
+    }
+    if (p.id === 'medical' || p.id === 'opd') {
+      drawClinicalWing(p, p.id === 'medical' ? medicalLayout : outpatientLayout)
+      return
+    }
     if (/parking|plaza/i.test(p.kind)) {
       poly(rect(p,0,0,p.w,p.d),0,'#abafa3')
       for(let x=-p.w*.43;x<p.w*.45;x+=3.5)line([local(p,x,-p.d*.42),local(p,x,-p.d*.15)],.1,'#e7e4cf',Math.max(.4,.15*unit))
@@ -474,6 +486,51 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     }
   }
 
+  function drawClinicalWing(p, model) {
+    const { main, wing, core, entrance } = model
+    const opd = p.id === 'opd'
+    const color = opd ? '#c8bba6' : '#bbc5c4'
+    const walls = opd ? ['#c4b4a1', '#ded3bd'] : ['#c1c7c0', '#e4e3d7']
+    const awning = { x: entrance[0], z: entrance[1] + (opd ? 1.51 : -0.78), w: opd ? 15.2 : 7.3, d: opd ? 3.2 : 1.44 }
+    poly(rect(p, awning.x, entrance[1], awning.w + 3, awning.d + 2), 0.23, '#c5b7a4')
+    const zones = [main, wing].sort((a, b) => depthOrder(p, a, b))
+    for (const zone of zones) {
+      const { x, z, w, d, h } = zone
+      prism(rect(p, x, z, w, d), 0.23, h, color, walls, true)
+      if (zone === main) prism(rect(p, core.x, core.z, core.w, core.d), h, core.h, '#d4d1c5', walls)
+    }
+    prism(rect(p, awning.x, awning.z, awning.w, awning.d), 3.64, 4.02, '#d8d2c6', walls)
+  }
+
+  function drawHospital(p) {
+    const { porch, entrance, emergency, stairs } = hospitalLayout
+    poly(rect(p, porch.x, entrance[1], porch.w + 2, 5.69), 0.22, '#b9ab99')
+    poly(rect(p, (emergency.x + emergency.bloodBankX) / 2, emergency.wallZ + 3.6, 26, 7.12), 0.22, '#b9ab99')
+    const walls = ['#b7aa99', '#d7ccbd']
+    const clusters = [
+      { x: hospitalWest[0].x, z: hospitalWest[0].z, tiers: hospitalWest },
+      { x: hospitalEast[0].x, z: hospitalEast[0].z, tiers: hospitalEast },
+      ...hospitalConnectors, hospitalTower,
+      { ...stairs, h: stairs.levels * stairs.rise + 0.6 },
+    ]
+    for (const area of clusters.sort((a, b) => depthOrder(p, a, b))) {
+      if (area.tiers) {
+        let bottom = 0.24
+        for (const { x, z, w, d, h } of area.tiers) {
+          prism(rect(p, x, z, w, d), bottom, bottom + h, '#bdb8ab', walls, true)
+          bottom += h
+          poly(rect(p, x, z, w + 0.63, d + 0.63), bottom, '#a69b8f', '#c3b6a8', 0.34)
+        }
+      } else {
+        prism(rect(p, area.x, area.z, area.w, area.d), 0.24, area.h, '#c6c3b8', walls, true)
+      }
+    }
+    prism(rect(p, porch.x, porch.z + 1.3, porch.w, 2.6), 3.64, 4.06, '#bd8375', walls)
+    const sign = hospitalLayout.sign
+    line([local(p, sign.x - sign.w / 2, sign.z), local(p, sign.x + sign.w / 2, sign.z)],
+      sign.y, '#365d94', Math.max(0.49, unit * 0.27))
+  }
+
   function tree(t) {
     const {x,z,r,seed}=t
     const tint=Math.floor(seed*3)
@@ -583,6 +640,12 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
         const [x, z] = local(blockD, ...offset)
         const bike = { x, z, rotation: blockD.rotation + yaw }
         prism(rect(bike, 0, 0, 0.55, 1.86), 0.19, 0.96, '#4c555a', ['#525a57', '#6f4746'])
+      }
+      const hospital = places.find(p => p.id === 'hospital')
+      for (const bay of hospitalAmbulanceBays) {
+        const [x, z] = local(hospital, ...bay)
+        const van = { x, z, rotation: hospital.rotation + Math.PI / 2 }
+        prism(rect(van, 0, 0, 2.15, 4.7), 0.22, 2.15, '#dedbd0', ['#ab9c8a', '#e4dfd4'])
       }
       for(const lot of places.filter(p=>p.kind==='parking')){
         const paints=['#697d83','#bcaa84','#dfddd1','#8a5c51','#54737a']
