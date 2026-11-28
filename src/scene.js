@@ -208,8 +208,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     previous=t;dirty=false
     renderer.render(buildingView?.scene || world,camera)
   }
-  let down=null
-  const start=e=>{if(!walking.active)down={x:e.clientX,y:e.clientY,time:performance.now()}}
+  let down=null, pendingGroundPick=0
+  const cancelGroundPick=()=>clearTimeout(pendingGroundPick)
+  const start=e=>{
+    cancelGroundPick()
+    if(!walking.active)down={x:e.clientX,y:e.clientY,time:performance.now()}
+  }
   function rayAt(e){
     const rect=renderer.domElement.getBoundingClientRect()
     pointer.set(2*(e.clientX-rect.left)/width-1,1-2*(e.clientY-rect.top)/height)
@@ -225,11 +229,17 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const hits=raycaster.intersectObjects([...kit.ownerMeshes,...signage.boards].filter(m=>m.visible),false)
     for(const hit of hits){
       const id=hit.object.userData.placeId || hit.object.userData.owners?.[hit.instanceId]
-      if(id){onSelect(id);return}
+      if(!id)continue
+      // Leave the camera in place for a second click on a named outdoor surface.
+      if(e.pointerType==='mouse' && hit.object.userData.layer==='terrain')
+        pendingGroundPick=setTimeout(()=>onSelect(id),300)
+      else onSelect(id)
+      return
     }
   }
   function walkAt(e){
     if(buildingView||walking.active||e.button!==0||!onWalkAt)return
+    cancelGroundPick()
     rayAt(e)
     if(raycaster.ray.intersectPlane(groundPlane,coords))onWalkAt([coords.x,coords.z],-cameraState().yaw)
   }
@@ -285,6 +295,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     walking,
     startWalk({placeId='gate', point, yaw, points}={}){
       if(walking.active)return false
+      cancelGroundPick()
       const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
       if(!walking.start(start.point,start.yaw,point?2.5:9))return false
       if(movement){
@@ -306,6 +317,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       report()
     },
     inspect(id, mode){
+      cancelGroundPick()
       const facade=facadeViews[id]
       if(!facade)return
       const detail=facade[mode] ?? facade
@@ -337,6 +349,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       requestPose(target,yaw,pitch,zoom,atrium?distance-3:overviewNear)
     },
     focus(id){
+      cancelGroundPick()
       closeBuildingView()
       const p=byId.get(id)
       if(!p)return
@@ -346,6 +359,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       requestPose(target,s.yaw,s.pitch,THREE.MathUtils.clamp(available/(Math.max(p.w,p.d)*1.8+19),1.45,5.5),overviewNear)
     },
     overview(){
+      cancelGroundPick()
       closeBuildingView()
       selected=null;fit()
       requestPose(homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,1,overviewNear)
@@ -354,6 +368,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     north(){const s=cameraState();requestPose(controls.target,0,s.pitch,s.zoom)},
     rotate(delta){const s=cameraState();requestPose(controls.target,(movement?.yaw??s.yaw)+delta,s.pitch,s.zoom)},
     setView(next){
+      cancelGroundPick()
       closeBuildingView()
       view=next==='plan'?'plan':'3d';controls.enableRotate=view!=='plan';controls.mouseButtons.LEFT=view==='plan'?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;fit()
       requestPose(selected?controls.target:homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,camera.zoom,overviewNear)
@@ -374,6 +389,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     setRoute,
     dispose(){
       cancelAnimationFrame(frame);ro.disconnect()
+      cancelGroundPick()
       reducedMotion.removeEventListener('change',markDirty)
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
