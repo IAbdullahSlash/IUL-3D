@@ -198,12 +198,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   return {
     model:world,
     inspect(id, mode){
-      const detail=facadeViews[id]
+      const facade=facadeViews[id]
+      if(!facade)return
+      const detail=mode==='courtyard' ? facade.courtyard : facade
       if(!detail)return
-      const p=byId.get(detail.building || id)
+      const p=byId.get(facade.building || id)
       if(buildingView?.building!==p.id){
         closeBuildingView()
-        buildingView=createBuildingView(p,kit.ownerMeshes,signage.boards)
+        buildingView=createBuildingView(p,[...kit.ownerMeshes,...actors.buildingMeshes],signage.boards)
         renderer.shadowMap.needsUpdate=true
       }
       selected=id
@@ -219,7 +221,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
         : id==='auditorium' ? 17 : Math.max(18,p.h*1.59)
       const zoom=Math.min(camera.right*2/span,camera.top*2/verticalSpan)
       const yaw=p.rotation+(atrium?.13:detail.yaw)
-      const pitch=roof?1.21:atrium?.32:.26
+      const pitch=roof?1.21:atrium?.32:(detail.pitch??.26)
       requestPose(target,yaw,pitch,zoom,atrium?distance-3:overviewNear)
     },
     focus(id){

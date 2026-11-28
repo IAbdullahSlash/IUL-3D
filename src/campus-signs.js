@@ -1,8 +1,12 @@
 import * as THREE from 'three'
+import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
 export const facadeViews = {
-  'block-b': { x: 6, z: 41, y: 6.2, yaw: 0.17, width: 67 },
+  'block-b': {
+    x: frontWing.x, z: frontEdge - 3, y: 5.5, yaw: -0.52, pitch: 0.40, width: 66,
+    courtyard: {x: 5.2, z: 25.7, y: 5.4, yaw: -0.38, pitch: 0.75, width: 48},
+  },
   'block-d': { x: -19, z: 0, y: 8, yaw: -1.37, width: 60 },
   'block-e': { x: 24, z: 0, y: 9, yaw: 1.35, width: 66 },
   'block-f': { x: 0, z: 12, y: 8.3, yaw: 0.38, width: 87 },
@@ -87,22 +91,22 @@ export function addCampusSigns(world, places) {
   board(
     'block-b',
     'INTEGRAL UNIVERSITY',
-    6,
-    10.38,
-    47.77,
-    12.4,
-    0.72,
+    frontWing.x - 0.6,
+    frontWing.h + 0.16,
+    frontEdge + 0.33,
+    8.4,
+    0.68,
     '#f8f8f1',
     '#234668',
   )
   board(
     'block-b',
     'ACADEMIC BLOCK - B',
-    6,
-    5.54,
-    48.74,
-    12.8,
-    0.78,
+    frontWing.x - 0.6,
+    balconyFloor + 0.52,
+    frontEdge + 2.05,
+    5.85,
+    0.62,
     '#faf9f1',
     '#264565',
   )

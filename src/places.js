@@ -1,3 +1,5 @@
+import { blockBEntrance, rearRoofHeight } from './block-b-layout.js'
+
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
 export function projectGeo(lon, lat) {
   return [Math.round((lon - 81.00008) * 992500) / 10, Math.round((26.95803 - lat) * 1107900) / 10];
@@ -17,8 +19,8 @@ export const places = [
     [-219, 8], [14, 45, 13], "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
     "The western academic wing near Gate 1 and the mosque."),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
-    [-88, -48], [119, 63, 12], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
-    "A low-rise teaching complex with shaded galleries, rooftop solar panels and a central courtyard."),
+    [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
+    "Two short stairways lead under the blue-and-white nameboard on the lawn side. Behind the entrance wing are a palm courtyard, rooftop solar arrays and a curved, stepped terrace."),
   place("block-d", "Academic Block D", "Block D", "Academic", "academic", "courtyard",
     [-37, 86], [54, 41, 18], "1edf92fe-8cea-41e7-a33c-82a0519f0c2f", [80.999438, 26.957193], "Main avenue",
     "A white academic wing with recessed balconies and roof-mounted solar panels beside the lawn and canteen."),
@@ -96,7 +98,7 @@ export const paths = [
 // Entrances visible in the campus images supersede the box-edge estimates.
 // Values are building-local metres, matching the modeled porch and steps.
 const entranceOffsets = {
-  'block-b': [6, 50.5],
+  'block-b': blockBEntrance,
   'block-d': [-28.9, 0],
   'block-e': [38.5, 0],
 };

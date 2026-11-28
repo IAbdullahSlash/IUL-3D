@@ -37,7 +37,11 @@ export const buildingProfiles = {
   'block-b': profile(
     ['B Block', 'Academic Block B'],
     [],
-    [reference('Entrance fascia and rooftop solar arrays', aerial)],
+    [
+      reference('Lawn-side entrance and nameboards · TEDxIUL aerial', aerial),
+      reference('Stepped roof and courtyards · second aerial',
+        'https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.jpeg'),
+    ],
   ),
   library: profile(
     ['C Block', 'Block C', 'Central Library'],

@@ -19,6 +19,8 @@ npm run dev
 
 Drag to orbit the 3D view, right-drag to pan, and scroll or pinch to zoom. Switch to **2D** for a plan view. Select a landmark to open its façade or roof view. The library also has an atrium section. On small screens, **Campus directory** opens the place list. The app provides an illustrated canvas view for devices without WebGL 2.
 
+Select **Academic Block B** to see the two lawn-side entrances, open the **Courtyard** view among the palms, or inspect the curved concrete terrace in **Roof** view. [Façade preview](docs/block-b-detail.png) · [Roof preview](docs/block-b-roof.png)
+
 ```sh
 npm test          # Check all 400 origin–destination combinations
 npm run build    # Generate dist/ for a static web host

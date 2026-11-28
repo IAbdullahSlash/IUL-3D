@@ -41,9 +41,10 @@ const mapped = site.buildings.map((b) => ({
   ring: b.ring.map((p) => projectGeo(...p)),
 }))
 const namedIds = new Set(places.map((p) => p.footprintId).filter(Boolean))
-export const namedFootprints = mapped
+export const namedFootprintsById = new Map(mapped
   .filter((b) => namedIds.has(b.id))
-  .map((b) => b.ring)
+  .map((b) => [b.id, b.ring]))
+export const namedFootprints = [...namedFootprintsById.values()]
 
 const outlinePoints = [
   ...namedFootprints.flat(),

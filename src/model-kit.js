@@ -1,4 +1,86 @@
 import * as THREE from 'three'
+import { terrace, terraceArc, terraceBands } from './block-b-layout.js'
+
+function terraceSolid(band) {
+  const shapes = band.sweeps.map(sweep => {
+    const outline = [...terraceArc(band.outer, sweep), ...terraceArc(band.inner, sweep).reverse()]
+    return new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - terrace.x, terrace.z - z)))
+  })
+  const geometry = new THREE.ExtrudeGeometry(shapes, { depth: 1, bevelEnabled: false })
+    .rotateX(-Math.PI / 2).translate(0, -0.5, 0)
+  if (band.weathered) {
+    const { position, normal, uv } = geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), z = position.getZ(i)
+      if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, x / 5.5, -z / 5.5)
+      else uv.setXY(i, (x + z) / 5.5, position.getY(i) * (band.top - band.bottom) / 5.5)
+    }
+  }
+  return geometry
+}
+
+function photovoltaicTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 192
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#b4bcc1'
+  ctx.fillRect(0, 0, 128, 192)
+  const colors = ['#2e4671', '#334d79', '#314872', '#354c77']
+  const w = 20, h = 18.4
+  for (let row = 0; row < 10; row++) {
+    for (let col = 0; col < 6; col++) {
+      const x = 4 + col * w, y = 4 + row * h
+      ctx.fillStyle = colors[(row * 3 + col) % colors.length]
+      ctx.beginPath()
+      ctx.moveTo(x + 1.35, y)
+      ctx.lineTo(x + w - 1.6, y)
+      ctx.lineTo(x + w - 0.45, y + 1.2)
+      ctx.lineTo(x + w - 0.45, y + h - 1.55)
+      ctx.lineTo(x + w - 1.6, y + h - 0.4)
+      ctx.lineTo(x + 1.35, y + h - 0.4)
+      ctx.lineTo(x, y + h - 1.55)
+      ctx.lineTo(x, y + 1.2)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#637698'
+      ctx.fillRect(x + 6, y + 0.7, 0.5, h - 1.6)
+      ctx.fillRect(x + 13, y + 0.7, 0.5, h - 1.6)
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+// Unit-length pinnate frond. Each leaflet droops away from its central rib.
+function palmFrond() {
+  const positions = []
+  const height = t => 0.19 * Math.sin(t * Math.PI) - 0.32 * t * t
+  function triangle(a, b, c) { positions.push(...a, ...b, ...c) }
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16, b = (i + 1) / 16
+    const left = [-0.009, height(a), a], right = [0.009, height(a), a]
+    const endLeft = [-0.006, height(b), b], endRight = [0.006, height(b), b]
+    triangle(left, endLeft, right)
+    triangle(right, endLeft, endRight)
+    for (const sign of [-1, 1]) {
+      const spread = 0.055 + 0.17 * Math.sin(a * Math.PI)
+      const root = [0, height(a), a]
+      const mid = [sign * spread * 0.5, height(a) + 0.018, a + 0.06]
+      const tip = [sign * spread, height(a) - spread * 0.55, a + 0.11]
+      const trailing = [0, height(b), b]
+      triangle(root, trailing, mid)
+      triangle(root, mid, tip)
+      triangle(mid, trailing, tip)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
 
 export function copyInstances(mesh, indices, material = mesh.material) {
   const subset = new THREE.InstancedMesh(mesh.geometry, material, indices.length)
@@ -43,12 +125,26 @@ export function modelKit(scene, onTextureLoad) {
     bush: new THREE.DodecahedronGeometry(.5),
     vault: new THREE.CylinderGeometry(.5,.5,1,24,1,false,Math.PI/2,Math.PI).rotateX(Math.PI/2),
     dome: new THREE.SphereGeometry(.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    pvModule: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    roofFinish: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    palmFrond: palmFrond(),
   }
+  for (const band of terraceBands) geometries[band.name] = terraceSolid(band)
   const material = new THREE.MeshLambertMaterial({color: 0xffffff, flatShading: true})
+  const panelMap = photovoltaicTexture()
+  const panelMaterial = new THREE.MeshLambertMaterial({map: panelMap})
+  const leafMaterial = new THREE.MeshLambertMaterial({side: THREE.DoubleSide})
+  const concreteMap = new THREE.TextureLoader().load(new URL('../data/media/weathered-concrete.webp', import.meta.url).href, onTextureLoad)
+  concreteMap.wrapS = concreteMap.wrapT = THREE.RepeatWrapping
+  concreteMap.colorSpace = THREE.SRGBColorSpace
+  concreteMap.anisotropy = 4
+  const concreteMaterial = new THREE.MeshLambertMaterial({map: concreteMap})
   const brickMap = new THREE.TextureLoader().load(new URL('../data/media/brick-wall.webp', import.meta.url).href, onTextureLoad)
   brickMap.wrapS = brickMap.wrapT = THREE.RepeatWrapping
   brickMap.colorSpace = THREE.SRGBColorSpace
   const masonry = new THREE.MeshLambertMaterial({map:brickMap})
+  const surfaces = {brick: masonry, pvModule: panelMaterial, palmFrond: leafMaterial, roofFinish: concreteMaterial}
+  for (const band of terraceBands) if (band.weathered) surfaces[band.name] = concreteMaterial
   const canopyGlass = new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide})
   masonry.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -100,7 +196,7 @@ export function modelKit(scene, onTextureLoad) {
     for (const {layer,shape,instances} of batches.values()) {
       const geometry = geometries[{brick:'box',canopyGlass:'box',skylight:'vault'}[shape] || shape]
       const glass = shape==='skylight' || shape==='canopyGlass'
-      const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : shape==='brick' ? masonry : material,instances.length)
+      const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,instances.length)
       mesh.userData.layer=layer
       mesh.userData.owners=[]
       mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
@@ -120,6 +216,8 @@ export function modelKit(scene, onTextureLoad) {
     meshes.forEach(mesh=>{scene.remove(mesh);mesh.dispose()})
     Object.values(geometries).forEach(g=>g.dispose())
     material.dispose(); masonry.dispose(); canopyGlass.dispose(); brickMap.dispose()
+    panelMaterial.dispose(); panelMap.dispose(); leafMaterial.dispose()
+    concreteMaterial.dispose(); concreteMap.dispose()
   }
   return {box,part,cylinder,strip,oval,finish,meshes,ownerMeshes,dispose,
     transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value}}

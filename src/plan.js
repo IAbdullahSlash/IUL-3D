@@ -1,6 +1,9 @@
 import { places } from './places.js'
-import { campusPaths as paths, campusFootprints, campusStreets, namedFootprints, inCampus, siteOutline } from './campus-site.js'
-import { blockBWings } from './landmark-buildings.js'
+import { campusPaths as paths, campusFootprints, campusStreets, namedFootprints, namedFootprintsById, inCampus, siteOutline } from './campus-site.js'
+import {
+  aisleAngles, balconyFloor, courtyardPalms, frontEdge, frontWing, panelRowSpacing, rearWings,
+  solarRuns, stairPavilions, terrace, terraceArc, terraceBands, terraceReturns,
+} from './block-b-layout.js'
 
 const TAU = Math.PI * 2
 const initialHeading = -25 * Math.PI / 180
@@ -227,6 +230,10 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
   }
 
   function architecture(p) {
+    if (p.id === 'block-b') {
+      drawBlockB(p)
+      return
+    }
     if (/parking|plaza/i.test(p.kind)) {
       poly(rect(p,0,0,p.w,p.d),0,'#abafa3')
       for(let x=-p.w*.43;x<p.w*.45;x+=3.5)line([local(p,x,-p.d*.42),local(p,x,-p.d*.15)],.1,'#e7e4cf',Math.max(.4,.15*unit))
@@ -262,18 +269,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
         for(let i=0;i<3;i++)poly(rect(p,x+width*.13+i*1.5,z-depth*.18,1.1,Math.min(6,depth*.27)),height+.55,'#71898d','#acb9b2',.35)
       }
     }
-    if(p.id==='block-b'){
-      const parts=[...blockBWings].sort((a,b)=>{const u=local(p,a[0],a[1]),v=local(p,b[0],b[1]);return (v[0]-u[0])*sin+(u[1]-v[1])*cos})
-      for (const [x,z,width,depth] of parts) {
-        const height=h*.83
-        wing(x,z,width,depth,height)
-        const n=Math.max(1,Math.round(width/4.2))
-        for(let i=0;i<n;i++){
-          const offset=(i+.5-n/2)*width/n*.87
-          poly(rect(p,x+offset,z,width/n*.78,depth*.62),height+.65,'#546f92','#afbac5',Math.max(.30,unit*.17))
-        }
-      }
-    } else if(/courtyard|u-wing|u-shape|quad/.test(p.style||'')){
+    if(/courtyard|u-wing|u-shape|quad/.test(p.style||'')){
       const parts=[[0,-d*.33,w,d*.34,h],[-w*.37,d*.17,w*.26,d*.66,h-.3],[w*.37,d*.17,w*.26,d*.66,h-.3]]
       if(/court|quad/.test(p.style))parts.push([0,d*.37,w*.49,d*.26,h*.72])
       parts.sort((a,b)=>{const u=local(p,a[0],a[1]),v=local(p,b[0],b[1]);return (v[0]-u[0])*sin+(u[1]-v[1])*cos})
@@ -325,6 +321,54 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
 
   }
 
+  function drawBlockB(p) {
+    const items = []
+    function add(x, z, draw) {
+      const [wx, wz] = local(p, x, z)
+      items.push({ depth: -wx * sin + wz * cos, draw })
+    }
+    poly(rect(p, 5.8, 26.5, 32, 20), 0.18, '#bfb9a9')
+    poly(rect(p, 5.8, 26.5, 28.5, 16.5), 0.24, '#8a9672')
+    poly(rect(p, frontWing.x, frontEdge + 1.6, frontWing.w, 4), 0.23, '#c7c0b3')
+    add(terrace.x, terrace.z - terrace.rz / 2, () => {
+      for (const wing of terraceReturns)
+        prism(rect(p, wing.x, wing.z, wing.w, wing.d), 0.13, wing.h, '#b8b2a3', ['#d6d1c2', '#e3dfd4'])
+      for (const band of terraceBands) for (const sweep of band.sweeps) {
+        const outline = [...terraceArc(band.outer, sweep).reverse(), ...terraceArc(band.inner, sweep)]
+        prism(outline.map(([x, z]) => local(p, x, z)), band.bottom, band.top,
+          band.weathered ? '#beb4a2' : band.color, ['#c8c0b0', '#ded8c9'])
+      }
+      for (const angle of aisleAngles) for (const offset of [-0.035, 0.035]) {
+        const a = angle + offset
+        const cheek = [0.74, 0.95].map(r => local(p, terrace.x + r * terrace.rx * Math.cos(a),
+          terrace.z - r * terrace.rz * Math.sin(a)))
+        line(cheek, terrace.deck + 1.7, '#eeeae0', Math.max(0.45, unit * 0.21))
+      }
+    })
+    if (layers.trees) for (const [x, z, h] of courtyardPalms) {
+      const [wx, wz] = local(p, x, z)
+      add(x, z, () => tree({ x: wx, z: wz, r: h * 0.47, seed: 0.44, palm: true }))
+    }
+    for (const wing of [...rearWings, frontWing]) {
+      const { x, z, w, d, h } = wing
+      const onRoof = item => Math.abs(item.x - x) < w / 2 && Math.abs(item.z - z) < d / 2
+      add(x, z, () => {
+        prism(rect(p, x, z, w, d), 0.2, h, '#b9b5a9', ['#c9c9bd', '#eeeae0'], true)
+        poly(rect(p, x, z, w, d), h + 0.4, '#b9b5a9', '#eeeae0', Math.max(0.5, unit * 0.35))
+        for (const run of solarRuns.filter(onRoof)) for (let i = 0; i < run.rows; i++) {
+          const rowZ = run.z + (i + 0.5 - run.rows / 2) * panelRowSpacing
+          poly(rect(p, run.x, rowZ, run.w, 1.8), h + 0.65, '#465f88', '#b4bcc1', Math.max(0.2, unit * 0.09))
+        }
+        for (const head of stairPavilions.filter(onRoof))
+          prism(rect(p, head.x, head.z, head.w, head.d), h, h + 2.6, '#cecabd', ['#dbdad0', '#f2efe5'])
+        if (wing === frontWing)
+          prism(rect(p, x - 0.6, frontEdge + 0.83, 16.5, 2.38), balconyFloor - 0.22, balconyFloor + 0.8,
+            '#ccc6b9', ['#4785a5', '#eeeae0'])
+      })
+    }
+    items.sort((a, b) => a.depth - b.depth).forEach(item => item.draw())
+  }
+
   function tree(t) {
     const {x,z,r,seed}=t
     const tint=Math.floor(seed*3)
@@ -362,6 +406,11 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     for(let i=0;i<9;i++)screenPolygon([cap,points[i],points[(i+1)%9]],i>=4 && i<7?light:i===2||i===1?dark:medium)
   }
 
+  function planOutline(p) {
+    if (p.id === 'block-b') return namedFootprintsById.get(p.footprintId)
+    return rect(p, 0, 0, p.w, p.d)
+  }
+
   function paintBase() {
     ctx=base;camera()
     ctx.setTransform(ratio,0,0,ratio,0,0)
@@ -387,7 +436,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     const solids=layers.buildings?places.filter(p=>!grass(p) && p.kind!=='spot'):[]
     for(const p of solids){
       const offset=(p.h||6)*.38
-      const fp=rect(p,0,0,p.w,p.d).map(([x,z])=>[x+offset,z+offset*.7])
+      const fp=planOutline(p).map(([x,z])=>[x+offset,z+offset*.7])
       poly(fp,0,'rgba(73,89,65,.18)')
     }
     if(layers.trees)for(const t of vegetation)disc(t.x+t.r*.6,t.z+t.r*.4,.04,t.r*1.05,'rgba(76,101,69,.16)')
@@ -395,16 +444,16 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     if(layers.buildings)stack.push(...contextBuildings)
     if(layers.trees)stack.push(...vegetation)
     stack.sort((a,b)=>(b.x-a.x)*sin+(a.z-b.z)*cos)
-    const hit=(p,height)=>hitAreas.push({id:p.id,points:rect(p,0,0,p.w,p.d).map(([x,z])=>projectWorld(x,z,height))})
+    const hit=(p,height)=>hitAreas.push({id:p.id,points:planOutline(p).map(([x,z])=>projectWorld(x,z,height))})
     for(const p of places.filter(grass))hit(p,0)
     for(const obj of stack){
       if(obj.place){
         const p=obj.place
         architecture(p)
-        const footprint=rect(p,0,0,p.w,p.d)
+        const footprint=planOutline(p)
         // Roof and wall hits permit picking the façades in the pitched view.
-        if(view==='3d')for(let i=0;i<4;i++){
-          const a=footprint[i],b=footprint[(i+1)%4]
+        if(view==='3d')for(let i=0;i<footprint.length;i++){
+          const a=footprint[i],b=footprint[(i+1)%footprint.length]
           hitAreas.push({id:p.id,points:[projectWorld(...a),projectWorld(...b),projectWorld(...b,p.h),projectWorld(...a,p.h)]})
         }
         hit(p,p.h)
@@ -415,7 +464,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     if(selected){
       const p=places.find(p=>p.id===selected)
       if(p){
-        const box=rect(p,0,0,p.w+2,p.d+2)
+        const box=p.id==='block-b' ? planOutline(p) : rect(p,0,0,p.w+2,p.d+2)
         line([...box,box[0]],grass(p)?0:p.h+.6,'#247e65',Math.max(1.7,.65*unit))
       }
     }

@@ -51,6 +51,7 @@ const units = [
 const inspectionNames = {
   facade: 'Façade',
   roof: 'Roof',
+  courtyard: 'Courtyard',
   atrium: 'Atrium section',
 }
 const searchText = (value) =>
@@ -249,6 +250,7 @@ function buildingInformation(p) {
 function inspectionControls(p) {
   if (!facadeViews[p.id] || fallback) return ''
   const modes = ['facade']
+  if (facadeViews[p.id].courtyard) modes.push('courtyard')
   if (p.kind !== 'gate' && p.kind !== 'spot') modes.push('roof')
   if (p.id === 'library') modes.push('atrium')
   return `<div class="inspection" role="group" aria-label="Building views">${modes.map((mode) => `<button aria-pressed="${state.inspection === mode}" data-inspect="${mode}">${inspectionNames[mode]}</button>`).join('')}</div>`
@@ -260,7 +262,7 @@ function directory() {
    <div class="list-heading"><span id="list-title"></span><span id="count"></span></div><div id="results" class="scroll"></div>${footer()}`
 }
 function detail(p) {
-  return `<div class="back-row"><button data-action="back">${icon('arrow-left', 16)} Back to ${state.page === 'saved' ? 'saved places' : 'directory'}</button><button class="icon-btn" data-action="save" aria-label="${saved.has(p.id) ? 'Remove from' : 'Add to'} saved places" aria-pressed="${saved.has(p.id)}">${icon('bookmark', 18)}</button></div>
+  return `<div class="back-row"><button data-action="back">${icon('arrow-left', 16)} Back to ${state.page === 'saved' ? 'saved places' : 'directory'}</button><button class="icon-btn" data-action="save" aria-label="${saved.has(p.id) ? 'Remove from' : 'Add to'} saved places" aria-pressed="${saved.has(p.id)}">${icon('bookmark', 18)}</button><button class="mobile-close icon-btn" data-action="drawer" aria-label="Close directory">${icon('x', 17)}</button></div>
   <div class="detail scroll"><div class="big-icon place-icon ${meta(p).color}">${icon(poiIcon(p), 31)}</div>
   <p class="eyebrow">${esc(p.category.toUpperCase())}</p><h1>${esc(p.name)}</h1><p class="subtitle">${icon('map-pin', 15)} Phase 1 · Integral University</p>
   <p class="desc">${esc(p.description)}</p>${inspectionControls(p)}<button class="primary" data-action="directions-here">${icon('route', 17)} Directions here ${icon('arrow-right', 16)}</button>

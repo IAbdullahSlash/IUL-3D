@@ -1,3 +1,5 @@
+import { buildBlockB } from './block-b.js'
+
 // Facades are constructed in building-local metres. Each frame's +z points
 // out of its elevation. The model kit applies the mapped building bearing.
 const stucco = '#eeeae1'
@@ -6,20 +8,7 @@ const concrete = '#b6b7b1'
 const frame = '#d3d5ce'
 const glass = '#586e76'
 const glassDark = '#495c65'
-const blue = '#5e92b5'
 const claret = '#935358'
-
-// Center, width and depth of the connected wings in local metres.
-export const blockBWings = [
-  [4, -23, 124, 18],
-  [4, 10, 124, 13],
-  [-52, -5.3, 12, 18.5],
-  [60, -5.3, 12, 18.5],
-  [3, -5.3, 9, 18.5],
-  [-14.3, 26.4, 9.2, 19.8],
-  [26.3, 26.4, 9.2, 19.8],
-  [6, 41.55, 50, 10.9],
-]
 
 function basis(part, x = 0, z = 0, yaw = 0) {
   const c = Math.cos(yaw),
@@ -98,7 +87,7 @@ function ribbon(b, width, y, height, spacing = 1.42, mullion = frame) {
   b.box(0, y - height / 2 - 0.04, 0.17, width + 0.3, 0.15, 0.51, '#d2d3ca')
 }
 
-function windows(b, w, floor, floors, pointed = false) {
+function windows(b, w, floor, floors) {
   const n = Math.max(1, Math.floor((w - 1.3) / 3.3))
   const bay = (w - 1.3) / n
   for (let level = 0; level < floors; level++) {
@@ -111,24 +100,13 @@ function windows(b, w, floor, floors, pointed = false) {
       b.box(x, y, 0.16, width, height, 0.08, i % 3 === 1 ? '#859b9f' : glass)
       b.box(x, y, 0.23, 0.09, height, 0.08, frame)
       b.box(x, y + 0.18 * height, 0.24, width, 0.075, 0.08, frame)
-      if (pointed)
-        b.part(
-          'pointedOpening',
-          x,
-          y,
-          0.28,
-          width + 0.2,
-          height + 0.12,
-          0.2,
-          stucco,
-        )
       b.box(x, y - height / 2, 0.27, width + 0.38, 0.12, 0.48, '#d8d9cd')
     }
   }
 }
 
 function wing(b, w, d, h, options = {}) {
-  const { floors = 3, blank = [], wall = stucco, pointed = false } = options
+  const { floors = 3, blank = [], wall = stucco } = options
   b.box(0, 0.15, 0, w + 0.45, 0.3, d + 0.45, '#aaa9a0')
   b.box(0, h / 2, 0, w, h, d, wall)
   for (let f = 1; f < floors; f++)
@@ -140,7 +118,6 @@ function wing(b, w, d, h, options = {}) {
         side % 2 ? d : w,
         h / floors,
         floors,
-        pointed,
       )
   }
   roofDeck(b, w, d, h, wall)
@@ -191,90 +168,6 @@ function stairHead(b, w, d, h) {
   b.box(0, h + 1.05, 0, w, 2.1, d, white)
   b.box(0, h + 2.17, 0, w + 0.46, 0.22, d + 0.46, '#d4d1bf')
   b.box(0, h + 1.02, d / 2 + 0.03, w * 0.31, 1.85, 0.14, '#7c8a87')
-}
-
-function blockB(b, p) {
-  // Overture outline has a broad northern complex and a narrower 50 m
-  // projection to the south. The two connected courts appear in the aerial.
-  const h = p.h * 0.83
-  for (const [x, z, w, d] of blockBWings.slice(0, -1)) {
-    const section = b.at(x, z)
-    wing(section, w, d, h, { floors: 2, pointed: true })
-    section.box(0, h - 0.04, 0, w + 0.43, 0.19, d + 0.44, blue)
-    if (w > 40) {
-      for (const sign of [-1, 1])
-        photovoltaics(
-          section.at(sign * w * 0.26, 0),
-          w * 0.39,
-          d * 0.71,
-          h + 0.48,
-        )
-      stairHead(section.at(0, 0), 5, 4.1, h + 0.3)
-    } else photovoltaics(section, w * 0.68, d * 0.72, h + 0.48)
-  }
-  const [frontX, frontZ, w, d] = blockBWings.at(-1)
-  const front = b.at(frontX, frontZ)
-  const floor = h * 0.49
-  front.box(0, floor / 2, -1.45, w, floor, d - 2.9, white)
-  front.box(0, (h + floor) / 2, 0, w, h - floor, d, white)
-  for (const side of [1, 2, 3])
-    windows(elevation(front, w, d, side), side % 2 ? d : w, h / 2, 2, true)
-  const face = front.at(0, d / 2)
-  const recessed = face.at(0, -2.9)
-  windows(recessed, w - 3, floor, 1, true)
-  for (let i = -6; i <= 6; i++) {
-    const x = (i * (w - 1.6)) / 12
-    face.box(x, floor * 0.49, -0.53, 0.55, floor, 0.72, white)
-    face.box(x, 0.56, -0.53, 0.7, 1.12, 0.86, '#7192a7')
-  }
-  const count = 21
-  for (let i = 0; i < count; i++) {
-    const x = ((i + 0.5 - count / 2) * (w - 0.7)) / count,
-      y = floor + (h - floor) * 0.51
-    face.box(x, y, 0.045, 1.49, (h - floor) * 0.63, 0.15, glassDark)
-    face.part(
-      'pointedOpening',
-      x,
-      y,
-      0.18,
-      1.72,
-      (h - floor) * 0.68,
-      0.26,
-      white,
-    )
-    face.box(x, y - 0.2, 0.34, 0.072, (h - floor) * 0.41, 0.075, '#c5d2d1')
-  }
-  for (const y of [floor, h - 0.08]) {
-    face.box(0, y + 0.12, 0.28, w + 0.65, 0.41, 0.83, white)
-    face.box(0, y + 0.28, 0.67, w + 0.65, 0.13, 0.1, blue)
-  }
-  // Projecting nameboard balcony and the white-and-blue recessed entry.
-  face.box(0, floor - 0.02, 0.7, w * 0.53, 0.42, 1.85, white)
-  for (let i = -8; i <= 8; i++)
-    face.box(i * w * 0.029, floor + 0.43, 1.54, 0.17, 0.75, 0.16, white)
-  face.box(0, floor + 0.8, 1.55, w * 0.52, 0.13, 0.27, white)
-  face.box(0, floor + 0.08, 1.65, w * 0.51, 0.22, 0.12, blue)
-  roofDeck(front, w, d, h)
-  photovoltaics(front.at(-11, 0), 22, 7.7, h + 0.48)
-  photovoltaics(front.at(14, 0), 17, 7.7, h + 0.48)
-  stairHead(front.at(2, -2.6), 4, 3.3, h + 0.32)
-  steps(face.at(0, 0.04), w * 0.35, 0.37)
-  // Small split AC units and blue glazed planters line the photographed porch.
-  for (const x of [-18.2, -14.1, -9.9, 10.8, 15.1, 20.3]) {
-    face.box(x, 6.06, 0.23, 0.85, 0.62, 0.46, '#b5b7ad')
-    face.cylinder(x, 6.07, 0.48, 0.4, 0.1, 0.4, '#747f80', 0, Math.PI / 2)
-    face.cylinder(x, 0.43, 0.83, 0.69, 0.58, 0.69, '#5685a5')
-    face.part('bush', x, 1.11, 0.83, 0.91, 1.18, 0.83, '#6c8655')
-  }
-  for (const [x, z, w, d] of [
-    [-24, -5.1, 38, 16],
-    [29, -5.1, 36, 16],
-    [6, 26, 25, 16],
-  ]) {
-    b.box(x, 0.11, z, w, 0.13, d, '#b1b99d')
-    b.box(x, 0.19, z, w - 2.3, 0.08, d - 2.3, '#839c73')
-    b.box(x, 0.25, z, w, 0.065, 1.12, '#cec6ac')
-  }
 }
 
 function rail(b, width, y) {
@@ -886,7 +779,7 @@ export function landmarkBuilding(kit, p) {
   const b = basis(kit.part, p.x, p.z)
   switch (p.id) {
     case 'block-b':
-      blockB(b, p)
+      buildBlockB(b, kit)
       break
     case 'block-d':
       teachingCourt(b, p, false)

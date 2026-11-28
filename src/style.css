@@ -986,6 +986,9 @@ dialog::backdrop {
   .back-row {
     padding: 10px 16px;
   }
+  .back-row > [data-action="save"] {
+    margin-left: auto;
+  }
   .sidebar-title {
     padding-top: 17px;
   }

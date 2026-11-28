@@ -11,7 +11,7 @@ export async function exportCampusModel(world) {
     units: 'metres',
     originWGS84: [81.00008, 26.95803],
     attribution:
-      'Overture Maps Foundation, © OpenStreetMap contributors, Google Open Buildings and Microsoft ML Building Footprints. Geographic database: ODbL 1.0. Google Open Buildings and 2.5D height estimates: CC BY 4.0. Photographic masonry texture: Amal Kumar / Poly Haven, CC0. Sources: https://github.com/IAbdullahSlash/IUL-3D/blob/main/SOURCES.md.',
+      'Overture Maps Foundation, © OpenStreetMap contributors, Google Open Buildings and Microsoft ML Building Footprints. Geographic database: ODbL 1.0. Google Open Buildings and 2.5D height estimates: CC BY 4.0. Brick Wall 08 by Amal Kumar and Concrete Floor 02 by Rob Tuytel, Poly Haven, CC0. Sources: https://github.com/IAbdullahSlash/IUL-3D/blob/main/SOURCES.md.',
     accuracy:
       'Public-source reconstruction with interpreted architecture and simulated activity.',
   }

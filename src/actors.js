@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { porchCars } from './block-b-layout.js';
 
 const GROUND = 0.24;
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
@@ -41,7 +42,14 @@ function batchActors(scene, actors) {
   }
   const color = new THREE.Color();
   for (const actor of actors) {
-    for (const part of actor.parts) batches[part.shape].setColorAt(part.index, color.setHex(part.color));
+    for (const part of actor.parts) {
+      const batch = batches[part.shape];
+      batch.setColorAt(part.index, color.setHex(part.color));
+      if (actor.placeId) {
+        batch.userData.owners ??= [];
+        batch.userData.owners[part.index] = actor.placeId;
+      }
+    }
   }
   scene.add(group);
 
@@ -276,6 +284,16 @@ export function createActors(scene, { paths, places }) {
       }
     }
   }
+  const blockB = places.find(place => place.id === 'block-b');
+  if (blockB) {
+    const c = Math.cos(blockB.rotation), s = Math.sin(blockB.rotation);
+    for (const [dx, dz] of porchCars) {
+      const car = stopped(vehicle('car', 3), blockB.x + c * dx + s * dz,
+        blockB.z - s * dx + c * dz, blockB.rotation);
+      car.placeId = blockB.id;
+      vehicles.push(car);
+    }
+  }
   const students = batchActors(scene, pedestrians);
   const traffic = batchActors(scene, vehicles);
   students.group.name = 'Students';
@@ -284,6 +302,7 @@ export function createActors(scene, { paths, places }) {
   students.update(time);
   traffic.update(time);
   return {
+    buildingMeshes: traffic.group.children.filter(mesh => mesh.userData.owners),
     update(deltaSeconds) {
       time += Math.max(0, Math.min(0.12, deltaSeconds));
       students.update(time);
