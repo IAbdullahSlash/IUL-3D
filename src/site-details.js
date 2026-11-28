@@ -84,7 +84,7 @@ function goal(k, x, z, yaw) {
 function volleyballNet(k, x, z, yaw) {
   const c = Math.cos(yaw), s = Math.sin(yaw)
   for (const side of [-1, 1]) k.cylinder(x + c * side * 5.2, 1.3, z - s * side * 5.2, 0.12, 2.6, 0.12, '#d7d7cc')
-  k.box(x, 2.25, z, 10.2, 0.9, 0.03, '#40464a', yaw)
+  k.box(x, 2.25, z, 10.2, 0.9, 0.015, '#8d9496', yaw)
   k.box(x, 2.68, z, 10.2, 0.07, 0.05, '#f1f0e8', yaw)
 }
 

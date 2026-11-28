@@ -7,11 +7,15 @@ import { edges, entranceSteps, entryGlazing, roofEdge, roofSlab, waterTank, wind
 const redTrim = '#a25d5a'
 const lightConcrete = '#e9e5db'
 const darkMetal = '#51606b'
-const westColors = { wall: '#cfc4b4', stripe: '#766e6c', frame: '#b7c2ba', glass: '#5c6d70' }
-const eastColors = { wall: '#d3c7ba', stripe: '#9a6861', frame: '#b7beb7', glass: '#567078' }
-const linkColors = { wall: '#e5ddd2', stripe: '#a49686', frame: '#bdc9c6', glass: '#547179' }
-const medicalColors = { wall: '#e6e1d7', stripe: '#88a4af', frame: '#b2c6c8', glass: '#42616d' }
-const outpatientColors = { wall: '#ddd3bd', stripe: '#ac8876', frame: '#b8c8c2', glass: '#4c6d72' }
+// Commons photographs of IIMS&R (Iumanager, CC BY 3.0) show speckled beige and grey
+// granite cladding, deep maroon floor bands and a maroon coping on every clinical block.
+const maroon = '#7a3a33'
+const westColors = { wall: '#dccfb2', stripe: '#86453b', frame: '#c9c2ae', glass: '#56686b', coping: maroon }
+const eastColors = { wall: '#d6c9ae', stripe: '#8a4a3f', frame: '#c4bea9', glass: '#536a70', coping: maroon }
+const linkColors = { wall: '#e2d8c3', stripe: '#9b6a5c', frame: '#c6c2b2', glass: '#527077', coping: maroon }
+const medicalColors = { wall: '#dedbd2', stripe: '#9aa39c', frame: '#c2c8c3', glass: '#42616d', coping: maroon }
+const outpatientColors = { wall: '#cfccc2', stripe: '#7e8482', frame: '#bfc3bd', glass: '#4c6d72', coping: maroon }
+const granite = { wall: '#c9c6bc', stripe: '#7d8381', frame: '#bcc0ba', glass: '#4f6a70', coping: maroon }
 
 function floorTier(b, w, d, bottom, h, colors, pitch = 3.72) {
   const { wall, stripe, frame, glass } = colors
@@ -30,9 +34,9 @@ function floorTier(b, w, d, bottom, h, colors, pitch = 3.72) {
   }
 }
 
-function wardRoof(b, w, d, y, stripe) {
+function wardRoof(b, w, d, y, stripe, coping = '#d7cdbd') {
   roofSlab(b, w + 0.35, d + 0.35, y)
-  for (const [wall, span] of edges(b, w, d)) roofEdge(wall, span, y, 0.65, stripe, '#d7cdbd')
+  for (const [wall, span] of edges(b, w, d)) roofEdge(wall, span, y, 0.65, stripe, coping)
 }
 
 function steppedWard(b, tiers, colors) {
@@ -42,7 +46,7 @@ function steppedWard(b, tiers, colors) {
     const t = b.at(x, z)
     floorTier(t, w, d, bottom, h, colors)
     bottom += h
-    if (i === tiers.length - 1) wardRoof(t, w, d, bottom, colors.stripe)
+    if (i === tiers.length - 1) wardRoof(t, w, d, bottom, colors.stripe, colors.coping)
   }
 }
 
@@ -52,7 +56,7 @@ function rectangularWard(b, zone, colors, pitch) {
   const floorHeight = (h - 0.24) / levels
   for (let i = 0; i < levels; i++)
     floorTier(t, w, d, 0.24 + i * floorHeight, floorHeight, colors, pitch)
-  wardRoof(t, w, d, h, colors.stripe)
+  wardRoof(t, w, d, h, colors.stripe, colors.coping)
 }
 
 function glazedCorner(b) {
@@ -123,13 +127,18 @@ export function buildHospital(b) {
   const { entrance, porch, sign, emergency } = hospitalLayout
   steppedWard(b, hospitalWest, westColors)
   steppedWard(b, hospitalEast, eastColors)
-  for (const link of hospitalConnectors) rectangularWard(b, link, linkColors)
+  // The round granite drum in the IIMS&R photograph replaces the low western link.
+  const [drum, ...links] = hospitalConnectors
+  graniteDrum(b.at(drum.x, drum.z), Math.max(drum.w, drum.d) * 0.62, 13.2, 3)
+  for (const link of links) rectangularWard(b, link, linkColors)
   glazedCorner(b)
   hospitalStairs(b)
 
   coveredEntrance(b.at(porch.x, porch.z), porch.w, 2.6, 3.64, redTrim, 0.28)
   b.box(entrance[0], 0.116, entrance[1], 18.4, 0.2, 5.69, '#bcae9d')
   entranceSteps(b.at(porch.x, porch.z + 2.15), 13.8, 0.34, 2)
+  ogeePortal(b.at(porch.x, porch.z + 1.6), 9.6, 11.4)
+  for (const dx of [-12.4, -7.6, 7.6, 12.4]) lozengePanel(b.at(porch.x + dx, porch.z - 0.12), 5.6)
   const clinic = b.at((emergency.x + emergency.bloodBankX) / 2, emergency.wallZ)
   clinic.box(0, 2.17, 0, 24.5, 4.1, 0.45, '#d8caba')
   coveredEntrance(clinic, 24.55, 1.32, 4.53, redTrim, 0.26, false)
@@ -181,11 +190,54 @@ export function buildMedical(b) {
 
 export function buildOutpatient(b) {
   const { main, wing, core, front, entrance } = outpatientLayout
-  rectangularWard(b, main, linkColors, 3.96)
+  rectangularWard(b, main, granite, 3.96)
   rectangularWard(b, wing, outpatientColors, 3.75)
+  // A ribbed glass dome lights the central hall in the aerial.
+  const dome = b.at(2.6, -12.5)
+  dome.part('round', 0, main.h + 0.75, 0, 11.2, 1.5, 11.2, '#d9d3c4')
+  dome.part('dome', 0, main.h + 1.5, 0, 10, 4.2, 10, '#9fb6bb')
+  for (let i = 0; i < 8; i++) dome.box(0, main.h + 3.2, 0, 0.12, 3.4, 10.1, '#e7e3d8', i * Math.PI / 8, 0, 0)
   plantRoom(b, core, main.h, '#9d8679')
   for (const x of [-17.3, -8.5, 12.2, 22.2]) rooftopVent(b.at(x, 5.58), main.h)
   const porch = b.at(entrance[0], front - 0.03, Math.PI)
   porch.box(0, 0.12, 2, 20.2, 0.20, 5.4, '#bcae9b')
   coveredEntrance(porch, 15.2, 3.2, 3.74, '#9c7166', 0.23)
+}
+
+// A cylindrical, granite-clad block with recessed vertical glazing and maroon coping.
+function graniteDrum(b, r, h, levels) {
+  b.part('round', 0, 0.12, 0, r * 2 + 0.6, 0.24, r * 2 + 0.6, '#b7b1a3')
+  b.part('round', 0, h / 2, 0, r * 2, h, r * 2, '#a9aca4')
+  const piers = 14
+  for (let i = 0; i < piers; i++) {
+    const a = (i / piers) * Math.PI * 2
+    const face = b.at(Math.sin(a) * r, Math.cos(a) * r, a)
+    face.box(0, h / 2, 0.2, 1.9, h, 0.5, i % 2 ? '#bfbbb0' : '#9ea29a')
+    if (i % 2) for (let f = 0; f < levels; f++)
+      face.box(0, 1.3 + f * (h - 1) / levels, 0.48, 1.1, (h - 1) / levels * 0.55, 0.08, '#4d666c')
+  }
+  for (let f = 1; f < levels; f++) b.part('round', 0, f * h / levels, 0, r * 2 + 0.7, 0.3, r * 2 + 0.7, '#b9b5aa')
+  b.part('round', 0, h + 0.35, 0, r * 2 + 0.9, 0.7, r * 2 + 0.9, maroon)
+  b.part('round', 0, h + 0.72, 0, r * 2 - 0.5, 0.06, r * 2 - 0.5, '#a8a69c')
+  b.box(r * 0.3, h + 1.6, -r * 0.2, 3.2, 1.8, 2.6, '#d8d2c4')
+}
+
+// Tall pointed (ogee) portal framing the main hospital entrance, as photographed.
+function ogeePortal(b, w, h) {
+  const depth = 1.4
+  b.part('pointedOpening', 0, h / 2, 0, w, h, depth, '#cdbb9c')
+  b.part('pointedOpening', 0, h / 2, depth / 2 + 0.05, w + 0.5, h + 0.3, 0.12, maroon)
+  for (const side of [-1, 1]) {
+    b.box(side * (w / 2 + 0.35), h / 2, 0, 0.7, h, depth + 0.3, '#c2ad8d')
+    b.box(side * (w / 2 + 0.35), 0.4, 0, 1.0, 0.8, depth + 0.6, '#9f8c74')
+  }
+  b.box(0, h + 0.25, 0, w + 1.6, 0.5, depth + 0.4, maroon)
+}
+
+// Elongated pointed panel of red brick set into the granite frontage.
+function lozengePanel(b, h) {
+  const w = 2.3
+  b.box(0, 3.4 + h / 2, 0.05, w + 0.36, h + 0.24, 0.06, '#e3d8c4')
+  b.part('brick', 0, 3.4 + h / 2, 0.14, w, h, 0.16, '#a5523f')
+  b.box(0, 3.4 + h + 0.02, 0.14, w * 0.71, w * 0.71, 0.16, '#a5523f', 0, 0, Math.PI / 4)
 }
