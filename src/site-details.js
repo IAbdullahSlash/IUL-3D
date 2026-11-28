@@ -159,3 +159,33 @@ export function groundSports(k, p) {
   goal(k, ...at(-6, 20), Math.PI)
   volleyballNet(k, ...at(-44, -58), 0)
 }
+
+/**
+ * Campus boundary wall: a white plastered base, a panel with blue rectangular
+ * insets and capped piers, as in the Commons hostel and campus photographs.
+ * `line` is a polyline; bays that `blocked(x, z)` rejects are left open.
+ */
+export function boundaryWall(k, line, blocked = () => false) {
+  const bay = 3.6
+  for (let j = 1; j < line.length; j++) {
+    const a = line[j - 1], b = line[j]
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+    if (len < bay) continue
+    const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz)
+    const count = Math.floor(len / bay)
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) * bay + (len - count * bay) / 2
+      const x = a[0] + ux * t, z = a[1] + uz * t
+      if (blocked(x, z) || blocked(x - ux * bay / 2, z - uz * bay / 2) || blocked(x + ux * bay / 2, z + uz * bay / 2)) continue
+      k.layer('furniture')
+      k.box(x, 0.55, z, 0.32, 1.1, bay, '#efede6', yaw)
+      k.box(x, 1.12, z, 0.38, 0.06, bay, '#3f7fb8', yaw)
+      k.box(x, 1.55, z, 0.22, 0.8, bay - 0.45, '#efede6', yaw)
+      for (const s of [-1, 0, 1]) k.box(x + ux * s * 0.95, 1.55, z + uz * s * 0.95, 0.26, 0.42, 0.62, '#3f7fb8', yaw)
+      k.box(x, 2.0, z, 0.3, 0.1, bay - 0.4, '#e2e0d8', yaw)
+      const px = x - ux * bay / 2, pz = z - uz * bay / 2
+      k.box(px, 1.1, pz, 0.48, 2.2, 0.48, '#f2f0ea', yaw)
+      k.box(px, 2.27, pz, 0.6, 0.14, 0.6, '#3f7fb8', yaw)
+    }
+  }
+}

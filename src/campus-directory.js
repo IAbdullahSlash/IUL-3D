@@ -136,7 +136,7 @@ export const buildingProfiles = {
         architecturePin,
       ),
     ],
-    [reference('Mapped faculty location', architecturePin)],
+    [reference('Mapped faculty location', architecturePin), overturePlaces],
   ),
   auditorium: profile(
     ['Central Auditorium', 'TEDx venue'],
