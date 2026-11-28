@@ -23,6 +23,8 @@ Select **Academic Block B** to see the two lawn-side entrances, open the **Court
 
 Select **Academic Block D** to inspect the open stair towers, covered entrance and rooftop courtyard. [Façade preview](docs/block-d-detail.png) · [Roof preview](docs/block-d-roof.png)
 
+The mapped academic and medical blocks each have **Façade** and **Roof** views. Block E adds **Rear elevation**, Block F adds **Courtyard**, and Integral Hospital has an **Emergency frontage** view. [Block previews](docs/refined-blocks.webp) · [Library atrium section](docs/library-atrium.png)
+
 ```sh
 npm test          # Check all 400 origin–destination combinations
 npm run build    # Generate dist/ for a static web host
@@ -33,7 +35,7 @@ To make a standalone preview, run `npm run export:preview` and open `dist/campus
 
 ## Coverage and sources
 
-The model includes academic Blocks A–F and N, Central Library (Block C), the medical block, Integral Hospital (Block H), the university ground, lawn, mosque, canteen, parking, two gates and other mapped spots. The grass playing ground includes a cricket wicket, an open outfield and a row of flags along the frontage. Simulated students follow walking paths. Vehicles move along campus drives and Kursi Road, with additional vehicles parked in marked bays and at roadside stops.
+The model includes Blocks A–F and N, with the Central Library in Block C, alongside the Medical Block, the OPD Building and Integral Hospital (Block H). The university ground, lawn, mosque, canteen, parking, two gates and other campus spots are also mapped. The playing ground includes a cricket wicket, an open outfield and a row of flags. Simulated students follow walking paths. Vehicles move along campus drives and Kursi Road, with additional vehicles parked in marked bays, at the hospital and at roadside stops.
 
 The reconstruction uses an Overture/OSM-derived map extract, campus destination coordinates, a labeled aerial, ground-level photos and two university-branded films. The displayed campus extent retains the gate frontage on Kursi Road. Building heights, room positions, site boundary and walking distances remain approximate. Directory entries link to the published source for the name or location. [Sources, photographs and licensing](SOURCES.md)
 
