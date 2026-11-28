@@ -235,10 +235,16 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     }
     const tones=['#82a36b','#88a76e','#89ad72','#8bae76','#88aa6e']
     for(let i=0;i<16;i++)poly(rect(p,0,-d/2+(i+.5)*d/16,w-.1,d/16+.04),.12,tones[i%tones.length])
-    poly(rect(p,0,0,20.12,3.05),.20,'#b9b18c')
+    // Cross-ground cricket strip and the courts measured from imagery (see site-details.js).
+    poly(rect(p,-17,35,3.05,20.12),.20,'#b9b18c')
     for(const side of [-1,1]){
-      line([local(p,side*9,-1.5),local(p,side*9,1.5)],.23,white,Math.max(.3,unit*.12))
+      line([local(p,-18.5,35+side*9),local(p,-15.5,35+side*9)],.23,white,Math.max(.3,unit*.12))
     }
+    poly(rect(p,44,-46,26,40),.15,'#b8ab83')
+    poly(rect(p,55,6,32,19),.2,'#b3523f')
+    poly(rect(p,55,6,28,15),.22,'#c4653f')
+    poly(rect(p,59,50,33,34),.2,'#b5574a')
+    for(const row of [-1,1])poly(rect(p,59,50+row*8.4,23.8,11),.22,'#355f98')
     const flags=['#cb6449','#dfbc47','#54976c','#51869e','#e6e4d8']
     for(let i=0;i<9;i++){
       const x=(i-4)*9.2,z=-d/2+1.4

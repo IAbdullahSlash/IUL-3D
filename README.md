@@ -1,6 +1,6 @@
 # Integral University Campus Atlas
 
-An interactive 3D model of the Phase 1 campus in Lucknow. Walk the campus, search 20 mapped destinations and the departments and offices directory, or plan a route between campus entrances. The atlas runs from local assets and requires no map API key.
+An interactive 3D model of the Phase 1 campus in Lucknow. Walk the campus, search 27 mapped destinations and the departments and offices directory, or plan a route between campus entrances. The atlas runs from local assets and requires no map API key.
 
 ![Campus overview](docs/campus-overview.png)
 
@@ -49,8 +49,8 @@ Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible ste
 
 ## Coverage and sources
 
-The model includes Blocks A–F and N, with the Central Library in Block C, alongside the Medical Block, the OPD Building and Integral Hospital (Block H). The university ground, lawn, mosque, canteen, parking, two gates and other campus spots are also mapped. The playing ground includes a cricket wicket, an open outfield and a row of flags. Simulated students follow walking paths. Vehicles move along campus drives and Kursi Road, with additional vehicles parked in marked bays, at the hospital and at roadside stops.
+The model includes Blocks A–F and N, with the Central Library in Block C, alongside the Medical Block, the OPD Building and Integral Hospital (Block H). The residential quarter adds the Girls Hostel, the Girls Old Hostel, two domed Boys Hostel complexes, Boys Hostel Hall 4 and a barrel-roofed hall, reached by the hostel roads and the East Gate. The university ground, lawn, mosque, canteen, parking, three gates and other campus spots are also mapped. The playing ground includes a cricket strip, football goals, a volleyball net, a basketball court, twin tennis courts and a row of flags. Drives and walks carry the campus's striped blue-and-white curbs, banded pavers and twin-arm street lights. Simulated students follow walking paths. Vehicles move along campus drives and Kursi Road, with additional vehicles parked in marked bays, at the hospital and at roadside stops.
 
-The reconstruction uses an Overture/OSM-derived map extract, campus destination coordinates, a labeled aerial, ground-level photos and two university-branded films. The displayed campus extent retains the gate frontage on Kursi Road. Building heights, room positions, site boundary and walking distances remain approximate. Directory entries link to the published source for the name or location. [Sources, photographs and licensing](SOURCES.md)
+The reconstruction uses an Overture/OSM-derived map extract, Overture place names, campus destination coordinates, a labeled aerial, Esri World Imagery as a layout reference, Wikimedia Commons campus photographs, ground-level photos and two university-branded films. The displayed campus extent retains the gate frontage on Kursi Road. Building heights, room positions, site boundary and walking distances remain approximate. Directory entries link to the published source for the name or location. [Sources, photographs and licensing](SOURCES.md)
 
 The directory and walking graph live in [places.js](src/places.js). The [geographic extract](data/site-geometry.json) contains the surrounding outlines and road segments in WGS84 longitude and latitude. Local model axes point east (+X), up (+Y) and south (+Z).
