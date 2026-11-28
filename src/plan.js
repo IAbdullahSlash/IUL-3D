@@ -13,6 +13,7 @@ import {
   blockFArrays, blockFLayout, blockFRoofRooms, blockNLayout, courtWings,
 } from './teaching-layouts.js'
 import { libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
+import { adminLayout } from './admin-block.js'
 import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
 const hostelPlans = {
   'boys-hostel-south': boysHostelSouth, 'boys-hostel-north': boysHostelNorth, 'boys-hall-4': boysHall4,
@@ -342,7 +343,15 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       }
       return
     }
-    const civic = /admin|audit|mosque/i.test(p.kind)
+    if (p.id === 'admin-block') {
+      const walls = ['#d6d7d0', '#f4f3ee']
+      prism(rect(p, 0, 0, p.w, p.d), 0.2, 15.7, '#d4d5ce', walls, true)
+      for (const z of adminLayout.bays) prism(rect(p, p.w / 2 + 1.1, z, 2.2, 6.4), 0.2, 17.2, '#eef0ea', walls)
+      const [px, pz] = local(p, p.w / 2, adminLayout.portico.z)
+      disc(px, pz, 8.6, adminLayout.portico.r + 0.8, '#eef0ea')
+      return
+    }
+    const civic = /admin|audit/i.test(p.kind)
     const walls=/academic|library|hospital/.test(p.kind)?['#c3c4b9','#ececde']:[shade,sun]
     function wing(x,z,width,depth,height) {
       prism(rect(p,x,z,width,depth),.18,height,'#d9d1be',walls,true)
@@ -366,20 +375,14 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       screenPolygon([projectWorld(...r[1],h+.6),projectWorld(...ridge1,h+2.65),projectWorld(...ridge2,h+2.65),projectWorld(...r[2],h+.6)],'#6f9fb1')
     }
     if(civic){
-      const mosque=p.kind==='mosque'
-      const [dx,dz]=local(p,0,mosque?0:d*.32)
-      const radius=Math.min(w*(mosque?.26:.16),d*.32)
+      const [dx,dz]=local(p,0,d*.32)
+      const radius=Math.min(w*.16,d*.32)
       const [u,v]=projectWorld(dx,dz,h+.8)
       ctx.beginPath()
       ctx.ellipse(u,v,radius*unit,radius*unit*(view==='plan'?1:.73),0,0,TAU)
       const shine=ctx.createRadialGradient(u-radius*unit*.25,v-radius*unit*.26,0,u,v,radius*unit)
-      shine.addColorStop(0,mosque?'#b5cead':'#e6cfaa');shine.addColorStop(.65,mosque?'#86aa8e':'#d2b997');shine.addColorStop(1,mosque?'#678d78':'#b99b76')
+      shine.addColorStop(0,'#e6cfaa');shine.addColorStop(.65,'#d2b997');shine.addColorStop(1,'#b99b76')
       ctx.fillStyle=shine;ctx.fill()
-      if(mosque)for(const sx of [-1,1])for(const sz of [-1,1]){
-        const x=w*sx*.425,z=d*sz*.42,a=rect(p,x,z,1.7,1.7)
-        prism(a,h,h+4,'#e6d8bd',walls)
-        const [mx,mz]=local(p,x,z);disc(mx,mz,h+4.4,1.23,'#83a58b')
-      }
     }
 
   }

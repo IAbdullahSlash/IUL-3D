@@ -35,7 +35,7 @@ const defaultOrder = [
   'block-f',
   'ground',
   'garden',
-  'mosque',
+  'admin-block',
   'gate',
 ]
 const ordered = [
@@ -75,7 +75,7 @@ const poiIcons = {
   library: 'library',
   ground: 'goal',
   garden: 'trees',
-  mosque: 'landmark',
+  'admin-block': 'landmark',
   cafeteria: 'utensils',
   parking: 'car',
   hospital: 'hospital',
@@ -420,7 +420,7 @@ function makeLabels() {
             'block-f',
             'block-n',
             'hospital',
-            'mosque',
+            'admin-block',
             'auditorium',
           ]
   $('#labels').innerHTML = ids

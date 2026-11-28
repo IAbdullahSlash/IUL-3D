@@ -208,35 +208,6 @@ export function gate(k,p) {
   k.owner(null)
 }
 
-// A prayer hall with a central dome, a sheltered arcade and corner minarets.
-export function mosque(k,p) {
-  const {x,z,w,d,h}=p
-  const wallHeight = Math.max(4.2,h*.5), r=Math.min(w*.24,d*.36)
-  k.layer('buildings');k.owner(p.id)
-  k.box(x,.25,z,w+1.5,.5,d+1.4,'#c2b8a4')
-  k.box(x,wallHeight/2+.42,z,w,wallHeight,d,'#e9dcc1')
-  k.box(x,wallHeight+.55,z,w+.75,.52,d+.75,'#ddc49d')
-  parapet(k,x,wallHeight+.68,z,w+.62,d+.62)
-  k.part('round',x,wallHeight+1.55,z,r*1.82,1.7,r*1.82,'#d8cbb5')
-  k.part('dome',x,wallHeight+2.35,z,r*2.03,r*2.12,r*2.03,'#b3c5b2')
-  const peak=wallHeight+2.35+r*1.06
-  k.cylinder(x,peak+.45,z,.19,1.25,.19,'#907d4a')
-  for(const sign of [-1,1]){
-    const xx=x+sign*(w*.47),zz=z+d*.44
-    k.cylinder(xx,h*.49+.2,zz,1.32,h*.98,1.32,'#e7d7bc')
-    k.cylinder(xx,h*.85,zz,2.02,.63,2.02,'#d6b894')
-    k.cylinder(xx,h+.18,zz,1.64,.42,1.64,'#b5c5b3')
-    k.part('dome',xx,h+.37,zz,1.85,2.15,1.85,'#a9bca6')
-    k.cylinder(xx,h+1.48,zz,.15,.68,.15,'#8b805d')
-  }
-  for(let i=-2;i<=2;i++){
-    const xx=x+i*w*.15,zf=z+d*.50
-    k.box(xx,wallHeight*.30,zf+.04,w*.10,wallHeight*.5,.21,'#87948b')
-    k.part('dome',xx,wallHeight*.55,zf+.06,w*.10,wallHeight*.41,.24,'#87948b')
-  }
-  k.owner(null)
-}
-
 function solarField(k,x,z,w,d,h){
   const nx=Math.max(2,Math.floor(w/2.7)),nz=Math.max(1,Math.floor(d/2.9))
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){

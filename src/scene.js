@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {modelKit} from './model-kit.js'
 import {createBuildingView} from './building-view.js'
-import {academicBuilding,gate,mosque} from './architecture.js'
+import {academicBuilding,gate} from './architecture.js'
 import {landscape} from './landscape.js'
 import {createActors,createWalkAvatar} from './actors.js'
 import {places} from './places.js'
@@ -101,7 +101,6 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   places.forEach((p,i)=>{
     kit.transformPlace(p)
     if(p.kind==='gate'||p.id.startsWith('gate'))gate(kit,p)
-    else if(p.id==='mosque')mosque(kit,p)
     else if(!['parking','ground','garden','courts','spot'].includes(p.kind)&&!['ground','garden','parking'].includes(p.id))academicBuilding(kit,p,i)
     kit.transformPlace(null)
   })

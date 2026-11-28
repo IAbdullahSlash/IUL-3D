@@ -5,6 +5,7 @@ import { buildLibrary } from './library-building.js'
 import { buildBlockA, buildBlockE, buildBlockF, buildBlockN } from './teaching-blocks.js'
 import { buildBarrelHall, buildHostel } from './hostels.js'
 import { buildLaundry } from './service-buildings.js'
+import { buildAdminBlock } from './admin-block.js'
 import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
 
 const hostelLayouts = {
@@ -83,6 +84,9 @@ export function landmarkBuilding(kit, p) {
       break
     case 'opd':
       buildOutpatient(b)
+      break
+    case 'admin-block':
+      buildAdminBlock(b)
       break
     case 'laundry':
       buildLaundry(b)

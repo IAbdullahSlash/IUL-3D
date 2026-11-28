@@ -36,7 +36,7 @@ The frontal photo reads **Academic Block I**. A student site uses that image wit
 
 ### Academic Block A
 
-The narrow western wing follows Overture footprint `69dca083-9bfe-4604-8b47-b1cae7d5e8a4` beside the mosque. Its long edge is about 54 m, with a different bearing from the central academic buildings. The mapped height estimate is 7.6 m. The two-storey elevations, plaster and gate-side porch are interpretations. The pin comes from the student navigation map. [Campus pins](https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124) · [Overture tile export](https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full)
+The narrow western wing follows Overture footprint `69dca083-9bfe-4604-8b47-b1cae7d5e8a4` beside the Administration Block. Its long edge is about 54 m, with a different bearing from the central academic buildings. The mapped height estimate is 7.6 m. The two-storey elevations, plaster and gate-side porch are interpretations. The pin comes from the student navigation map. [Campus pins](https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124) · [Overture tile export](https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full)
 
 ### Academic Block B
 
@@ -110,7 +110,7 @@ This pass extended the model beyond the academic core using four additional sour
 | East Gate | OSM gate node | The gate is not photographed and uses the generic gate model. |
 | Courts and cricket strip | Imagery | Court markings follow standard dimensions. The football goal positions are interpreted. |
 
-The Integral Mosque placement is unchanged. OSM tags a smaller 18 × 20 m building west of the modeled position as the mosque and the modeled footprint as an office. The Overture place point falls near the south end of the modeled footprint. The evidence is inconclusive, so the model keeps its earlier placement pending a ground-level photograph.
+The building earlier modeled as a free-standing mosque is the Administration Block. See [Identifications by a campus member](#identifications-by-a-campus-member).
 
 ### Main campus refinements
 
@@ -123,3 +123,12 @@ The Integral Mosque placement is unchanged. OSM tags a smaller 18 × 20 m buildi
 | Hospital-side parking | The Commons view west from IIMS&R (*Gen View-5*) shows angled bays on banded pavers beside the drive along the ground. | Bay count and spacing. |
 
 A Central Auditorium interior was considered and left out. The modeled library atrium already occupies the space behind the auditorium portal, and no plan of the hall was found. The campus film confirms only stepped rows of red seats.
+
+### Identifications by a campus member
+
+A member of the campus community supplied these identifications in November 2026. No published source confirms them.
+
+- **Administration Block.** The building on Overture footprint `1fcf6b71` beside the Campus Lawn is the Administration Block, and the campus masjid is inside it. This agrees with OpenStreetMap's office tag for the footprint and with the Overture listing *Integral University Mosque* at its south end. The earlier free-standing domed mosque and minarets are removed. The elevations follow the Commons photograph *Admin Block Integral University* (Iumanager, 2011, CC BY 3.0): four storeys, white walls with green floor trim, green-framed pointed arched windows, stepped end bays, and a curved two-storey glazed entrance under a canopy facing the lawn, with a pavilion on the roof. The building keeps the mapped 18.7 m height estimate. The prospectus places the ISF-CIED office on its 3rd floor. [Admin Block photograph](https://commons.wikimedia.org/wiki/File:Admin_Block_Integral_University.jpg) · [Prospectus](https://www.iul.ac.in/PDF/Prospectus.pdf)
+- **Academic Block A** remains the narrow wing along Kursi Road.
+- **Civil Block** is Block F. The 2007 Commons photograph *Civil Block Integral University* is recorded with Block F's references. Block F keeps its mapped 23.7 m height, so the four storeys in that photograph may predate later floors. [Civil Block photograph](https://commons.wikimedia.org/wiki/File:Civil_Block_Integral_University.JPG)
+- **Pharmacy Block.** The Commons photograph of the Faculty of Pharmacy shows a building that is not on this campus, so it is not modeled.

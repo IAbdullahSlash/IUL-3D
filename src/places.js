@@ -4,6 +4,7 @@ import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teachi
 import { libraryLayout } from './library-layout.js'
 import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 import { laundryLayout } from './service-buildings.js'
+import { adminLayout } from './admin-block.js'
 import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
@@ -23,7 +24,7 @@ function place(id, name, shortName, category, kind, style, center, size, footpri
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The narrow western academic wing near the mosque. The mapped outline gives its bearing and height. The gate-facing entrance and façade details are interpreted.",
+    "The narrow western academic wing beside the Administration Block. The mapped outline gives its bearing and height. The gate-facing entrance and façade details are interpreted.",
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
@@ -51,7 +52,7 @@ export const places = [
     "The southeastern playing ground has an open grass outfield and a cricket wicket, with a line of flags along its frontage."),
   place("garden", "Campus Lawn", "Campus Lawn", "Grounds", "garden", "garden",
     [-151, 32], [53, 46, 0.2], null, [80.998544, 26.957744], "Main avenue",
-    "The landscaped lawn and palms form a gathering space between the mosque, Block B and the canteen."),
+    "The landscaped lawn and palms form a gathering space between the Administration Block, Block B and the canteen."),
   place("auditorium", "Central Auditorium", "Auditorium", "Amenities", "spot", "entrance",
     [-30.0, 46.3], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
     "The auditorium’s red-framed canopy and star-shaped entrance are visible in the campus film. The modeled portal sits along the library frontage."),
@@ -61,9 +62,9 @@ export const places = [
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
     "The long, blue-roofed canteen sits between the lawn and Academic Block D."),
-  place("mosque", "Integral Mosque", "Mosque", "Amenities", "mosque", "mosque",
-    [-193, 24], [20, 48, 13], "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
-    "The mosque is a landmark in the western part of campus, near the lawn and Gate 1."),
+  place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
+    [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
+    "White walls with green trim, pointed arched windows and a curved two-storey glazed entrance face the Campus Lawn. The building houses university administration and the campus masjid."),
   place("gym", "Campus Gym", "Gym", "Amenities", "gym", "gym",
     [24, -72], [23, 11, 6], "a2652029-6fd4-4f82-a2da-11ed28afd7fa", [81.000277, 26.958642], "Medical drive",
     "A small campus gym beside the northern parking area."),
@@ -158,6 +159,7 @@ const entranceOffsets = {
   hospital: hospitalLayout.entrance,
   medical: medicalLayout.entrance,
   opd: outpatientLayout.entrance,
+  'admin-block': adminLayout.entrance,
   'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
   'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
 };

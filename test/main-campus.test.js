@@ -43,3 +43,15 @@ test('the hospital-side parking bay lies between the ground and the hospital', (
     }
   }
 })
+
+test('the Administration Block replaces the separate mosque and faces the lawn', async () => {
+  const { buildingProfiles } = await import('../src/campus-directory.js')
+  const admin = placeById.get('admin-block'), lawn = placeById.get('garden')
+  assert.equal(placeById.get('mosque'), undefined)
+  assert.equal(admin.footprintId, '1fcf6b71-eee6-4577-979c-b3a6ada42b6c')
+  const [u] = local(admin, admin.entrance), [lu] = local(admin, [lawn.x, lawn.z])
+  assert.ok(u > admin.w / 2 && lu > 0, 'entrance on the lawn side')
+  assert.ok(getRoute('gate', 'admin-block'))
+  assert.ok(buildingProfiles['admin-block'].aliases.includes('Masjid'))
+  assert.ok(buildingProfiles['block-f'].aliases.includes('Civil Block'))
+})
