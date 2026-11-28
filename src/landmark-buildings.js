@@ -1,4 +1,5 @@
 import { buildBlockB } from './block-b.js'
+import { buildBlockD } from './block-d.js'
 
 // Facades are constructed in building-local metres. Each frame's +z points
 // out of its elevation. The model kit applies the mapped building bearing.
@@ -582,9 +583,9 @@ function stairTower(b, w, d, h, floors) {
   roofDeck(b, w, d, h)
 }
 
-function teachingCourt(b, p, groundSide) {
+function teachingCourt(b, p) {
   // Rotate the principal front across the short side of the mapped footprint.
-  const court = b.at(0, 0, groundSide ? Math.PI / 2 : -Math.PI / 2)
+  const court = b.at(0, 0, Math.PI / 2)
   const w = p.d,
     d = p.w,
     h = p.h
@@ -782,10 +783,10 @@ export function landmarkBuilding(kit, p) {
       buildBlockB(b, kit)
       break
     case 'block-d':
-      teachingCourt(b, p, false)
+      buildBlockD(b)
       break
     case 'block-e':
-      teachingCourt(b, p, true)
+      teachingCourt(b, p)
       break
     case 'block-n':
       blockN(b, p)

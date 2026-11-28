@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { copyInstances } from './model-kit.js'
 
-export function createBuildingView(building, meshes, signs) {
+export function createBuildingView(building, meshes, signs, keyRotation = 0) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#e9eee6')
   const parts = new THREE.Group()
@@ -34,7 +34,8 @@ export function createBuildingView(building, meshes, signs) {
   scene.add(inset, new THREE.HemisphereLight(0xf7fbff, 0xcacfc1, 1.65))
 
   const key = new THREE.DirectionalLight(0xfff9ed, 2.1)
-  key.position.copy(center).add(new THREE.Vector3(40, 95, 84))
+  key.position.copy(center).add(new THREE.Vector3(40, 95, 84)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), keyRotation))
   key.target.position.copy(center)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)

@@ -63,7 +63,14 @@ export const buildingProfiles = {
       photograph,
     ],
   ),
-  'block-d': profile(['D Block', 'Academic Block D'], [], [photograph]),
+  'block-d': profile(
+    ['D Block', 'Academic Block D'],
+    [],
+    [
+      reference('Stair towers and roof courtyard · TEDxIUL aerial', aerial),
+      reference('Campus flyover · university film', campusFilm),
+    ],
+  ),
   'block-e': profile(['E Block', 'Academic Block E'], [], [photograph]),
   'block-f': profile(['F Block', 'Academic Block F'], [], [photograph]),
   'block-n': profile(['N Block', 'Academic Block N'], [], [photograph]),

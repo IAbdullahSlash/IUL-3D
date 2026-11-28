@@ -4,6 +4,10 @@ import {
   aisleAngles, balconyFloor, courtyardPalms, frontEdge, frontWing, panelRowSpacing, rearWings,
   solarRuns, stairPavilions, terrace, terraceArc, terraceBands, terraceReturns,
 } from './block-b-layout.js'
+import {
+  blockDArrays, blockDArraySize, blockDDeck, blockDParkedBikes, blockDPlanting,
+  blockDPlaza, blockDPorticoRoof, blockDTanks, blockDTower, blockDWings, blockDYaw,
+} from './block-d-layout.js'
 
 const TAU = Math.PI * 2
 const initialHeading = -25 * Math.PI / 180
@@ -234,6 +238,10 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       drawBlockB(p)
       return
     }
+    if (p.id === 'block-d') {
+      drawBlockD({ ...p, rotation: p.rotation + blockDYaw })
+      return
+    }
     if (/parking|plaza/i.test(p.kind)) {
       poly(rect(p,0,0,p.w,p.d),0,'#abafa3')
       for(let x=-p.w*.43;x<p.w*.45;x+=3.5)line([local(p,x,-p.d*.42),local(p,x,-p.d*.15)],.1,'#e7e4cf',Math.max(.4,.15*unit))
@@ -275,14 +283,6 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       parts.sort((a,b)=>{const u=local(p,a[0],a[1]),v=local(p,b[0],b[1]);return (v[0]-u[0])*sin+(u[1]-v[1])*cos})
       for(const part of parts)wing(...part)
     } else wing(0,0,w,d,h)
-    if(p.id==='block-d'){
-      for(const side of [-1,1]){
-        for(let i=-4;i<=4;i++){
-          poly(rect(p,w*i*.09,d*side*.36,w*.084,d*.135),h+1.5,'#546f92','#b5c1c6',Math.max(.35,unit*.18))
-          line([local(p,w*(i*.09-.041),d*side*.36),local(p,w*(i*.09+.041),d*side*.36)],h+1.52,'#98a7b7',Math.max(.25,unit*.14))
-        }
-      }
-    }
     if(p.id==='library'){
       for(const dx of [-.35,.35]){
         const tw=w*.19, td=d*.27, z=d*.24
@@ -369,6 +369,35 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     items.sort((a, b) => a.depth - b.depth).forEach(item => item.draw())
   }
 
+  function drawBlockD(p) {
+    const { x, z, w, d } = blockDPlaza
+    poly(rect(p, x, z, w, d), 0.22, '#b98679', '#d0b1a2', 0.5)
+    for (const bed of blockDPlanting)
+      poly(rect(p, bed.x, bed.z, bed.w, bed.d), 0.32, '#728752', '#d3d6c0', Math.max(0.5, unit * 0.23))
+    const wings = [...[...blockDWings, blockDPorticoRoof].map(wing => ({ ...wing, h: blockDDeck })),
+      blockDTower, { ...blockDTower, x: -blockDTower.x }]
+    wings.sort((a, b) => {
+      const u = local(p, a.x, a.z), v = local(p, b.x, b.z)
+      return (v[0] - u[0]) * sin + (u[1] - v[1]) * cos
+    })
+    const walls = ['#cbccc1', '#ebeadf']
+    for (const wing of wings) {
+      prism(rect(p, wing.x, wing.z, wing.w, wing.d), 0.23, wing.h, '#d0c9b8', walls, true)
+      poly(rect(p, wing.x, wing.z, wing.w, wing.d), wing.h + 0.1, '#c1bcad', '#eeeade', Math.max(0.5, unit * 0.35))
+      if (wing.h === blockDDeck) {
+        for (const [x, z] of blockDArrays) {
+          if (Math.abs(x - wing.x) < wing.w / 2 && Math.abs(z - wing.z) < wing.d / 2)
+            poly(rect(p, x, z, blockDArraySize.w, blockDArraySize.d),
+              wing.h + 0.65, '#48628a', '#b4bcc1', Math.max(0.3, unit * 0.13))
+        }
+        for (const [x, z] of blockDTanks) {
+          if (Math.abs(x - wing.x) < wing.w / 2 && Math.abs(z - wing.z) < wing.d / 2)
+            disc(...local(p, x, z), wing.h + 1.65, 0.78, '#394757')
+        }
+      }
+    }
+  }
+
   function tree(t) {
     const {x,z,r,seed}=t
     const tint=Math.floor(seed*3)
@@ -407,7 +436,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
   }
 
   function planOutline(p) {
-    if (p.id === 'block-b') return namedFootprintsById.get(p.footprintId)
+    if (p.id === 'block-b' || p.id === 'block-d') return namedFootprintsById.get(p.footprintId)
     return rect(p, 0, 0, p.w, p.d)
   }
 
@@ -464,7 +493,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     if(selected){
       const p=places.find(p=>p.id===selected)
       if(p){
-        const box=p.id==='block-b' ? planOutline(p) : rect(p,0,0,p.w+2,p.d+2)
+        const box=['block-b','block-d'].includes(p.id) ? planOutline(p) : rect(p,0,0,p.w+2,p.d+2)
         line([...box,box[0]],grass(p)?0:p.h+.6,'#247e65',Math.max(1.7,.65*unit))
       }
     }
@@ -473,6 +502,12 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
 
   function activity(t) {
     if(layers.traffic){
+      const blockD = places.find(p => p.id === 'block-d')
+      for (const { offset, yaw } of blockDParkedBikes) {
+        const [x, z] = local(blockD, ...offset)
+        const bike = { x, z, rotation: blockD.rotation + yaw }
+        prism(rect(bike, 0, 0, 0.55, 1.86), 0.19, 0.96, '#4c555a', ['#525a57', '#6f4746'])
+      }
       for(const lot of places.filter(p=>p.kind==='parking')){
         const paints=['#697d83','#bcaa84','#dfddd1','#8a5c51','#54737a']
         for(let i=0;i<Math.floor(lot.w/3.6)-1;i++){

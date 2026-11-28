@@ -21,6 +21,8 @@ Drag to orbit the 3D view, right-drag to pan, and scroll or pinch to zoom. Switc
 
 Select **Academic Block B** to see the two lawn-side entrances, open the **Courtyard** view among the palms, or inspect the curved concrete terrace in **Roof** view. [Façade preview](docs/block-b-detail.png) · [Roof preview](docs/block-b-roof.png)
 
+Select **Academic Block D** to inspect the open stair towers, covered entrance and rooftop courtyard. [Façade preview](docs/block-d-detail.png) · [Roof preview](docs/block-d-roof.png)
+
 ```sh
 npm test          # Check all 400 origin–destination combinations
 npm run build    # Generate dist/ for a static web host

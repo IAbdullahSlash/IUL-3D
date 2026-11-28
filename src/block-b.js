@@ -2,6 +2,7 @@ import {
   aisleAngles, balconyFloor, courtyardPalms, entryDoors, frontEdge, frontWing, panelDepth, panelRowSpacing,
   rearWings, solarRuns, stairPavilions, terrace, terraceBands, terraceReturns,
 } from './block-b-layout.js'
+import { roofFinish, solarRow } from './roof-details.js'
 
 const plaster = '#eeeae0'
 const white = '#f4f2eb'
@@ -29,13 +30,6 @@ function condenser(b, x, y, z) {
   b.cylinder(x - 0.13, y, z + 0.228, 0.35, 0.05, 0.35, '#7f8987', 0, Math.PI / 2)
   for (const dy of [-0.10, 0, 0.10])
     b.box(x - 0.13, y + dy, z + 0.258, 0.32, 0.021, 0.024, '#b1b7b0')
-}
-
-function roofFinish(b, w, d, h) {
-  const nx = Math.ceil(w / 5.5), nz = Math.ceil(d / 5.5)
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++)
-    b.part('roofFinish', (i + 0.5 - nx / 2) * w / nx, h, (j + 0.5 - nz / 2) * d / nz,
-      w / nx, 1, d / nz, '#eee8dd')
 }
 
 function deck(b, w, d, h) {
@@ -78,27 +72,10 @@ function teachingWing(root, { x, z, w, d, h }) {
 }
 
 function solarRack(root, run) {
-  const tilt = 0.19
   const count = Math.max(1, Math.round(run.w / 1.44))
-  const pitch = run.w / count
   for (let row = 0; row < run.rows; row++) {
     const z = run.z + (row + 0.5 - run.rows / 2) * panelRowSpacing
-    const b = root.at(run.x, z)
-    const top = run.h + 0.64
-    b.box(0, top - 0.075, 0, run.w, 0.12, panelDepth, '#b4bbc1', 0, tilt)
-    for (let i = 0; i < count; i++) {
-      b.part('pvModule', (i + 0.5 - count / 2) * pitch, top, 0,
-        pitch - 0.035, 1, panelDepth - 0.03, '#ffffff', 0, tilt)
-    }
-    const legs = Math.max(2, Math.ceil(run.w / 5.2))
-    for (let i = 0; i < legs; i++) {
-      const x = (i / (legs - 1) - 0.5) * (run.w - 0.64)
-      for (const side of [-1, 1]) {
-        const depth = side * 0.65, height = 0.54 - depth * Math.tan(tilt)
-        b.box(x, run.h + 0.06, depth, 0.45, 0.12, 0.4, '#c6c4b9')
-        b.box(x, run.h + height / 2, depth, 0.075, height, 0.09, '#8d9490')
-      }
-    }
+    solarRow(root.at(run.x, z), run.w, run.h, count, panelDepth, 0.19)
   }
 }
 

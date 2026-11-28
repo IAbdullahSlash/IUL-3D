@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
+import { blockDFront, blockDYaw } from './block-d-layout.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
 export const facadeViews = {
@@ -7,7 +8,11 @@ export const facadeViews = {
     x: frontWing.x, z: frontEdge - 3, y: 5.5, yaw: -0.52, pitch: 0.40, width: 66,
     courtyard: {x: 5.2, z: 25.7, y: 5.4, yaw: -0.38, pitch: 0.75, width: 48},
   },
-  'block-d': { x: -19, z: 0, y: 8, yaw: -1.37, width: 60 },
+  'block-d': {
+    x: -blockDFront + 4.5, z: 0, y: 8.1, yaw: blockDYaw + 0.39, pitch: 0.33, width: 58,
+    roof: { x: -4.7, z: 0, y: 9.2, yaw: blockDYaw + 0.35, pitch: 1.24, width: 73, height: 79 },
+    keyRotation: blockDYaw - 0.93,
+  },
   'block-e': { x: 24, z: 0, y: 9, yaw: 1.35, width: 66 },
   'block-f': { x: 0, z: 12, y: 8.3, yaw: 0.38, width: 87 },
   'block-n': { x: 0, z: 7, y: 12.2, yaw: 0.26, width: 72 },

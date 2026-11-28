@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { porchCars } from './block-b-layout.js';
+import { blockDParkedBikes } from './block-d-layout.js';
 
 const GROUND = 0.24;
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
@@ -173,6 +174,27 @@ function vehicle(type, index) {
   return parts;
 }
 
+function motorbike(index) {
+  const parts = [];
+  const add = (shape, color, ...args) => addPart(parts, shape, color, ...args);
+  const paint = [0x6a3338, 0x405e69, 0x4d5251, 0x9e4d43][index % 4];
+  for (const z of [-0.68, 0.69]) {
+    add('wheel', RUBBER, 0, 0.32, z, 0.155, 0.64, 0.64);
+    add('wheel', 0x9ea49a, 0, 0.32, z, 0.161, 0.43, 0.43);
+    add('round', paint, 0, 0.59, z, 0.23, 0.15, 0.48);
+  }
+  add('box', 0x50575a, 0, 0.45, 0.11, 0.34, 0.27, 0.38);
+  add('box', RUBBER, 0, 0.79, -0.3, 0.31, 0.13, 0.61);
+  add('round', paint, 0, 0.76, 0.12, 0.37, 0.31, 0.65);
+  add('box', 0x9da4a0, 0.14, 0.42, -0.42, 0.07, 0.09, 0.63);
+  for (const side of [-1, 1])
+    add('box', 0x858f8d, side * 0.12, 0.64, 0.60, 0.061, 0.64, 0.072);
+  add('box', RUBBER, 0, 1.02, 0.50, 0.67, 0.07, 0.09);
+  add('round', 0xe1dbc8, 0, 0.89, 0.70, 0.22, 0.17, 0.12);
+  add('box', 0xb74639, 0, 0.71, -0.86, 0.2, 0.09, 0.09);
+  return parts;
+}
+
 // Distances are in metres. A single polyline handles both directions without a visible
 // teleport when an actor reaches a path end. Curbs and opposing lanes use opposite offsets.
 function track(points) {
@@ -284,15 +306,20 @@ export function createActors(scene, { paths, places }) {
       }
     }
   }
+  function parkAtBuilding(place, [x, z], localYaw, parts) {
+    const c = Math.cos(place.rotation), s = Math.sin(place.rotation);
+    const actor = stopped(parts, place.x + c * x + s * z,
+      place.z - s * x + c * z, place.rotation + localYaw);
+    actor.placeId = place.id;
+    vehicles.push(actor);
+  }
   const blockB = places.find(place => place.id === 'block-b');
   if (blockB) {
-    const c = Math.cos(blockB.rotation), s = Math.sin(blockB.rotation);
-    for (const [dx, dz] of porchCars) {
-      const car = stopped(vehicle('car', 3), blockB.x + c * dx + s * dz,
-        blockB.z - s * dx + c * dz, blockB.rotation);
-      car.placeId = blockB.id;
-      vehicles.push(car);
-    }
+    for (const offset of porchCars) parkAtBuilding(blockB, offset, 0, vehicle('car', 3));
+  }
+  const blockD = places.find(place => place.id === 'block-d');
+  if (blockD) {
+    blockDParkedBikes.forEach(({ offset, yaw }, i) => parkAtBuilding(blockD, offset, yaw, motorbike(i)));
   }
   const students = batchActors(scene, pedestrians);
   const traffic = batchActors(scene, vehicles);

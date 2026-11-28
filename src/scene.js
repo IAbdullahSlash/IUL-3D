@@ -200,12 +200,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     inspect(id, mode){
       const facade=facadeViews[id]
       if(!facade)return
-      const detail=mode==='courtyard' ? facade.courtyard : facade
+      const detail=mode==='courtyard' ? facade.courtyard : (facade[mode] ?? facade)
       if(!detail)return
       const p=byId.get(facade.building || id)
       if(buildingView?.building!==p.id){
         closeBuildingView()
-        buildingView=createBuildingView(p,[...kit.ownerMeshes,...actors.buildingMeshes],signage.boards)
+        const keyRotation=facade.keyRotation===undefined ? 0 : p.rotation+facade.keyRotation
+        buildingView=createBuildingView(p,[...kit.ownerMeshes,...actors.buildingMeshes],signage.boards,keyRotation)
         renderer.shadowMap.needsUpdate=true
       }
       selected=id
@@ -213,15 +214,16 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
       controls.enableRotate=true
       controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE
       const roof=mode==='roof'
+      const defaultRoof=roof && !facade.roof
       const atrium=mode==='atrium'
-      const target=roof ? new THREE.Vector3(p.x,p.h*.46,p.z)
+      const target=defaultRoof ? new THREE.Vector3(p.x,p.h*.46,p.z)
         : atrium ? localPosition(p,0,11,-2) : localPosition(p,detail.x,detail.y,detail.z)
-      const span=roof ? Math.max(p.w,p.d)*1.42 : atrium ? 44 : detail.width
-      const verticalSpan=roof ? Math.max(p.w,p.d)*1.12 : atrium ? 33
-        : id==='auditorium' ? 17 : Math.max(18,p.h*1.59)
+      const span=defaultRoof ? Math.max(p.w,p.d)*1.42 : atrium ? 44 : detail.width
+      const verticalSpan=defaultRoof ? Math.max(p.w,p.d)*1.12 : atrium ? 33
+        : (detail.height ?? (id==='auditorium' ? 17 : Math.max(18,p.h*1.59)))
       const zoom=Math.min(camera.right*2/span,camera.top*2/verticalSpan)
       const yaw=p.rotation+(atrium?.13:detail.yaw)
-      const pitch=roof?1.21:atrium?.32:(detail.pitch??.26)
+      const pitch=roof?(facade.roof?.pitch??1.21):atrium?.32:(detail.pitch??.26)
       requestPose(target,yaw,pitch,zoom,atrium?distance-3:overviewNear)
     },
     focus(id){
