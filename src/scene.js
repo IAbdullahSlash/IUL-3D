@@ -290,6 +290,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
 
   resize();frame=requestAnimationFrame(animate)
+  // Development-only camera handle for comparing the model with reference photos.
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,
+    pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
     walking,

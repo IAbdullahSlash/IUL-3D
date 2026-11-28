@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
 import {randomSequence} from './model-kit.js'
+import { groundSports, paintedTrunk, pavedBands, stripedCurbs, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -29,12 +30,14 @@ function field(k,p) {
     const zz=z-d/2+(i+.5)*d/16
     k.box(x,.092,zz,w-.18,.04,d/16+.03,tones[i%tones.length])
   }
-  // A cricket wicket is much paler than the surrounding outfield.
-  k.box(x,.128,z,20.12,.06,3.05,'#b9b08a')
+  // A cricket wicket is much paler than the surrounding outfield. The aerial
+  // shows the worn strip across the ground's short axis, west of centre.
+  const wx=x-17,wz=z+35
+  k.box(wx,.128,wz,3.05,.06,20.12,'#b9b08a')
   for(const end of [-1,1]){
-    const xx=x+end*9
-    k.box(xx,.171,z,.12,.05,3.1,'#e2dfc5')
-    for(let i=-1;i<=1;i++)k.cylinder(xx+end*.75,.50,z+i*.13,.07,.72,.07,'#b08452')
+    const zz=wz+end*9
+    k.box(wx,.171,zz,3.1,.05,.12,'#e2dfc5')
+    for(let i=-1;i<=1;i++)k.cylinder(wx+i*.13,.50,zz+end*.75,.07,.72,.07,'#b08452')
   }
   k.layer('furniture')
   const flags=['#cb6449','#e3ba4b','#529b75','#447f9c','#e5e3c9']
@@ -45,6 +48,7 @@ function field(k,p) {
     k.box(xx+.40,4.29,zz,.79,.26,.05,flags[i%flags.length],-.15)
     k.cylinder(xx+.012,.18,zz,.43,.36,.43,'#a8a69a')
   }
+  groundSports(k,p)
   k.owner(null)
 }
 
@@ -202,7 +206,8 @@ function insidePolygon(x,z,polygon){
 
 export function landscape(k,scene,places,paths) {
   const rand=randomSequence(71532),segments=[]
-  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind})))
+  const pathTop=p=>p.kind==='external'?.196:p.name==='Main avenue'?.178:p.kind!=='walk'?.17:.155
+  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind,top:pathTop(p)})))
   k.layer('terrain')
   // A shallow cutaway base isolates the campus and its road frontage. The
   // outline is a model extent; surveyed boundary markers are deliberately absent.
@@ -272,14 +277,18 @@ export function landscape(k,scene,places,paths) {
           k.strip(a[0]+sx,a[1]+sz,b[0]+sx,b[1]+sz,.13,.225,'#d0ccb7')
         }
       }
+      // Walks and the avenue use banded red and grey pavers, as in the campus photographs.
+      if(!road||promenade)pavedBands(k,a,b,p.width,top)
       if(len>17)for(let t=11;t<len-4;t+=22){
         const xx=a[0]+dx*t-dz*(p.width/2+.94),zz=a[1]+dz*t+dx*(p.width/2+.94)
         if(places.some(pl=>nearPlace(xx,zz,pl,0)))continue
-        if(road)lamp(k,xx,zz);else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
+        if(road)twinLamp(k,xx,zz,Math.atan2(dx,dz));else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
       }
     }
   }
   const allSeg=[...segments,...modeled]
+  const buildingPlaces=places.filter(p=>!['ground','garden','parking','spot'].includes(p.kind))
+  stripedCurbs(k,modeled,(x,z)=>buildingPlaces.some(p=>nearPlace(x,z,p,.2))||namedFootprints.some(poly=>insidePolygon(x,z,poly)))
   const ctxBuildings=contextBuildings(k,scene,places,modeled)
   const fitTrees = (x,z,r)=>inCampus(x,z)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
@@ -289,7 +298,10 @@ export function landscape(k,scene,places,paths) {
     for(let t=5;t<len-2;t+=10+rand()*3)for(const side of [-1,1]){
       const offset=s.half+2.8+rand()*1.8
       const x=s.a[0]+(dx*t-dz*side*offset)/len,z=s.a[1]+(dz*t+dx*side*offset)/len
-      if(fitTrees(x,z,1.15))plantedTree(k,x,z,5.2+rand()*3.5,rand)
+      if(!fitTrees(x,z,1.15))continue
+      const size=5.2+rand()*3.5
+      plantedTree(k,x,z,size,rand)
+      if(s.kind==='drive')paintedTrunk(k,x,z,size*.0525)
     }
   }
   const planted=[]
