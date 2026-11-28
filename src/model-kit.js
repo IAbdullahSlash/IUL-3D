@@ -210,6 +210,7 @@ export function modelKit(scene, onTextureLoad) {
       const glass = shape==='canopyGlass'
       const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,instances.length)
       mesh.userData.layer=layer
+      mesh.userData.shape=shape
       mesh.userData.owners=[]
       mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
       mesh.receiveShadow=true

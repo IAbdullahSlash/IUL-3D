@@ -1145,3 +1145,213 @@ dialog::backdrop {
     bottom: 90px;
   }
 }
+
+.mode-switch button[data-action='walk'] {
+  color: var(--green);
+}
+.mode-switch button[data-action='walk']:enabled:hover {
+  background: #e2eee3;
+}
+.walking #sidebar,
+.walking #labels,
+.walking .map-top,
+.walking .compass-wrap,
+.walking .map-tools,
+.walking .map-bottom .gesture,
+.walking .mobile-open,
+.walking .inspection-bar {
+  display: none !important;
+}
+.walking #viewport canvas {
+  cursor: grab;
+}
+.walking #viewport canvas:active {
+  cursor: grabbing;
+}
+.walking .walk-locked #viewport canvas {
+  cursor: none;
+}
+.walk-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --walk-panel: #1e352c;
+  --walk-muted: #c7d7cd;
+  color: #fff;
+}
+.walk-top {
+  position: absolute;
+  inset: 20px 22px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+.walk-origin,
+.walk-buttons button,
+.walk-hint,
+.walk-touch-hint {
+  background: var(--walk-panel);
+  border: 1px solid #d3e8da42;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px #1930263b;
+}
+.walk-origin {
+  min-width: 0;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.walk-origin svg {
+  flex: none;
+  color: #b7dbc1;
+}
+.walk-origin div {
+  min-width: 0;
+}
+.walk-origin strong,
+.walk-origin span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.walk-origin strong {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.walk-origin span {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--walk-muted);
+}
+.walk-buttons {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.walk-buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  pointer-events: auto;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+}
+.walk-buttons button:hover,
+.walk-buttons button[aria-pressed='true'] {
+  background: #3a5d49;
+}
+.walk-buttons button:focus-visible {
+  outline-color: #d4f3da;
+}
+.walk-hint {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  padding: 9px 13px;
+  color: var(--walk-muted);
+  font-size: 11px;
+}
+.walk-hint > div {
+  white-space: nowrap;
+}
+.walk-hint kbd {
+  display: inline-block;
+  margin-right: 2px;
+  border: 1px solid #d8ece44d;
+  border-radius: 3px;
+  padding: 1px 4px;
+  color: #fff;
+  font: 10px var(--mono);
+}
+.walk-touch,
+.walk-touch-hint {
+  display: none;
+}
+#walk-message {
+  position: absolute;
+  z-index: 5;
+  bottom: 55px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 9px 13px;
+  border-radius: 6px;
+  background: #1e352c;
+  box-shadow: 0 2px 12px #1930263b;
+  color: #fff;
+  text-align: center;
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .walk-top {
+    inset: 12px 12px auto;
+  }
+}
+@media (pointer: coarse) {
+  .walk-hint {
+    display: none;
+  }
+  .walk-touch {
+    position: absolute;
+    inset: auto 16px 68px;
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 10px;
+  }
+  .walk-touch-hint {
+    position: absolute;
+    display: block;
+    left: 50%;
+    bottom: 36px;
+    margin: 0;
+    transform: translateX(-50%);
+    padding: 5px 8px;
+    font-size: 11px;
+    color: var(--walk-muted);
+    white-space: nowrap;
+  }
+  .walk-stick {
+    width: clamp(84px, 14vh, 106px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 2px solid #ebf4e9b3;
+    background: #20372ea6;
+    box-shadow: 0 2px 12px #19302648;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .walk-stick div {
+    width: 40%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #ddeee1;
+    transform: translate(var(--stick-x, 0px), var(--stick-y, 0px));
+    pointer-events: none;
+  }
+}
+@media (max-width: 360px) {
+  .walk-buttons button {
+    padding: 0 8px;
+  }
+  .walk-origin {
+    padding: 8px;
+  }
+}

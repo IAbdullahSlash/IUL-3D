@@ -67,7 +67,7 @@ function batchActors(scene, actors) {
         if (actor.parked && !initial) continue;
         actor.locate(time);
         base.makeRotationY(actor.yaw);
-        base.setPosition(actor.x, GROUND + actor.bob, actor.z);
+        base.setPosition(actor.x, (actor.y ?? GROUND) + actor.bob, actor.z);
         for (const part of actor.parts) {
           if (part.limb) {
             const angle = actor.swing * part.limb.sign;
@@ -120,6 +120,27 @@ function student(index) {
     add('box', skin, 0, -0.34, 0.01, 0.099, 0.24, 0.12, arm);
   }
   return parts;
+}
+
+export function createWalkAvatar(scene) {
+  const player = { parts: student(6), locate() {} };
+  const avatar = batchActors(scene, [player]);
+  avatar.group.name = 'Walk avatar';
+  avatar.group.userData.excludeFromExport = true;
+  avatar.group.visible = false;
+  return {
+    update(position, yaw, stride, visible) {
+      avatar.group.visible = visible;
+      if (!visible) return;
+      Object.assign(player, position, {
+        yaw,
+        swing: Math.sin(stride.phase) * stride.amount,
+        bob: (1 - Math.cos(stride.phase * 2)) * stride.amount * 0.035,
+      });
+      avatar.update(0);
+    },
+    dispose: avatar.dispose,
+  };
 }
 
 function vehicle(type, index) {

@@ -4,10 +4,12 @@ import {modelKit} from './model-kit.js'
 import {createBuildingView} from './building-view.js'
 import {academicBuilding,gate,mosque} from './architecture.js'
 import {landscape} from './landscape.js'
-import {createActors} from './actors.js'
+import {createActors,createWalkAvatar} from './actors.js'
 import {places} from './places.js'
-import {campusPaths as paths,siteOutline} from './campus-site.js'
+import {campusPaths as paths,siteGroundY,siteOutline} from './campus-site.js'
 import {addCampusSigns, facadeViews, localPosition} from './campus-signs.js'
+import {walkSpaceFromScene} from './walk-space.js'
+import {createWalkingView} from './walking.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -18,7 +20,45 @@ function direction(yaw,pitch) {
   return new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={}) {
+function walkEntry(place, points) {
+  const origin = points?.[0] ?? place.entrance
+  if (points?.length > 1) {
+    const next = points.find(p => Math.hypot(p[0] - origin[0], p[1] - origin[1]) > 0.1)
+    if (next) {
+      const dx = next[0] - origin[0], dz = next[1] - origin[1]
+      const t = Math.min(0.7, 2.1 / Math.hypot(dx, dz))
+      return { point: [origin[0] + dx * t, origin[1] + dz * t], yaw: Math.atan2(dx, -dz) }
+    }
+  }
+  if (place.kind === 'gate') {
+    const s = Math.sin(place.rotation), c = Math.cos(place.rotation)
+    return { point: [place.x - 5.5 * s, place.z - 5.5 * c], yaw: Math.atan2(s, -c) }
+  }
+  if (place.kind === 'ground') {
+    const dx = place.x - origin[0], dz = place.z - origin[1]
+    return { point: [origin[0] + 0.25 * dx, origin[1] + 0.25 * dz], yaw: Math.atan2(dx, -dz) }
+  }
+  const facade = facadeViews[place.id]
+  if (facade || place.id === 'architecture') {
+    const building = byId.get(place.id === 'architecture' ? 'block-e' : (facade.building ?? place.id))
+    const c = Math.cos(building.rotation), s = Math.sin(building.rotation)
+    const dx = origin[0] - building.x, dz = origin[1] - building.z
+    const x = c * dx - s * dz, z = s * dx + c * dz
+    const alongSide = Math.abs(x) > Math.abs(z)
+    const nx = alongSide ? c * Math.sign(x) : s * Math.sign(z)
+    const nz = alongSide ? -s * Math.sign(x) : c * Math.sign(z)
+    return { point: [origin[0] + 10 * nx, origin[1] + 10 * nz], yaw: Math.atan2(-nx, nz) }
+  }
+  const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`)
+  const front = approach?.points[0] ?? origin
+  const dx = front[0] - origin[0], dz = front[1] - origin[1]
+  const length = Math.hypot(dx, dz)
+  const t = length ? Math.min(1, 8 / length) : 0
+  const point = [origin[0] + dx * t, origin[1] + dz * t]
+  return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
+}
+
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkChange=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65))
   renderer.shadowMap.enabled=true
@@ -52,7 +92,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   let dirty=true
   const markDirty=()=>{dirty=true}
   const kit=modelKit(world,markDirty)
-  const releaseLandscape=landscape(kit,world,places,paths)
+  const grounds=landscape(kit,world,places,paths)
   places.forEach((p,i)=>{
     kit.transformPlace(p)
     if(p.kind==='gate'||p.id.startsWith('gate'))gate(kit,p)
@@ -64,10 +104,20 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   const signage=addCampusSigns(world,places)
   const actors=createActors(world,{places,paths})
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2()
+  const groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-siteGroundY)
   const coords=new THREE.Vector3()
   const homeCenter=new THREE.Vector3()
-  let view='3d', selected=null, modeZoom=1, frame=0, previous=0, width=1,height=1, initial=true
+  let view='3d', selected=null, modeZoom=1, frame=0, previous=0, width=1,height=1
+  let mapWidth=0,mapHeight=0
   let movement=null,route=null,routeEnabled=true,buildingView=null
+  const mapBackground=world.background, mapFog=world.fog
+  const walkBackground=new THREE.Color('#d6e6e9')
+  const walkFog=new THREE.Fog(walkBackground,115,385)
+  const walking=createWalkingView({
+    canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,
+    createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
+    createAvatar:()=>createWalkAvatar(world),
+  })
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   reducedMotion.addEventListener('change',markDirty)
   const center=new THREE.Vector3()
@@ -116,10 +166,15 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   }
   function resize(){
     width=Math.max(1,host.clientWidth); height=Math.max(1,host.clientHeight)
-    renderer.setSize(width,height,false);fit()
-    if(initial||!selected) {
-      pose(homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,modeZoom)
-      initial=false
+    renderer.setSize(width,height,false)
+    walking.resize(width,height)
+    if(walking.active){markDirty();return}
+    if(width!==mapWidth||height!==mapHeight){
+      mapWidth=width;mapHeight=height
+      fit()
+      if(!selected) {
+        pose(homeCenter,view==='plan'?0:homeYaw,view==='plan'?Math.PI/2-.004:homePitch,modeZoom)
+      }
     }
     report()
   }
@@ -131,6 +186,15 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   function animate(t){
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
+    if(walking.active){
+      if(!dirty && (t-previous<1000/30-1 || (reducedMotion.matches && !walking.moving)))return
+      const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.12)
+      walking.update(dt)
+      if(!reducedMotion.matches)actors.update(dt)
+      previous=t;dirty=false
+      renderer.render(world,walking.camera)
+      return
+    }
     if(!movement && !dirty && (buildingView || reducedMotion.matches || t-previous<1000/30))return
     if(movement){
       const m=movement, progress=THREE.MathUtils.clamp((t-m.start)/510,0,1),ease=1-(1-progress)**3
@@ -145,14 +209,17 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     renderer.render(buildingView?.scene || world,camera)
   }
   let down=null
-  const start=e=>{down={x:e.clientX,y:e.clientY,time:performance.now()}}
-  function pick(e) {
-    if(!down||e.button!==0||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||performance.now()-down.time>600){down=null;return}
-    down=null
-    if(buildingView)return
+  const start=e=>{if(!walking.active)down={x:e.clientX,y:e.clientY,time:performance.now()}}
+  function rayAt(e){
     const rect=renderer.domElement.getBoundingClientRect()
     pointer.set(2*(e.clientX-rect.left)/width-1,1-2*(e.clientY-rect.top)/height)
     raycaster.setFromCamera(pointer,camera)
+  }
+  function pick(e) {
+    if(!down||e.button!==0||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||performance.now()-down.time>600){down=null;return}
+    down=null
+    if(buildingView||walking.active)return
+    rayAt(e)
     raycaster.near=camera.near
     raycaster.far=camera.far
     const hits=raycaster.intersectObjects([...kit.ownerMeshes,...signage.boards].filter(m=>m.visible),false)
@@ -161,8 +228,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
       if(id){onSelect(id);return}
     }
   }
+  function walkAt(e){
+    if(buildingView||walking.active||e.button!==0||!onWalkAt)return
+    rayAt(e)
+    if(raycaster.ray.intersectPlane(groundPlane,coords))onWalkAt([coords.x,coords.z],-cameraState().yaw)
+  }
   renderer.domElement.addEventListener('pointerdown',start)
   renderer.domElement.addEventListener('pointerup',pick)
+  renderer.domElement.addEventListener('dblclick',walkAt)
   function clearRoute(){
     if(!route)return
     world.remove(route);route.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
@@ -173,6 +246,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     clearRoute()
     if(!points?.length)return
     route=new THREE.Group();route.name='Walking route'
+    route.userData.excludeFromExport=true
     const tint=new THREE.MeshBasicMaterial({color:'#00836e',depthTest:false})
     for(let i=0;i<points.length;i++){
       const [x,z]=points[i]
@@ -185,6 +259,17 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
       dot.position.set(x,.51,z);dot.renderOrder=5;route.add(dot)
     }
     route.visible=routeEnabled;world.add(route)
+    groundRoute(walking.active)
+  }
+  function groundRoute(active){
+    if(!route)return
+    route.children[0].material.depthTest=active
+    for(const part of route.children){
+      const line=part.geometry.type==='BoxGeometry'
+      part.position.y=active ? .243 : (line ? .50 : .51)
+      if(active)part.scale.set(line ? .32 : .47,.24,line ? 1 : .47)
+      else part.scale.setScalar(1)
+    }
   }
 
   function closeBuildingView(){
@@ -197,6 +282,29 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
   resize();frame=requestAnimationFrame(animate)
   return {
     model:world,
+    walking,
+    startWalk({placeId='gate', point, yaw, points}={}){
+      if(walking.active)return false
+      const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
+      if(!walking.start(start.point,start.yaw,point?2.5:9))return false
+      if(movement){
+        const {target,yaw,pitch,zoom,near}=movement
+        movement=null
+        pose(target,yaw,pitch,zoom,near)
+      }
+      controls.enabled=false
+      world.background=walkBackground;world.fog=walkFog
+      groundRoute(true)
+      previous=performance.now()
+      return true
+    },
+    stopWalk(){
+      walking.stop()
+      controls.enabled=true
+      world.background=mapBackground;world.fog=mapFog
+      groundRoute(false)
+      report()
+    },
     inspect(id, mode){
       const facade=facadeViews[id]
       if(!facade)return
@@ -269,7 +377,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
       reducedMotion.removeEventListener('change',markDirty)
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
-      controls.dispose();closeBuildingView();actors.dispose();signage.dispose();clearRoute();releaseLandscape();kit.dispose()
+      renderer.domElement.removeEventListener('dblclick',walkAt)
+      walking.dispose();controls.dispose();closeBuildingView();actors.dispose();signage.dispose();clearRoute();grounds.dispose();kit.dispose()
       sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()
     }
   }

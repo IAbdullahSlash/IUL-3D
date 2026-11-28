@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { campusFootprints, campusStreets, inCampus, namedFootprints, siteOutline } from './campus-site.js'
+import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
 import {randomSequence} from './model-kit.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
@@ -209,7 +209,7 @@ export function landscape(k,scene,places,paths) {
   scene.background=new THREE.Color('#e9eee6')
   const shape = new THREE.Shape(siteOutline.map(([x,z])=>new THREE.Vector2(x,-z)))
   const geometry=new THREE.ExtrudeGeometry(shape,{depth:1.6,bevelEnabled:false})
-  geometry.rotateX(-Math.PI/2);geometry.translate(0,-1.79,0)
+  geometry.rotateX(-Math.PI/2);geometry.translate(0,siteGroundY-1.6,0)
   const groundMat=new THREE.MeshLambertMaterial({color:'#a9ba96'})
   const edgeMat=new THREE.MeshLambertMaterial({color:'#a5ab95'})
   // Single vertex-colored material also survives glTF export.
@@ -239,13 +239,16 @@ export function landscape(k,scene,places,paths) {
     const road=p.kind!=='walk', major=p.kind==='external'
     const promenade=p.name==='Main avenue'
     const color=major?'#747e79':promenade?'#bb8f83':road?'#a4a699':'#c6a393'
+    // Keep the roads and their rounded joints at distinct levels where they overlap.
+    const top=major?.196:promenade?.178:road?.17:.155
+    const jointHeight=road?.102:.063
     for(let j=0;j<p.points.length-1;j++){
       const a=p.points[j],b=p.points[j+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])
       if(!len)continue
       k.layer('terrain')
       k.strip(...a,...b,p.width+(road?2.2:.65),.09,'#cbc8ae')
-      k.strip(...a,...b,p.width,road?.175:.155,color)
-      k.cylinder(a[0],.125,a[1],p.width,road?.102:.063,p.width,color)
+      k.strip(...a,...b,p.width,top,color)
+      k.cylinder(a[0],top-jointHeight/2-.006,a[1],p.width,jointHeight,p.width,color)
       const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
       if(promenade) {
         // Rose paving, stone edging and a line of small solar lamps are visible
@@ -302,5 +305,8 @@ export function landscape(k,scene,places,paths) {
     if(p.kind==='parking')parking(k,p)
     k.transformPlace?.(null)
   }
-  return ()=>{ctxBuildings.dispose();geometry.dispose();material.dispose();scene.remove(base)}
+  return {
+    footprints: ctxBuildings.polygons,
+    dispose(){ctxBuildings.dispose();geometry.dispose();material.dispose();scene.remove(base)},
+  }
 }

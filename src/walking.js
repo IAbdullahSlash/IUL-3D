@@ -1,0 +1,263 @@
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
+import { walkDelta } from './walk-space.js'
+
+const defaultZoom = 4.9
+const firstPersonZoom = 2.1
+const lookLimit = 1.15
+const walkSpeed = 2.25
+const runSpeed = 4.75
+const eyeHeight = 1.58
+const moveKeys = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'ShiftLeft', 'ShiftRight',
+])
+
+export function createWalkingView({
+  canvas, host, joystick, createSpace, createAvatar, onChange, invalidate,
+}) {
+  const camera = new PerspectiveCamera(59, 1, 0.075, 690)
+  const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
+  const keys = new Set()
+  let space, avatar, position, input, drag, touch
+  let heading, pitch, zoom, armFraction, avatarHeading, stride
+  let side = 0, forward = 0, running = false, jump = false
+
+  const locked = () => document.pointerLockElement === canvas
+  const firstPerson = () => zoom < firstPersonZoom
+  function report() {
+    onChange({ firstPerson: firstPerson(), running, locked: locked() })
+    invalidate()
+  }
+
+  function look(dx, dy, sensitivity) {
+    heading += dx * sensitivity
+    pitch = MathUtils.clamp(pitch - dy * sensitivity, -lookLimit, lookLimit)
+    invalidate()
+  }
+
+  function setZoom(next) {
+    const wasFirstPerson = firstPerson()
+    zoom = MathUtils.clamp(next, 0, 7.2)
+    if (firstPerson() !== wasFirstPerson) report()
+    else invalidate()
+  }
+
+  function resetJoystick() {
+    touch = null
+    side = forward = 0
+    joystick?.style.setProperty('--stick-x', '0px')
+    joystick?.style.setProperty('--stick-y', '0px')
+  }
+  function resetInput() {
+    keys.clear()
+    drag = null
+    jump = false
+    resetJoystick()
+  }
+
+  function bindInput() {
+    input = new AbortController()
+    const on = (target, type, handler, options) =>
+      target.addEventListener(type, handler, { ...options, signal: input.signal })
+
+    on(host, 'keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (moveKeys.has(e.code)) keys.add(e.code)
+      else if (e.code === 'Space') {
+        if (!e.repeat) jump = true
+      } else if (e.code === 'KeyV') {
+        if (!e.repeat) toggleView()
+      } else return
+      e.preventDefault()
+      invalidate()
+    })
+    on(window, 'keyup', (e) => keys.delete(e.code))
+    on(window, 'blur', resetInput)
+    on(host, 'blur', resetInput)
+    on(document, 'visibilitychange', resetInput)
+    on(document, 'pointerlockchange', () => {
+      if (!locked()) resetInput()
+      report()
+    })
+
+    on(canvas, 'pointerdown', (e) => {
+      if (e.button !== 0 || drag) return
+      host.focus({ preventScroll: true })
+      if (locked()) return
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0 }
+      canvas.setPointerCapture(e.pointerId)
+    })
+    on(canvas, 'pointermove', (e) => {
+      if (drag?.id !== e.pointerId || locked()) return
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+      drag.x = e.clientX
+      drag.y = e.clientY
+      drag.distance += Math.hypot(dx, dy)
+      look(dx, dy, e.pointerType === 'touch' ? 0.006 : 0.004)
+    })
+    on(canvas, 'pointerup', (e) => {
+      if (drag?.id !== e.pointerId) return
+      const click = drag.distance < 5
+      drag = null
+      if (!click || e.pointerType !== 'mouse') return
+      // Embedded browsers can deny pointer lock. Drag-look remains available.
+      try {
+        canvas.requestPointerLock?.()?.then(() => {
+          if (!position && locked()) document.exitPointerLock()
+        }).catch(() => {})
+      } catch {}
+    })
+    on(canvas, 'lostpointercapture', (e) => {
+      if (drag?.id === e.pointerId) drag = null
+    })
+    on(document, 'mousemove', (e) => {
+      if (locked()) look(e.movementX, e.movementY, 0.0025)
+    })
+    on(canvas, 'wheel', (e) => {
+      if (e.ctrlKey) return
+      e.preventDefault()
+      const amount = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaY
+      setZoom(zoom + MathUtils.clamp(amount * 0.012, -1.25, 1.25))
+    }, { passive: false })
+
+    if (!joystick) return
+    function steer(e) {
+      const dx = e.clientX - touch.x, dy = e.clientY - touch.y
+      const distance = Math.hypot(dx, dy)
+      const scale = Math.min(1, touch.radius / (distance || 1))
+      const x = dx * scale, y = dy * scale
+      joystick.style.setProperty('--stick-x', `${x}px`)
+      joystick.style.setProperty('--stick-y', `${y}px`)
+      const strength = MathUtils.clamp((distance / touch.radius - 0.09) / 0.91, 0, 1)
+      side = dx / (distance || 1) * strength
+      forward = -dy / (distance || 1) * strength
+      invalidate()
+    }
+    on(joystick, 'pointerdown', (e) => {
+      if (touch || e.button !== 0) return
+      e.preventDefault()
+      host.focus({ preventScroll: true })
+      const rect = joystick.getBoundingClientRect()
+      touch = {
+        id: e.pointerId, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+        radius: rect.width * 0.32,
+      }
+      joystick.setPointerCapture(e.pointerId)
+      steer(e)
+    })
+    on(joystick, 'pointermove', (e) => {
+      if (touch?.id === e.pointerId) steer(e)
+    })
+    on(joystick, 'lostpointercapture', (e) => {
+      if (touch?.id === e.pointerId) resetJoystick()
+    })
+  }
+
+  function toggleView() {
+    setZoom(firstPerson() ? defaultZoom : 0)
+  }
+
+  function updateCamera(dt) {
+    const s = Math.sin(heading), c = Math.cos(heading)
+    const flat = Math.cos(pitch)
+    eye.set(position.x, position.y + eyeHeight, position.z)
+    camera.position.copy(eye)
+    let showAvatar = false
+    if (!firstPerson()) {
+      const shoulder = 0.57
+      arm.set(-s * flat * zoom + c * shoulder, 0.56 - Math.sin(pitch) * zoom, c * flat * zoom + s * shoulder)
+      let safe = 1
+      const count = Math.ceil(arm.length() / 0.18)
+      for (let i = 1; i <= count; i++) {
+        probe.copy(eye).addScaledVector(arm, i / count)
+        if (!space.clear(probe.x, probe.y - 0.12, probe.z, 0.16, 0.24)) {
+          safe = (i - 1) / count
+          break
+        }
+      }
+      armFraction = Math.min(safe, MathUtils.damp(armFraction, safe, 9, dt))
+      camera.position.addScaledVector(arm, armFraction)
+      showAvatar = zoom * armFraction >= 0.95
+    }
+    probe.set(s * flat, Math.sin(pitch), -c * flat).add(camera.position)
+    camera.lookAt(probe)
+    avatar.update(position, avatarHeading, stride, showAvatar)
+  }
+
+  return {
+    camera,
+    get active() { return !!position },
+    get locked() { return locked() },
+    get moving() { return keys.size > 0 || !!(side || forward) || jump || !position?.grounded || stride?.amount > 0.01 },
+    resize(width, height) {
+      camera.aspect = width / height
+      camera.fov = camera.aspect < 0.8 ? 68 : 59
+      camera.updateProjectionMatrix()
+    },
+    start(point, yaw, searchRadius) {
+      space ??= createSpace()
+      const start = space.spawn(point, searchRadius)
+      if (!start) return false
+      position = start
+      heading = yaw
+      avatarHeading = Math.PI - yaw
+      pitch = -0.105
+      zoom = defaultZoom
+      armFraction = 1
+      stride = { phase: 0, amount: 0 }
+      avatar ??= createAvatar()
+      bindInput()
+      updateCamera(0)
+      report()
+      return true
+    },
+    stop() {
+      if (!position) return
+      input.abort()
+      resetInput()
+      running = false
+      avatar.update(position, avatarHeading, stride, false)
+      position = null
+      if (locked()) document.exitPointerLock()
+    },
+    toggleView,
+    toggleRun() {
+      running = !running
+      report()
+    },
+    hop() {
+      jump = true
+      invalidate()
+    },
+    update(dt) {
+      let f = forward, s = side
+      if (keys.has('KeyW') || keys.has('ArrowUp')) f++
+      if (keys.has('KeyS') || keys.has('ArrowDown')) f--
+      if (keys.has('KeyD')) s++
+      if (keys.has('KeyA')) s--
+      if (keys.has('ArrowLeft')) heading -= dt * 1.7
+      if (keys.has('ArrowRight')) heading += dt * 1.7
+      const sprint = running || keys.has('ShiftLeft') || keys.has('ShiftRight')
+      const [dx, dz] = walkDelta(heading, f, s, (sprint ? runSpeed : walkSpeed) * dt)
+      const { x, z } = position
+      const count = Math.max(1, Math.ceil(dt / 0.04))
+      for (let i = 0; i < count; i++) space.advance(position, dx / count, dz / count, dt / count, jump && i === 0)
+      jump = false
+      const travelled = Math.hypot(position.x - x, position.z - z)
+      if (travelled > 0.001) {
+        avatarHeading = MathUtils.damp(
+          avatarHeading,
+          avatarHeading + MathUtils.euclideanModulo(Math.atan2(position.x - x, position.z - z) - avatarHeading + Math.PI, Math.PI * 2) - Math.PI,
+          14, dt,
+        )
+        stride.phase += travelled * (sprint ? 5.2 : 6.8)
+      }
+      stride.amount = MathUtils.damp(stride.amount, travelled && position.grounded ? (sprint ? 0.61 : 0.43) : 0, 12, dt)
+      updateCamera(dt)
+    },
+    dispose() {
+      this.stop()
+      avatar?.dispose()
+    },
+  }
+}

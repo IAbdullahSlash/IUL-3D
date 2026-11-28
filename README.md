@@ -1,6 +1,6 @@
 # Integral University Campus Atlas
 
-An interactive 3D model of the Phase 1 campus in Lucknow. Search 20 mapped destinations and the departments and offices directory, select a building on the map, or plan a walk between campus entrances. The atlas runs from local assets and requires no map API key.
+An interactive 3D model of the Phase 1 campus in Lucknow. Walk the campus, search 20 mapped destinations and the departments and offices directory, or plan a route between campus entrances. The atlas runs from local assets and requires no map API key.
 
 ![Campus overview](docs/campus-overview.png)
 
@@ -26,12 +26,26 @@ Select **Academic Block D** to inspect the open stair towers, covered entrance a
 The mapped academic and medical blocks each have **Façade** and **Roof** views. Block E adds **Rear elevation**, Block F adds **Courtyard**, and Integral Hospital has an **Emergency frontage** view. [Block previews](docs/refined-blocks.webp) · [Library atrium section](docs/library-atrium.png)
 
 ```sh
-npm test          # Check all 400 origin–destination combinations
+npm test          # Check routes, model details and walking collisions
 npm run build    # Generate dist/ for a static web host
 npm run preview  # Serve the production build locally
 ```
 
 To make a standalone preview, run `npm run export:preview` and open `dist/campus-atlas-preview.html` in your browser. The file includes the model and assets for offline use. You can pass a different output path after `--`.
+
+## Walk the campus
+
+Select **Walk** or press **2** to start at Gate 1. Select **Walk here** on a place to start near it, or double-click open ground on the map. When a route is displayed, **Walk** and **Walk this route** start at its origin with the line visible at ground level.
+
+| Control | Desktop | Touch |
+| --- | --- | --- |
+| Move | **WASD** or the up and down arrows | Joystick |
+| Look | Drag the view, click to capture the mouse, or use the left and right arrows | Drag the view |
+| Run or hop | Hold **Shift** or press **Space** | **Run** or **Hop** |
+| Switch camera | **V**, scroll in or out, or select the camera button | Camera button |
+| Return to the map | **Exit** or **2**. **Esc** releases the mouse first, if captured. | **Exit** |
+
+Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible steps and courtyards. [Walk mode reference](https://lucknow-3d.vercel.app/)
 
 ## Coverage and sources
 

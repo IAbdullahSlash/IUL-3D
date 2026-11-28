@@ -102,6 +102,7 @@ const state = {
   unit: null,
   inspection: null,
   view: '3d',
+  walking: false,
   from: byId('gate')?.id || places[0].id,
   to: byId('block-a')?.id || places[1].id,
   route: null,
@@ -125,7 +126,7 @@ $('#app').innerHTML = `<header class="topbar">
     <div id="labels"></div>
     <div class="map-top">
       <div class="map-title"><span class="live-dot"></span><b>Phase 1</b><i></i><span>Campus model</span></div>
-      <div class="map-options"><div class="mode-switch" aria-label="Map perspective"><button data-view="3d">${icon('box', 15)}3D</button><button data-view="plan">${icon('map', 15)}2D</button></div>
+      <div class="map-options"><div class="mode-switch" role="group" aria-label="Map view"><button data-view="3d">${icon('box', 15)}3D</button><button data-view="plan">${icon('map', 15)}2D</button><button data-action="walk" aria-keyshortcuts="2" title="Walk the campus (2)">${icon('footprints', 15)}Walk</button></div>
       <button class="layer-button" data-action="layers" aria-expanded="false">${icon('layers', 16)}<span>Layers</span>${icon('chevron-down', 13)}</button></div>
     </div>
     <div id="layer-panel" class="popover" hidden></div>
@@ -137,6 +138,19 @@ $('#app').innerHTML = `<header class="topbar">
     <div class="map-tools"><div class="tool-stack">${tool('zoom-in', 'plus', 'Zoom in')}${tool('zoom-out', 'minus', 'Zoom out')}</div>${tool('fit', 'maximize', 'Fit campus to view')}</div>
     <div class="map-bottom"><button class="credit" data-action="about">${icon('info', 13)} © OpenStreetMap · Overture</button><div class="gesture">${icon('hand', 14)}<span>Drag to orbit</span><i></i>Scroll to zoom</div></div>
     <button class="mobile-open" data-action="drawer">${icon('list', 18)} Campus directory</button>
+    <div id="walk-hud" class="walk-hud" role="region" aria-label="Walking controls" hidden>
+      <div class="walk-top">
+        <div class="walk-origin">${icon('footprints', 19)}<div><strong>Walk mode</strong><span id="walk-origin"></span></div></div>
+        <div class="walk-buttons"><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-exit" aria-keyshortcuts="Escape">${icon('x', 17)}<span>Exit</span></button></div>
+      </div>
+      <div class="walk-touch">
+        <div id="walk-stick" class="walk-stick" aria-hidden="true"><div></div></div>
+        <div class="walk-buttons"><button data-action="walk-run" aria-pressed="false">Run</button><button data-action="walk-hop">Hop</button></div>
+      </div>
+      <p class="walk-touch-hint">Joystick to move · Drag to look</p>
+      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Run</div><div><kbd>Space</kbd> Hop</div><span id="walk-look"></span></div>
+    </div>
+    <div id="walk-message" role="status" hidden></div>
     <div id="announcer" role="status" class="sr"></div>
   </section>
 </main>
@@ -270,6 +284,7 @@ function detail(p) {
   <div class="detail scroll"><div class="big-icon place-icon ${meta(p).color}">${icon(poiIcon(p), 31)}</div>
   <p class="eyebrow">${esc(p.category.toUpperCase())}</p><h1>${esc(p.name)}</h1><p class="subtitle">${icon('map-pin', 15)} Phase 1 · Integral University</p>
   <p class="desc">${esc(p.description)}</p>${inspectionControls(p)}<button class="primary" data-action="directions-here">${icon('route', 17)} Directions here ${icon('arrow-right', 16)}</button>
+  ${fallback ? '' : `<button class="secondary" data-action="walk-here">${icon('footprints', 16)} Walk here</button>`}
   <button class="secondary" data-action="save">${icon('bookmark', 16)} ${saved.has(p.id) ? 'Saved to your places' : 'Save place'}</button>
   ${buildingInformation(p)}<a class="external" href="${p.lat && p.lon ? 'https://www.google.com/maps/search/?api=1&query=' + Number(p.lat) + ',' + Number(p.lon) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.name + ' Integral University Lucknow')}" target="_blank" rel="noreferrer">Open in Google Maps ${icon('arrow-up-right', 14)}</a></div>`
 }
@@ -285,7 +300,7 @@ function planner() {
   const r = state.route
   return `${titleBar('CAMPUS WAYFINDING', 'Directions', 'Phase 1 · Walking routes')}<div class="planner scroll"><div class="route-field"><label for="from">Starting point</label><select id="from">${selectOptions(state.from)}</select></div><button class="swap" data-action="swap">${icon('arrow-up-down', 14)} Swap places</button><div class="route-field"><label for="to">Destination</label><select id="to">${selectOptions(state.to)}</select></div><button class="primary" data-action="show-route" ${state.from === state.to ? 'disabled' : ''}>${icon('footprints', 18)} Show walking route ${icon('arrow-right', 16)}</button>
   ${state.from === state.to ? '<p class="route-note">Choose two different places.</p>' : ''}
-  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>Approximate route through campus</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
+  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>Approximate route through campus</p>${fallback || r.points.length < 2 ? '' : `<button class="secondary" data-action="walk-route">${icon('footprints', 16)} Walk this route</button>`}<ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
 }
 function sidebar() {
   $('#sidebar').innerHTML =
@@ -311,6 +326,7 @@ function sidebar() {
   $('#sidebar').classList.toggle('open', state.drawer)
 }
 function setPage(page) {
+  stopWalking(false)
   state.unit = null
   state.inspection = null
   state.page = page
@@ -413,6 +429,7 @@ function makeLabels() {
   positionLabels()
 }
 function positionLabels() {
+  if (state.walking) return
   const used = [],
     host = $('#viewport')
   for (const el of markers) {
@@ -446,6 +463,55 @@ function onCameraChange(info = {}) {
   if (Number.isFinite(info.heading))
     $('.needle').style.transform = `rotate(${-info.heading}deg)`
   positionLabels()
+}
+let returnFocus, walkMessageTimer
+function startWalking(options, label = 'Gate 1') {
+  if (!scene?.startWalk || state.walking) return
+  const message = $('#walk-message')
+  clearTimeout(walkMessageTimer)
+  if (!scene.startWalk(options)) {
+    message.textContent = 'Choose a nearby path or open area to start walking.'
+    message.hidden = false
+    walkMessageTimer = setTimeout(() => { message.hidden = true }, 3600)
+    return
+  }
+  message.hidden = true
+  returnFocus = document.activeElement
+  state.walking = true
+  $('#app').classList.add('walking')
+  $('#walk-origin').textContent = label
+  $('#walk-hud').hidden = false
+  toggleLayers(false)
+  $('#viewport').setAttribute('aria-label', 'Walk mode. Use W, A, S, D to move and arrow keys to move or turn.')
+  $('#viewport').focus({ preventScroll: true })
+  $('#announcer').textContent = `Walk mode. ${label}`
+}
+function startWalkFromMap() {
+  if (state.route?.points.length > 1)
+    startWalking({ placeId: state.from, points: state.route.points }, `To ${byId(state.to).shortName}`)
+  else startWalking()
+}
+function stopWalking(restoreFocus = true) {
+  if (!state.walking) return
+  state.walking = false
+  $('#app').classList.remove('walking')
+  $('.map-area').classList.remove('walk-locked')
+  $('#walk-hud').hidden = true
+  scene.stopWalk()
+  const viewport = $('#viewport')
+  viewport.setAttribute('aria-label', 'Campus map. Use arrow keys to rotate or zoom.')
+  if (restoreFocus) {
+    const target = returnFocus !== document.body && returnFocus?.getClientRects().length ? returnFocus : viewport
+    target.focus({ preventScroll: true })
+  }
+  returnFocus = null
+  $('#announcer').textContent = 'Campus map'
+}
+function onWalkChange({ firstPerson, running, locked }) {
+  $('[data-action="walk-view"] span').textContent = firstPerson ? 'Third person' : 'First person'
+  $('[data-action="walk-run"]').setAttribute('aria-pressed', String(running))
+  $('#walk-look').textContent = locked ? 'Mouse to look · Esc to release' : 'Drag to look · Click to capture mouse'
+  $('.map-area').classList.toggle('walk-locked', locked)
 }
 function saveSelection() {
   const id = state.selected
@@ -571,10 +637,33 @@ document.addEventListener('click', (ev) => {
     case 'zoom-out':
       scene?.zoom(-1)
       break
+    case 'walk':
+    case 'walk-route':
+      startWalkFromMap()
+      break
+    case 'walk-here':
+      startWalking({ placeId: state.selected }, byId(state.selected).shortName)
+      break
+    case 'walk-exit':
+      stopWalking()
+      break
+    case 'walk-view':
+      scene.walking.toggleView()
+      $('#viewport').focus({ preventScroll: true })
+      break
+    case 'walk-run':
+      scene.walking.toggleRun()
+      $('#viewport').focus({ preventScroll: true })
+      break
+    case 'walk-hop':
+      $('#viewport').focus({ preventScroll: true })
+      scene.walking.hop()
+      break
     case 'save':
       saveSelection()
       break
     case 'about':
+      stopWalking(false)
       $('#about').showModal()
       break
     case 'export':
@@ -636,10 +725,20 @@ document.addEventListener('input', (ev) => {
 })
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
+    if (state.walking) {
+      if (!scene.walking.locked) stopWalking()
+      return
+    }
     toggleLayers(false)
     closeDrawer()
   }
-  if ($('#about').open || ev.target.matches('input,select,textarea')) return
+  if ($('#about').open || ev.target.matches?.('input,select,textarea')) return
+  if (ev.key === '2' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+    if (state.walking) stopWalking()
+    else startWalkFromMap()
+    return
+  }
+  if (state.walking) return
   if (ev.key === '/') {
     ev.preventDefault()
     if (!$('#search')) setPage('explore')
@@ -661,7 +760,10 @@ $('#about').addEventListener('click', (e) => {
   if (e.target === $('#about')) $('#about').close()
 })
 sidebar()
-const opts = { onSelect: pick, onCameraChange }
+const opts = {
+  onSelect: pick, onCameraChange, onWalkChange, joystick: $('#walk-stick'),
+  onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
+}
 try {
   scene = createCampusScene($('#viewport'), opts)
 } catch (error) {
@@ -669,6 +771,8 @@ try {
   $('#viewport').replaceChildren()
   fallback = true
   scene = createCampusPlan($('#viewport'), opts)
+  $('[data-action="walk"]').disabled = true
+  $('[data-action="walk"]').title = 'Walk mode requires WebGL 2'
 }
 setView('3d')
 makeLabels()

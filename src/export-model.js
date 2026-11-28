@@ -53,7 +53,7 @@ export async function exportCampusModel(world) {
   }
   const batches = []
   world.traverse((obj) => {
-    if (!obj.isMesh || obj.parent.name === 'Walking route') return
+    if (!obj.isMesh || obj.parent.userData.excludeFromExport) return
     const material = portableMaterial(obj.material)
     if (!obj.isInstancedMesh) {
       const mesh = new THREE.Mesh(obj.geometry, material)

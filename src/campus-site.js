@@ -3,6 +3,8 @@
 import site from '../data/site-geometry.json' with { type: 'json' }
 import { paths, places, projectGeo } from './places.js'
 
+export const siteGroundY = -0.19
+
 export const campusPaths = paths.map((path) => {
   if (path.kind !== 'external') return path
   // Keep the stretch of Kursi Road serving gates 1 and 2, including room for
