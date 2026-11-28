@@ -32,7 +32,10 @@ export const buildingProfiles = {
   'block-a': profile(
     ['A Block', 'Academic Block A'],
     [],
-    [reference('Mapped academic block', campusPins)],
+    [
+      reference('Block A map pin', campusPins),
+      reference('Mapped outline and roof height', 'https://github.com/taqi-ai/Lucknow-LENS/blob/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full/tile_9_-25.json'),
+    ],
   ),
   'block-b': profile(
     ['B Block', 'Academic Block B'],
@@ -60,7 +63,7 @@ export const buildingProfiles = {
     [
       reference('University library portal', 'https://library.iul.ac.in/'),
       reference('Library interior · campus film', campusFilm),
-      photograph,
+      reference('Window bands and claret roof vaults · TEDxIUL aerial', aerial),
     ],
   ),
   'block-d': profile(
@@ -71,9 +74,24 @@ export const buildingProfiles = {
       reference('Campus flyover · university film', campusFilm),
     ],
   ),
-  'block-e': profile(['E Block', 'Academic Block E'], [], [photograph]),
-  'block-f': profile(['F Block', 'Academic Block F'], [], [photograph]),
-  'block-n': profile(['N Block', 'Academic Block N'], [], [photograph]),
+  'block-e': profile(
+    ['E Block', 'Academic Block E'],
+    [],
+    [reference('Ground-facing stair towers · field panorama', fieldPanorama),
+      reference('Rear gallery and roof court · TEDxIUL aerial', aerial)],
+  ),
+  'block-f': profile(
+    ['F Block', 'Academic Block F'],
+    [],
+    [reference('Panelled galleries and roof equipment · TEDxIUL aerial', aerial),
+      reference('Roof courtyard · campus flyover', campusFilm)],
+  ),
+  'block-n': profile(
+    ['N Block', 'Academic Block N'],
+    [],
+    [reference('Lavender window bays and end towers · TEDxIUL aerial', aerial),
+      reference('As seen across the playing ground', fieldPanorama)],
+  ),
   hospital: profile(
     [
       'H Block',

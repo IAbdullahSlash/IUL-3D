@@ -1,5 +1,7 @@
 import { blockBEntrance, rearRoofHeight } from './block-b-layout.js'
 import { blockDEntrance } from './block-d-layout.js'
+import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
+import { libraryLayout } from './library-layout.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
 export function projectGeo(lon, lat) {
@@ -8,17 +10,18 @@ export function projectGeo(lon, lat) {
 
 // Model envelopes follow the long axis of the mapped campus buildings.
 // Dimensions and entrances are interpreted from footprints and an oblique aerial.
-function place(id, name, shortName, category, kind, style, center, size, footprintId, pin, approach, description) {
+function place(id, name, shortName, category, kind, style, center, size, footprintId, pin, approach, description,
+  rotation = kind === 'gate' ? 1.10 : -0.466) {
   const [x,z] = center, [w,d,h] = size;
-  const rotation = kind === 'gate' ? 1.10 : -0.466;
   return {id,name,shortName,category,kind,style,x,z,w,d,h,rotation,footprintId,
     lon:pin?.[0], lat:pin?.[1], approach, description};
 }
 
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
-    [-219, 8], [14, 45, 13], "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The western academic wing near Gate 1 and the mosque."),
+    blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
+    "The narrow western academic wing near the mosque. The mapped outline gives its bearing and height. The gate-facing entrance and façade details are interpreted.",
+    blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
     "Two short stairways lead under the blue-and-white nameboard on the lawn side. Behind the entrance wing are a palm courtyard, rooftop solar arrays and a curved, stepped terrace."),
@@ -26,17 +29,17 @@ export const places = [
     [-37, 86], [54, 41, 17.7], "1edf92fe-8cea-41e7-a33c-82a0519f0c2f", [80.999438, 26.957193], "Main avenue",
     "Twin stair towers frame the covered entrance beside the canteen. Blue-framed windows face the recessed balconies. Solar panels and water tanks sit around an open roof courtyard."),
   place("block-e", "Academic Block E", "Block E", "Academic", "academic", "lecture",
-    [27, 120], [73, 41, 19], "d0785220-9deb-45a7-8c30-43ed92888088", [81.000316, 26.957178], "Main avenue",
-    "The southern academic block overlooking the approach to the playing ground."),
+    [27, 120], [blockELayout.d, blockELayout.w, 22.3], "d0785220-9deb-45a7-8c30-43ed92888088", [81.000316, 26.957178], "Ground perimeter",
+    "Pointed stair towers face the playing ground. Recessed galleries with blue diamond panels face Block D, and solar racks surround the open roof court."),
   place("block-f", "Academic Block F", "Block F", "Academic", "academic", "labs",
-    [59, 60], [76, 39, 20], "7147528d-e820-43a2-8506-997ae0901490", [81.000523, 26.95757], "Main avenue",
-    "Long galleries wrap around the teaching block between the library and the playing ground."),
+    [59, 60], [blockFLayout.w, blockFLayout.d, 23.7], "7147528d-e820-43a2-8506-997ae0901490", [81.000523, 26.95757], "Main avenue",
+    "Panelled galleries wrap around the teaching wing. A central roof court separates the tilted solar panels, small service roofs and water tanks."),
   place("library", "Central Library · Block C", "Central Library", "Academic", "library", "library",
-    [-15, 24], [51, 49, 26], "6f50f3b0-132b-4717-a203-019352ee6355", [81.000028, 26.957692], "Main avenue",
-    "Block C is the tall central library, identifiable by bands of windows and curved roof forms on the campus aerial."),
+    [-15, 24], [libraryLayout.w, libraryLayout.d, 30], "6f50f3b0-132b-4717-a203-019352ee6355", [81.000028, 26.957692], "Main avenue",
+    "Recessed window bands, claret stair roofs and a glazed barrel skylight distinguish the Central Library. The atrium section shows its galleries, stairs, shelves and reading tables."),
   place("block-n", "Academic Block N", "Block N", "Academic", "academic", "lecture",
-    [16, -19], [56, 26, 24], "0cdfb3ae-6234-4c3c-9318-61b14800b840", null, "North drive",
-    "Block N appears behind the library in the campus aerial. Its footprint assignment is approximate."),
+    [16, -19], [blockNLayout.w, blockNLayout.d, blockNLayout.deck], "0cdfb3ae-6234-4c3c-9318-61b14800b840", null, "North drive",
+    "The labeled aerial shows pale lavender walls, arched window bays and taller end towers behind the library. Its mapped footprint and entrance are provisional."),
   place("medical", "Medical Block", "Medical Block", "Academic", "academic", "medical",
     [98, -37], [78, 27, 28], "11258567-e6bb-4e00-9276-d144aaf3ebc1", [81.001097, 26.95829], "Medical drive",
     "The medical teaching complex is east of the library and beside Integral Hospital."),
@@ -99,9 +102,14 @@ export const paths = [
 // Entrances visible in the campus images supersede the box-edge estimates.
 // Values are building-local metres, matching the modeled porch and steps.
 const entranceOffsets = {
+  'block-a': blockALayout.entrance,
   'block-b': blockBEntrance,
   'block-d': blockDEntrance,
-  'block-e': [38.5, 0],
+  'block-e': blockELayout.entrance,
+  'block-f': blockFLayout.entrance,
+  'block-n': blockNLayout.entrance,
+  library: libraryLayout.entrance,
+  auditorium: libraryLayout.auditorium.entrance,
 };
 function entranceFromOffset(place, [x,z]) {
   const c = Math.cos(place.rotation), s = Math.sin(place.rotation);
@@ -121,9 +129,10 @@ function nearestPoint(target, path) {
   return best;
 }
 for (const item of places) {
-  const path = paths.find(p => p.name === (item.id === 'block-e' ? 'Ground perimeter' : item.approach));
+  const path = paths.find(p => p.name === item.approach);
   const offset = entranceOffsets[item.id];
-  const knownEntrance = offset ? entranceFromOffset(item, offset) : null;
+  const front = item.id === 'auditorium' ? placeById.get('library') : item;
+  const knownEntrance = offset ? entranceFromOffset(front, offset) : null;
   const roadPoint = nearestPoint(knownEntrance || [item.x,item.z],path);
   const dx = roadPoint[0]-item.x, dz = roadPoint[1]-item.z;
   const c = Math.cos(item.rotation), s = Math.sin(item.rotation);

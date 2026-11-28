@@ -1,0 +1,278 @@
+import {
+  blockEArrays, blockELayout, blockERoofRooms, blockEWings,
+  blockFArrays, blockFLayout, blockFRoofRooms, blockNLayout, courtWings,
+} from './teaching-layouts.js'
+import { edges, entranceSteps, entryGlazing, roofEdge, roofSlab, waterTank, windowBay } from './block-details.js'
+import { solarRow } from './roof-details.js'
+import { stairTower } from './stair-tower.js'
+
+const white = '#f0ede5'
+const plaster = '#e6e3d8'
+const trim = '#5d97b5'
+const slab = '#bcb8aa'
+const galleryGlass = '#466770'
+
+function windowsAcross(b, span, y, h, spacing = 3.65, glass = galleryGlass) {
+  const bays = Math.max(1, Math.round(span / spacing))
+  const pitch = span / bays
+  for (let i = 0; i < bays; i++) {
+    const x = (i + 0.5 - bays / 2) * pitch
+    windowBay(b, x, y, pitch * 0.66, h, 3, glass)
+  }
+}
+
+function roofRoom(b, w, d, y, { height = 2.65, cap = false, walls = white } = {}) {
+  b.box(0, y + height / 2, 0, w, height, d, walls)
+  windowBay(b.at(0, d / 2), 0, y + height * 0.61, w * 0.47, height * 0.37, 3, '#576b6d')
+  roofSlab(b, w + 0.18, d + 0.18, y + height)
+  if (cap) {
+    for (const side of [-1, 1])
+      b.box(side * w / 4, y + height + 0.42, 0, w * 0.55, 0.22, d + 0.52, '#d6e1df', 0, 0, -side * 0.16)
+  } else {
+    roofEdge(b.at(0, d / 2), w, y + height, 0.37)
+  }
+}
+
+export function buildBlockA(b, { w, d, h }) {
+  // The long two-storey envelope follows the mapped height and bearing.
+  // The entrance recess and plaster colors use the nearby campus vocabulary.
+  const zFront = -d / 2
+  const entry = b.at(0, zFront, Math.PI)
+  b.box(0, 0.14, -0.08, w + 0.3, 0.23, d + 0.45, '#bcb9af')
+  b.box(0, (h + 0.22) / 2, 0.9, w, h - 0.22, d - 1.8, plaster)
+  entry.box(0, (h + 3.4) / 2, -0.89, w, h - 3.4, 1.8, white)
+  for (const side of [-1, 1]) {
+    entry.box(side * 5.4, 1.84, -0.94, 3.19, 3.22, 1.9, plaster)
+    windowBay(entry, side * 5.37, 1.94, 1.77, 1.46)
+    entry.box(side * 3.05, 1.79, 0.78, 0.34, 3.2, 0.34, '#ddd8ca')
+  }
+  const floor = (h - 0.28) / 2
+  for (const [i, [side, sideWidth]] of edges(b, w, d).entries()) {
+    if (i === 2) continue
+    const span = i % 2 ? sideWidth - 3.6 : sideWidth
+    for (let level = 0; level < 2; level++)
+      windowsAcross(side, span - 2.0, 0.3 + (level + 0.55) * floor, 1.62, 4.16)
+    side.box(0, floor + 0.24, 0.155, span, 0.19, 0.16, '#c9c5b7')
+  }
+  windowsAcross(entry, w - 1.1, 5.37, 1.52, 4.1)
+  entryGlazing(entry.at(0, -1.84), 4.54, 0.43)
+  entry.box(0, 0.2, -0.19, 6.65, 0.4, 2.9, slab)
+  entry.box(0, 3.51, 0.36, 6.95, 0.3, 2.42, white)
+  entry.box(0, 3.62, 1.55, 6.92, 0.105, 0.14, trim)
+  entranceSteps(entry.at(0, 1.25), 6.7, 0.42, 2)
+  roofSlab(b, w + 0.14, d, h)
+  for (const [side, span] of edges(b, w, d)) roofEdge(side, span, h, 0.62)
+  roofRoom(b.at(3.25, 18), 4.45, 5.4, h, { height: 1.94 })
+  b.box(0, 0.098, zFront - 1.85, 8.1, 0.17, 4.7, '#c8beae')
+}
+
+// Recessed glazing and extended slab edges, with either flat or panelled rails.
+function corridor(b, width, deck, floors, { inset = 1.45, panels = false, diamonds = false, ends = false } = {}) {
+  const rise = (deck - 0.24) / floors
+  const count = Math.max(1, Math.round(width / 3.94))
+  const bay = width / count
+  const back = b.at(0, -inset)
+  for (let level = 0; level < floors; level++) {
+    const y = 0.24 + level * rise
+    b.box(0, y - 0.08, -inset / 2, width + 0.10, 0.23, inset + 0.22, slab)
+    if (level) {
+      b.box(0, y + 0.49, -0.06, width + 0.10, 0.78, 0.28, white)
+      b.box(0, y + 0.92, 0.035, width + 0.13, 0.074, 0.22, trim)
+    }
+    for (let i = 0; i < count; i++) {
+      const x = (i + 0.5 - count / 2) * bay
+      if (ends && (i === 0 || i === count - 1)) {
+        back.box(x, y + 1.4, 0.04, bay * 0.86, 2.8, 0.09, '#34474b')
+      } else {
+        windowBay(back, x, y + rise * 0.57, bay * 0.73, rise * 0.43)
+      }
+      if (!ends || i === 0 || i === count - 1)
+        b.box(x - bay / 2 + 0.16, y + rise / 2, -0.11, 0.31, rise, 0.41, white)
+      if (level && panels) {
+        for (const dx of [-bay * 0.26, 0, bay * 0.26])
+          b.box(x + dx, y + 0.49, 0.092, bay * 0.18, 0.48, 0.035, '#cccac1')
+      }
+      if (level && diamonds) b.box(x, y + 0.52, 0.125, 0.37, 0.37, 0.047, trim, 0, 0, Math.PI / 4)
+    }
+    b.box((width - 0.26) / 2, y + rise / 2, -0.11, 0.31, rise, 0.41, white)
+  }
+}
+
+function courtFloor(b, opening, deck) {
+  const { w, d, z } = opening
+  const c = b.at(0, z)
+  c.box(0, 0.14, 0, w, 0.26, d, '#bfbeb0')
+  c.box(0, 0.278, 0, w - 2.4, 0.024, d - 2.4, '#c7c3b5')
+  for (const [edge, span] of edges(c, w, d)) {
+    const facing = edge.at(0, 0, Math.PI)
+    corridor(facing, span - 0.14, deck, 5, { inset: 0.56 })
+    roofEdge(facing, span, deck)
+  }
+}
+
+export function buildBlockE(b) {
+  const { w, d, deck, yaw, front, court: opening, tower, landings } = blockELayout
+  const court = b.at(0, 0, yaw)
+  const rearDepth = 1.8
+  for (const [i, { x, z, w, d }] of blockEWings.entries()) {
+    const root = court.at(x, z)
+    if (i < 4) {
+      // Leave room for the recessed side and courtyard windows.
+      const wInset = i < 2 ? 1.36 + 0.55 : 0
+      const offsetX = i < 2 ? -Math.sign(x) * 0.405 : 0
+      const zInset = i < 2 ? rearDepth : 0.56 + (i === 2 ? rearDepth : 0)
+      const offsetZ = i === 2 ? (rearDepth - 0.56) / 2 : i < 2 ? rearDepth / 2 : 0.28
+      root.box(offsetX, deck / 2, offsetZ, w - wInset, deck, d - zInset, plaster)
+    } else if (i < 6) root.box(0, deck / 2, 0, w, deck, d, white)
+    roofSlab(root, w, d, deck)
+  }
+  courtFloor(court, opening, deck)
+  for (const side of [-1, 1]) {
+    const x = side * tower.x
+    court.box(x, deck / 2, 30.12, tower.w - 0.08, deck, 1.51, plaster)
+    stairTower(court, x, tower, landings)
+    const flank = court.at(side * 17.8, front + 0.03)
+    for (let level = 0; level < 5; level++)
+      windowBay(flank, 0, 2.45 + level * 4.08, 2.1, 1.62)
+    roofEdge(flank, 5.98, deck)
+    const sideFace = court.at(side * w / 2, -3.5, side * Math.PI / 2)
+    corridor(sideFace, 66.55, deck, 5, { inset: 1.36 })
+    roofEdge(court.at(side * w / 2, 0, side * Math.PI / 2), d, deck)
+  }
+  const rear = court.at(0, -d / 2, Math.PI)
+  corridor(rear, w - 1.8, deck, 5, { inset: rearDepth, diamonds: true, ends: true })
+  roofEdge(rear, w, deck)
+
+  const bFront = court.at(0, front)
+  const pitch = deck / 5
+  const span = 17.24
+  for (let i = 0; i < 5; i++) {
+    const y = i * pitch
+    const depth = i ? 2.35 : 4.15
+    bFront.box(0, y + 0.22, -depth / 2, span, 0.42, depth + 0.13, white)
+    bFront.box(0, y + pitch / 2, -depth - 1.22, span, pitch, 2.44, plaster)
+    const windowWall = bFront.at(0, -depth)
+    if (i > 0) {
+      bFront.box(0, y + 0.72, -0.05, span, 0.86, 0.27, white)
+      bFront.box(0, y + 1.14, 0.12, span, 0.078, 0.11, trim)
+      windowsAcross(windowWall, span - 0.65, y + 2.62, 1.56, 2.55)
+    } else {
+      entryGlazing(windowWall, 4.45, 0.43)
+      for (const x of [-6.49, -4.1, 4.1, 6.49]) windowBay(windowWall, x, 2.05, 1.67, 1.42)
+      for (const x of [-7.7, -2.4, 2.4, 7.7])
+        bFront.cylinder(x, 2.18, -0.83, 0.42, 3.65, 0.42, white)
+      entranceSteps(bFront.at(0, 0.17), 16.7, 0.43, 3)
+    }
+  }
+  roofEdge(bFront, span, deck)
+  bFront.box(0, 0.109, 1.75, 28.9, 0.19, 4.88, '#c4a999')
+  for (const [x, z, w, d] of blockERoofRooms) roofRoom(court.at(x, z), w, d, deck, { height: 3.34 })
+  for (const [x, z, span] of blockEArrays) solarRow(court.at(x, z), span, deck, 5, 2.21, 0.29)
+}
+
+export function buildBlockF(b) {
+  const { w, d, deck, court: opening } = blockFLayout
+  const roomOpening = { ...opening, w: opening.w + 1.12, d: opening.d + 1.12 }
+  for (const wing of courtWings(w - 3.1, d - 3.1, roomOpening)) {
+    // The outer galleries wrap around the core. The courtyard is open below.
+    const room = b.at(wing.x, wing.z)
+    room.box(0, deck / 2, 0, wing.w, deck, wing.d, plaster)
+  }
+  for (const wing of courtWings(w, d, opening)) roofSlab(b.at(wing.x, wing.z), wing.w, wing.d, deck)
+  for (const [wall, span] of edges(b, w, d)) {
+    corridor(wall, span - 0.08, deck, 5, { inset: 1.55, panels: true })
+    roofEdge(wall, span, deck, 0.92, '#8ca7ab')
+    for (let i = 0; i < Math.floor(span / 0.98); i++) {
+      const x = (i + 0.5) * 0.98 - span / 2
+      wall.box(x, deck + 0.46, 0.16, 0.49, 0.55, 0.045, '#cdcec4')
+    }
+  }
+  courtFloor(b, opening, deck)
+  const foyer = b.at(0.4, d / 2)
+  foyer.box(0, 0.19, 0.44, 7.75, 0.36, 2.4, slab)
+  foyer.box(0, 1.94, -0.70, 6.14, 3.12, 0.35, '#d5d4c9')
+  entryGlazing(foyer.at(0, -0.50), 5.3, 0.39)
+  foyer.box(0, 3.59, 0.26, 6.75, 0.27, 2.18, white)
+  entranceSteps(foyer.at(0, 1.5), 7.6, 0.38, 2)
+  for (const [x, z, w, d] of blockFRoofRooms) roofRoom(b.at(x, z), w, d, deck, { cap: true, height: 2.5 })
+  for (const [x, z] of blockFArrays) solarRow(b.at(x, z), 3.82, deck, 3, 2.13, 0.27)
+  for (const [x, z] of [[-30.9, -11.5], [-34.15, -11.5], [-33, 11.7]]) waterTank(b.at(x, z), deck)
+}
+
+const lavender = '#e1d5df'
+const bands = '#c4c5c0'
+const verticals = '#a6a8a7'
+
+function piercedParapet(b, w, h) {
+  const slots = Math.max(2, Math.round(w / 1.52))
+  const pitch = w / slots
+  for (let i = 0; i < slots; i++)
+    b.box((i + 0.5 - slots / 2) * pitch, h + 0.55, 0, pitch - 0.32, 1.08, 0.25, lavender)
+  b.box(0, h + 0.17, 0, w, 0.34, 0.31, bands)
+  b.box(0, h + 1.04, 0, w + 0.15, 0.17, 0.39, '#e4ddd9')
+}
+
+function lavenderWall(b, width, floors, rise, { arches = true, tower = false } = {}) {
+  const count = Math.max(1, Math.round(width / (tower ? 4.45 : 2.85)))
+  const gap = width / count
+  for (let i = 0; i < floors; i++) {
+    const y = 0.31 + (i + 0.54) * rise
+    for (let j = 0; j < count; j++) {
+      const x = (j + 0.5 - count / 2) * gap
+      const w = gap * (tower ? 0.76 : 0.63), h = rise * (tower ? 0.46 : 0.56)
+      const glass = j % 4 ? '#6b7781' : '#7d8385'
+      windowBay(b, x, y, w, h, 3, glass, '#d9d6d5')
+      if (arches) {
+        b.part('segmentOpening', x, y, 0.201, w + 0.39, h + 0.23, 0.21, bands)
+        b.box(x, y - h / 2 - 0.12, 0.27, w + 0.38, 0.11, 0.39, '#e4dddd')
+      }
+    }
+    b.box(0, 0.34 + (i + 1) * rise, 0.18, width + 0.16, 0.16, 0.46, bands)
+  }
+  for (let i = 0; i <= count; i++) {
+    const x = (i / count - 0.5) * width
+    b.box(x, floors * rise / 2, 0.17, tower ? 0.48 : 0.32, floors * rise, 0.44, verticals)
+  }
+}
+
+export function buildBlockN(b) {
+  const { w, d, deck, floor, levels, tower, rooms } = blockNLayout
+  b.box(0, 0.15, 0, w + 0.54, 0.29, d + 0.44, '#bfb2b9')
+  b.box(0, deck / 2, 0, w, deck, d - 0.35, lavender)
+  roofSlab(b, w + 0.2, d + 0.2, deck)
+  const towerRear = tower.z - tower.d / 2
+  for (const [i, [face, span]] of edges(b, w, d).entries()) {
+    if (i === 0) {
+      lavenderWall(face, 2 * tower.x - tower.w - 0.12, levels, floor)
+    } else if (i === 2) {
+      lavenderWall(face, span - 0.16, levels, floor)
+    } else {
+      const side = i === 1 ? 1 : -1
+      const facade = b.at(side * w / 2, (towerRear - d / 2) / 2, side * Math.PI / 2)
+      lavenderWall(facade, towerRear + d / 2 - 0.08, levels, floor)
+    }
+    piercedParapet(face, span, deck)
+  }
+  for (const side of [-1, 1]) {
+    const root = b.at(side * tower.x, tower.z)
+    root.box(0, tower.h / 2, 0, tower.w, tower.h, tower.d, '#dcced8')
+    roofSlab(root, tower.w, tower.d, tower.h)
+    for (const [face, span] of edges(root, tower.w, tower.d)) {
+      lavenderWall(face, span - 0.2, levels + 1, floor, { arches: false, tower: true })
+      piercedParapet(face, span, tower.h)
+    }
+    for (const dx of [-tower.w / 2, tower.w / 2])
+      root.box(dx, tower.h * 0.5, tower.d / 2 - 0.52, 0.53, tower.h, 1.25, verticals)
+  }
+  for (const [x, z, w, d] of rooms) {
+    roofRoom(b.at(x, z), w, d, deck, { height: 3.17, walls: '#e3d4df' })
+    piercedParapet(b.at(x, z + d / 2 + 0.06), w + 0.18, deck + 3.17)
+  }
+  const porch = b.at(0, -d / 2, Math.PI)
+  porch.box(0, 1.8, 0.06, 7, 3.5, 0.24, lavender)
+  entryGlazing(porch.at(0, 0.25), 5.3, 0.45, 2.76)
+  porch.box(0, 0.22, 0.74, 8.3, 0.42, 1.6, slab)
+  porch.box(0, 3.96, 0.79, 8.35, 0.31, 2.22, '#d6c9d3')
+  for (const x of [-3.65, 3.65]) porch.box(x, 2.14, 1.57, 0.37, 3.48, 0.38, verticals)
+  entranceSteps(porch.at(0, 1.54), 8.2, 0.42, 2)
+}

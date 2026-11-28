@@ -34,6 +34,10 @@ The photographic and filmed views were consulted during modeling. The library’
 
 The frontal photo reads **Academic Block I**. A student site uses that image with its Department of Computer Application description. The TEDx aerial separately labels the low-rise solar-roofed building as **Academic Block B** and shows its nameboard. Block I’s present location and relationship to Block B remain unconfirmed. [Computer Application archive](https://github.com/SHAAZyusuf/INTEGRAL-UNIVERSITY/blob/1beb3a93b82fee21a7f2ec0f7a2cf601de0a3d7e/IntegralSite-main/index.html#L91-L102) · [Block B aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png)
 
+### Academic Block A
+
+The narrow western wing follows Overture footprint `69dca083-9bfe-4604-8b47-b1cae7d5e8a4` beside the mosque. Its long edge is about 54 m, with a different bearing from the central academic buildings. The mapped height estimate is 7.6 m. The two-storey elevations, plaster and gate-side porch are interpretations. The pin comes from the student navigation map. [Campus pins](https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124) · [Overture tile export](https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full)
+
 ### Academic Block B
 
 The labeled TEDxIUL photograph shows two storeys on the lawn side. Pale piers divide the upper glazing. Dark central doors face a projecting balcony with two nameboards at different heights. At ground level, separate short stairs lead to the entrances. A glazed screen closes one end and two cars stand under the open porch at the other. Palms rise through the front courtyard. The roof carries framed solar rows and small white pavilions with triangular vents. [Full-resolution entrance and courtyard photograph](https://raw.githubusercontent.com/GPA95/TEDxIUL/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png)
@@ -42,11 +46,27 @@ Two more aerial views show the curved rear wall and concentric concrete steps ar
 
 The mapped exterior is Overture footprint `806c2ed5-6846-45e8-b806-b8bc32b90954`, with a 10.1 m remotely estimated height. The front wing spans about 50 m on that outline. The model estimates floor heights, terrace radii, tier count, bay spacing and panel layout from the photographs. The walking route ends on the paved apron at the eastern of the two central stairs. The current departmental occupants and room numbers are unverified.
 
+### Central Library and Central Auditorium · Block C
+
+The labeled aerial shows five long rows of narrow window openings and claret-colored fins, four matching curved stair roofs, solar panels and a central barrel roof. Green slit windows and taller burgundy frames face the avenue. The campus film at 0:39–0:50 shows the atrium, horizontal railings, reading furniture and stacks. The model includes a partially transparent roof and a cutaway of the galleries. The stairs, plants and room dimensions are reconstructed. [Labeled library aerial](https://raw.githubusercontent.com/GPA95/TEDxIUL/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) · [Library walkthrough](https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.mp4)
+
+The auditorium portal follows the student navigation pin and the filmed red canopy and star-shaped surround. The atlas models separate approaches to the auditorium stairs and the library entrance on the avenue side. The library door location is interpreted from the building frontage. [Auditorium photograph](https://github.com/SHAAZyusuf/INTEGRAL-UNIVERSITY/blob/1beb3a93b82fee21a7f2ec0f7a2cf601de0a3d7e/IntegralSite-main/images/auditorium.jpg)
+
 ### Academic Block D
 
 The labeled aerial shows paired white stair towers, each with a pointed upper opening over lower rectangular openings. Blue trim follows the balcony edges. Round columns support the entrance loggia above the broad gray stairs, and the teaching windows have blue frames. The side elevation has recessed galleries. The rose-colored forecourt has planted beds, a blue-and-white curb and parked motorcycles. [Labeled façade and forecourt](https://raw.githubusercontent.com/GPA95/TEDxIUL/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png)
 
 The roof includes a rectangular open court with glazed galleries, freestanding solar racks and dark water tanks above the right flank. The university-branded film, around 0:14–0:18, shows the surrounding wings from a higher angle. The model uses the mapped shape with a remotely estimated 17.7 m height from footprint `1edf92fe-8cea-41e7-a33c-82a0519f0c2f`. The stair flights, bay spacing, service enclosures and parked motorcycles are visual reconstructions. The route reaches the bottom of the central stair in the forecourt. Current block occupants and room assignments remain unverified. [Campus film](https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.mp4)
+
+### Academic Blocks E, F and N
+
+| Block | Features shown in the available images |
+| --- | --- |
+| E | The field-side façade has two pointed stair towers and sheltered balconies. The rear view from Block D shows diamond panels along the rails, dark openings at the gallery ends, a central open court and raised solar racks. [Field panorama](https://github.com/Sambhavpratapsingh/Integral_Clone/blob/5f4eedeabf89f6fae1979013ed722b1a6b19e1b8/integral/img/bottom-slide.jpg) · [TEDx aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) |
+| F | Repeated rectangular railing panels and pale-blue windows wrap the wing. An open rooftop courtyard sits between low pitched service roofs, tilted racks and dark water tanks. [TEDx aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) · [Campus film](https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.mp4) |
+| N | The lavender block behind the library has arched window heads, stronger vertical piers at taller end towers and a slotted parapet. The model estimates its height from the photographs. Its geographic footprint match and entrance remain provisional. [TEDx aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) |
+
+The public university Instagram profile returned HTTP 403 during this refinement. [Integral University on Instagram](https://www.instagram.com/integralunilko_official/)
 
 ## Departments, offices and official links
 

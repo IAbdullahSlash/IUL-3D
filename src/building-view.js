@@ -34,8 +34,16 @@ export function createBuildingView(building, meshes, signs, keyRotation = 0) {
   scene.add(inset, new THREE.HemisphereLight(0xf7fbff, 0xcacfc1, 1.65))
 
   const key = new THREE.DirectionalLight(0xfff9ed, 2.1)
-  key.position.copy(center).add(new THREE.Vector3(40, 95, 84)
-    .applyAxisAngle(new THREE.Vector3(0, 1, 0), keyRotation))
+  const up = new THREE.Vector3(0, 1, 0)
+  const lightOffset = new THREE.Vector3()
+  let rotation
+  function setKeyRotation(value) {
+    if (rotation === value) return false
+    rotation = value
+    key.position.copy(center).add(lightOffset.set(40, 95, 84).applyAxisAngle(up, value))
+    return true
+  }
+  setKeyRotation(keyRotation)
   key.target.position.copy(center)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
@@ -51,6 +59,7 @@ export function createBuildingView(building, meshes, signs, keyRotation = 0) {
   return {
     building: building.id,
     scene,
+    setKeyRotation,
     dispose() {
       batches.forEach(batch => batch.dispose())
       inset.geometry.dispose()

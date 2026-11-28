@@ -114,7 +114,7 @@ export function academicBuilding(k,p,index) {
   }
   if(/brick|library|block-d|block-f/.test(text)){style.brick=true;style.body='#d2a98f';style.surround='#b69983';style.band=trim}
   k.owner(p.id);k.layer('buildings')
-  if(!['block-b','block-d'].includes(p.id))k.box(x,.01,z,w+3,.24,d+3,'#c9c0aa')
+  if(!['block-a','block-b','block-d','block-e','block-f','block-n','library'].includes(p.id))k.box(x,.01,z,w+3,.24,d+3,'#c9c0aa')
   const isCampusBlock=/block-[abdefn]|library|hospital|medical/.test(p.id)
   if(isCampusBlock) {
     style.body=p.id==='block-n'?'#e4c8cb':'#e9e9df'

@@ -200,13 +200,15 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{}}={
     inspect(id, mode){
       const facade=facadeViews[id]
       if(!facade)return
-      const detail=mode==='courtyard' ? facade.courtyard : (facade[mode] ?? facade)
-      if(!detail)return
+      const detail=facade[mode] ?? facade
       const p=byId.get(facade.building || id)
+      const bearing=detail.keyRotation ?? facade.keyRotation
+      const keyRotation=bearing===undefined ? 0 : p.rotation+bearing
       if(buildingView?.building!==p.id){
         closeBuildingView()
-        const keyRotation=facade.keyRotation===undefined ? 0 : p.rotation+facade.keyRotation
         buildingView=createBuildingView(p,[...kit.ownerMeshes,...actors.buildingMeshes],signage.boards,keyRotation)
+        renderer.shadowMap.needsUpdate=true
+      }else if(buildingView.setKeyRotation(keyRotation)){
         renderer.shadowMap.needsUpdate=true
       }
       selected=id

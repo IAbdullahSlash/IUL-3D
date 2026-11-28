@@ -8,6 +8,13 @@ import {
   blockDArrays, blockDArraySize, blockDDeck, blockDParkedBikes, blockDPlanting,
   blockDPlaza, blockDPorticoRoof, blockDTanks, blockDTower, blockDWings, blockDYaw,
 } from './block-d-layout.js'
+import {
+  blockEArrays, blockELayout, blockERoofRooms, blockEWings,
+  blockFArrays, blockFLayout, blockFRoofRooms, blockNLayout, courtWings,
+} from './teaching-layouts.js'
+import { libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
+
+const refinedBlocks = new Set(['block-a', 'block-b', 'library', 'block-d', 'block-e', 'block-f', 'block-n'])
 
 const TAU = Math.PI * 2
 const initialHeading = -25 * Math.PI / 180
@@ -234,12 +241,40 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
   }
 
   function architecture(p) {
+    if (p.id === 'block-a') {
+      const walls = ['#cfcec0', '#e9e7dc']
+      prism(rect(p, 0, 0, p.w, p.d), 0.21, p.h, '#c4bdb0', walls, true)
+      prism(rect(p, 3.25, 18, 4.45, 5.4), p.h, p.h + 1.94, '#e2ddce', walls)
+      prism(rect(p, 0, -p.d / 2 - 0.36, 6.95, 2.42), 3.37, 3.66, '#e5e2d3', ['#7cacc3', '#d5dad4'])
+      return
+    }
     if (p.id === 'block-b') {
       drawBlockB(p)
       return
     }
     if (p.id === 'block-d') {
       drawBlockD({ ...p, rotation: p.rotation + blockDYaw })
+      return
+    }
+    if (p.id === 'block-e') {
+      const { yaw, deck, tower } = blockELayout
+      const model = { ...p, rotation: p.rotation + yaw }
+      const towers = [tower, { ...tower, x: -tower.x }]
+      drawTeachingCourt(model, blockEWings, deck, towers, blockEArrays, blockERoofRooms, 3.34)
+      return
+    }
+    if (p.id === 'block-f') {
+      const { w, d, deck, court } = blockFLayout
+      drawTeachingCourt(p, courtWings(w, d, court), deck, [],
+        blockFArrays.map(([x, z]) => [x, z, 3.82]), blockFRoofRooms, 2.5)
+      return
+    }
+    if (p.id === 'block-n') {
+      drawBlockN(p)
+      return
+    }
+    if (p.id === 'library') {
+      drawLibrary(p)
       return
     }
     if (/parking|plaza/i.test(p.kind)) {
@@ -283,20 +318,6 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       parts.sort((a,b)=>{const u=local(p,a[0],a[1]),v=local(p,b[0],b[1]);return (v[0]-u[0])*sin+(u[1]-v[1])*cos})
       for(const part of parts)wing(...part)
     } else wing(0,0,w,d,h)
-    if(p.id==='library'){
-      for(const dx of [-.35,.35]){
-        const tw=w*.19, td=d*.27, z=d*.24
-        prism(rect(p,w*dx,z,tw,td),h+.5,h+3,'#e6dbc4',['#c7c4b6','#e1dfcf'])
-        for(let strip=0;strip<6;strip++){
-          const a=strip*Math.PI/6,b=(strip+1)*Math.PI/6
-          const q1=z+Math.cos(a)*td/2,q2=z+Math.cos(b)*td/2
-          const top1=h+3+Math.sin(a)*3.4,top2=h+3+Math.sin(b)*3.4
-          screenPolygon([projectWorld(...local(p,w*dx-tw/2,q1),top1),projectWorld(...local(p,w*dx+tw/2,q1),top1),
-            projectWorld(...local(p,w*dx+tw/2,q2),top2),projectWorld(...local(p,w*dx-tw/2,q2),top2)],
-            ['#96645c','#a16b60','#bc8678','#d09e90','#be8f83','#a8736a'][strip])
-        }
-      }
-    }
     if(p.kind==='cafe'){
       const r=rect(p,0,0,w+1.4,d+1.4),ridge1=local(p,0,-d/2-.7),ridge2=local(p,0,d/2+.7)
       screenPolygon([projectWorld(...r[0],h+.6),projectWorld(...ridge1,h+2.65),projectWorld(...ridge2,h+2.65),projectWorld(...r[3],h+.6)],'#91c1d0')
@@ -398,6 +419,61 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     }
   }
 
+  function depthOrder(p, a, b) {
+    const u = local(p, a.x, a.z), v = local(p, b.x, b.z)
+    return (v[0] - u[0]) * sin + (u[1] - v[1]) * cos
+  }
+
+  function drawTeachingCourt(p, wings, deck, towers, arrays, rooms, roomHeight) {
+    const bodies = [...wings.map(wing => ({ ...wing, h: deck })), ...towers]
+    bodies.sort((a, b) => depthOrder(p, a, b))
+    for (const { x, z, w, d, h } of bodies) {
+      prism(rect(p, x, z, w, d), 0.21, h, '#c1bcad', ['#c6c6b9', '#e8e8df'], true)
+      poly(rect(p, x, z, w, d), h + 0.12, '#c7c1b3', '#e5e3d5', Math.max(0.45, unit * 0.32))
+      if (h !== deck) continue
+      for (const [px, pz, span] of arrays) {
+        if (Math.abs(px - x) < w / 2 && Math.abs(pz - z) < d / 2)
+          poly(rect(p, px, pz, span, 2.1), h + 0.66, '#536d92', '#aebac0', Math.max(0.27, unit * 0.12))
+      }
+      for (const [rx, rz, rw, rd] of rooms) {
+        if (Math.abs(rx - x) < w / 2 && Math.abs(rz - z) < d / 2)
+          prism(rect(p, rx, rz, rw, rd), h, h + roomHeight, '#e1ddd1', ['#c6c3b6', '#e1dfd4'])
+      }
+    }
+  }
+
+  function drawBlockN(p) {
+    const { w, d, deck, tower, rooms } = blockNLayout
+    const walls = ['#c3b7c4', '#e1d5df']
+    prism(rect(p, 0, 0, w, d), 0.26, deck, '#d0c5ca', walls, true)
+    for (const [x, z, w, d] of rooms)
+      prism(rect(p, x, z, w, d), deck, deck + 3.17, '#e1d6de', walls, true)
+    const cores = [tower, { ...tower, x: -tower.x }].sort((a, b) => depthOrder(p, a, b))
+    for (const { x, z, w, d, h } of cores)
+      prism(rect(p, x, z, w, d), 0.26, h, '#d9cbd6', walls, true)
+  }
+
+  function drawLibrary(p) {
+    const { w, d, deck, skylight } = libraryLayout
+    const walls = ['#ccc9bf', '#eeece3']
+    prism(rect(p, 0, 0, w, d), 0.23, deck, '#c7c1b4', walls, true)
+    for (const row of libraryArrays)
+      poly(rect(p, row.x, row.z, row.w, row.d), deck + 0.64, '#4b6486', '#b3bac0', 0.32)
+    const vaults = [...libraryVaults, { ...skylight, base: deck + 0.12, glazed: true }]
+      .sort((a, b) => depthOrder(p, a, b))
+    for (const { x, z, w, d, base, rise, glazed } of vaults) {
+      if (!glazed) prism(rect(p, x, z, w, d), deck, base, '#f0eadc', walls)
+      const shades = glazed ? ['#929fa0', '#a9b2af', '#c4cac3'] : ['#87595c', '#9b686a', '#b58280']
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8 - 0.5) * w, b = a + w / 8
+        const top = dx => base + rise * (1 - Math.abs(dx / (w / 2)) ** 1.53)
+        poly([local(p, x + a, z - d / 2), local(p, x + b, z - d / 2),
+          local(p, x + b, z + d / 2), local(p, x + a, z + d / 2)], (top(a) + top(b)) / 2,
+        shades[Math.min(2, Math.min(i, 7 - i))], '#c9c3b6', Math.max(0.28, unit * 0.13))
+      }
+    }
+  }
+
   function tree(t) {
     const {x,z,r,seed}=t
     const tint=Math.floor(seed*3)
@@ -436,7 +512,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
   }
 
   function planOutline(p) {
-    if (p.id === 'block-b' || p.id === 'block-d') return namedFootprintsById.get(p.footprintId)
+    if (refinedBlocks.has(p.id)) return namedFootprintsById.get(p.footprintId)
     return rect(p, 0, 0, p.w, p.d)
   }
 
@@ -493,7 +569,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     if(selected){
       const p=places.find(p=>p.id===selected)
       if(p){
-        const box=['block-b','block-d'].includes(p.id) ? planOutline(p) : rect(p,0,0,p.w+2,p.d+2)
+        const box=refinedBlocks.has(p.id) ? planOutline(p) : rect(p,0,0,p.w+2,p.d+2)
         line([...box,box[0]],grass(p)?0:p.h+.6,'#247e65',Math.max(1.7,.65*unit))
       }
     }

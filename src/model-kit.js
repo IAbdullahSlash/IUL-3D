@@ -115,8 +115,20 @@ export function modelKit(scene, onTextureLoad) {
   arch.quadraticCurveTo(-.29,.30,-.40,.12)
   arch.lineTo(-.40,-.5)
   arch.closePath()
+  const segment = new THREE.Shape()
+  segment.moveTo(-0.5,-0.5)
+  segment.lineTo(-0.5,0.5)
+  segment.lineTo(0.5,0.5)
+  segment.lineTo(0.5,-0.5)
+  segment.lineTo(0.414,-0.5)
+  segment.lineTo(0.414,0.14)
+  segment.quadraticCurveTo(0.38,0.415,0,0.415)
+  segment.quadraticCurveTo(-0.38,0.415,-0.414,0.14)
+  segment.lineTo(-0.414,-0.5)
+  segment.closePath()
   const geometries = {
     pointedOpening: new THREE.ExtrudeGeometry(arch,{depth:1,bevelEnabled:false,curveSegments:6}).translate(0,0,-.5),
+    segmentOpening: new THREE.ExtrudeGeometry(segment,{depth:1,bevelEnabled:false,curveSegments:7}).translate(0,0,-.5),
     box: new THREE.BoxGeometry(1, 1, 1),
     cylinder: new THREE.CylinderGeometry(.5, .5, 1, 16),
     round: new THREE.CylinderGeometry(.5, .5, 1, 48),

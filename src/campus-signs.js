@@ -1,9 +1,16 @@
 import * as THREE from 'three'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
+import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
+import { libraryLayout } from './library-layout.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
 export const facadeViews = {
+  'block-a': {
+    x: 0, z: -13.9, y: 4.1, yaw: Math.PI - 0.71, pitch: 0.45, width: 57, height: 40,
+    keyRotation: Math.PI - 0.6,
+    roof: { x: 0, z: 0, y: 3.8, yaw: Math.PI - 0.57, pitch: 1.18, width: 61, height: 66 },
+  },
   'block-b': {
     x: frontWing.x, z: frontEdge - 3, y: 5.5, yaw: -0.52, pitch: 0.40, width: 66,
     courtyard: {x: 5.2, z: 25.7, y: 5.4, yaw: -0.38, pitch: 0.75, width: 48},
@@ -13,14 +20,27 @@ export const facadeViews = {
     roof: { x: -4.7, z: 0, y: 9.2, yaw: blockDYaw + 0.35, pitch: 1.24, width: 73, height: 79 },
     keyRotation: blockDYaw - 0.93,
   },
-  'block-e': { x: 24, z: 0, y: 9, yaw: 1.35, width: 66 },
-  'block-f': { x: 0, z: 12, y: 8.3, yaw: 0.38, width: 87 },
-  'block-n': { x: 0, z: 7, y: 12.2, yaw: 0.26, width: 72 },
-  library: { x: 0, z: 12, y: 13, yaw: 0.43, width: 72 },
+  'block-e': {
+    x: blockELayout.front - 5.1, z: 0, y: 10.2, yaw: blockELayout.yaw - 0.37,
+    pitch: 0.30, width: 63, height: 40, keyRotation: blockELayout.yaw - 0.61,
+    roof: { x: 0, z: 0, y: 10, yaw: blockELayout.yaw - 0.31, pitch: 1.21, width: 88, height: 90 },
+    rear: { x: -blockELayout.front + 5.3, z: 0, y: 14.1, yaw: -1.89, pitch: 0.43, width: 64, height: 43, keyRotation: -1.86 },
+  },
+  'block-f': {
+    x: 0, z: blockFLayout.d / 2 - 3.2, y: 11.5, yaw: 0.58, pitch: 0.37, width: 102, height: 55,
+    courtyard: { x: 0, z: blockFLayout.court.z, y: 13.9, yaw: -0.42, pitch: 1.05, width: 50, height: 35 },
+  },
+  'block-n': {
+    x: 0, z: blockNLayout.d / 2 - 1.6, y: 15.6, yaw: -0.53, pitch: 0.30, width: 79, height: 48,
+  },
+  library: {
+    x: -2.2, z: 10.4, y: 13.9, yaw: -0.66, pitch: 0.30, width: 82, height: 57, keyRotation: -0.43,
+    roof: { x: 0, z: 0, y: 14.1, yaw: -0.53, pitch: 1.18, width: 79, height: 79 },
+  },
   auditorium: {
     building: 'library',
-    x: -3.5,
-    z: 22,
+    x: libraryLayout.auditorium.x,
+    z: libraryLayout.auditorium.z,
     y: 4.9,
     yaw: 0.12,
     width: 26,
@@ -127,13 +147,12 @@ export function addCampusSigns(world, places) {
     null,
     Math.PI,
   )
-  const library = byId.get('library')
   board(
     'auditorium',
     'CENTRAL AUDITORIUM',
-    -3.5,
+    libraryLayout.auditorium.x,
     4.25,
-    library.d / 2 - 1.99,
+    libraryLayout.auditorium.z + 0.71,
     5.49,
     0.67,
     '#fff8e5',
