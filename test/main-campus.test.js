@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { getRoute, placeById, places } from '../src/places.js'
+import { laundryLayout } from '../src/service-buildings.js'
+import { hospitalSideParking, parkingBayLine } from '../src/site-details.js'
+
+function local(place, [x, z]) {
+  const a = place.rotation, dx = x - place.x, dz = z - place.z
+  return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)]
+}
+const corners = p => [-1, 1].flatMap(i => [-1, 1].map(j => {
+  const a = p.rotation, u = i * p.w / 2, v = j * p.d / 2
+  return [p.x + u * Math.cos(a) + v * Math.sin(a), p.z - u * Math.sin(a) + v * Math.cos(a)]
+}))
+
+test('the laundry follows its mapped shed and stays clear of the gym', () => {
+  const laundry = placeById.get('laundry'), gym = placeById.get('gym')
+  assert.deepEqual([laundry.x, laundry.z], laundryLayout.center)
+  assert.ok(laundryLayout.eaves < laundryLayout.size[2])
+  for (const corner of corners(gym)) {
+    const [u, v] = local(laundry, corner)
+    assert.ok(Math.abs(u) > laundry.w / 2 || Math.abs(v) > laundry.d / 2)
+  }
+  assert.ok(getRoute('gate', 'laundry'))
+})
+
+test('the Faculty of Architecture pin sits inside Block E', () => {
+  const [u, v] = local(placeById.get('block-e'), [placeById.get('architecture').x, placeById.get('architecture').z])
+  const e = placeById.get('block-e')
+  assert.ok(Math.abs(u) < e.w / 2 && Math.abs(v) < e.d / 2)
+})
+
+test('the hospital-side parking bay lies between the ground and the hospital', () => {
+  const [a, b] = parkingBayLine()
+  const ground = placeById.get('ground'), buildings = places.filter(p => !['ground', 'garden', 'spot', 'parking', 'gate'].includes(p.kind))
+  for (let t = 0; t <= 1; t += 0.05) {
+    const point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    const [gu, gv] = local(ground, point)
+    assert.ok(Math.abs(gu) > ground.w / 2 - 1 || Math.abs(gv) > ground.d / 2 - 1, 'bay off the pitch')
+    for (const p of buildings) {
+      const [u, v] = local(p, point)
+      assert.ok(Math.abs(u) > p.w / 2 || Math.abs(v) > p.d / 2 - hospitalSideParking.width / 2, `bay clear of ${p.id}`)
+    }
+  }
+})

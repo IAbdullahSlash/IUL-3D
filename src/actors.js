@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
 import { hospitalAmbulanceBays } from './clinical-layouts.js';
+import { parkingBayLine } from './site-details.js';
 
 const GROUND = 0.24;
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
@@ -367,6 +368,17 @@ export function createActors(scene, { paths, places }) {
   const hospital = places.find(place => place.id === 'hospital');
   if (hospital) {
     for (const bay of hospitalAmbulanceBays) parkAtBuilding(hospital, bay, Math.PI / 2, ambulance());
+  }
+  // The Commons view west from IIMS&R (Gen View-5, CC BY 3.0) shows cars in angled
+  // bays on the hospital side of the drive along the ground's north edge.
+  {
+    const [a, b] = parkingBayLine();
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz);
+    for (let t = 9, k = 0; t < len - 9; t += 2.75, k++) {
+      if (k % 5 === 3) continue;
+      vehicles.push(stopped(vehicle('car', k + 2), a[0] + ux * t, a[1] + uz * t, yaw + Math.PI / 3));
+    }
   }
   const students = batchActors(scene, pedestrians);
   const traffic = batchActors(scene, vehicles);

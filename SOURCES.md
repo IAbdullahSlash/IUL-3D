@@ -111,3 +111,15 @@ This pass extended the model beyond the academic core using four additional sour
 | Courts and cricket strip | Imagery | Court markings follow standard dimensions. The football goal positions are interpreted. |
 
 The Integral Mosque placement is unchanged. OSM tags a smaller 18 × 20 m building west of the modeled position as the mosque and the modeled footprint as an office. The Overture place point falls near the south end of the modeled footprint. The evidence is inconclusive, so the model keeps its earlier placement pending a ground-level photograph.
+
+### Main campus refinements
+
+| Feature | Basis | Interpreted |
+| --- | --- | --- |
+| Campus Laundry | OSM way `1095686055` (`shop=laundry`) matches Overture footprint `d007c6b3`. The imagery shows a multi-ridge corrugated roof. | Clerestory louvres, roller shutters and roof ventilators. |
+| North service strip and other unnamed campus buildings | Overture footprints and heights beside the academic drives, and in the compound around the Overture listing *MBBS Integral University*. | The campus palette of cream plaster, blue floor bands, black water tanks and stair rooms follows the Commons photographs. Individual uses are unknown. |
+| Kursi Road boundary wall | The wall design follows the white walls with blue insets in the Commons campus and hostel photographs. | Tree cover hides the frontage in imagery, so the wall line is offset from the mapped road edge and opened at gates, drives and buildings. |
+| Faculty of Architecture | The Overture listing falls inside the east end of Block E. | Directions still use Block E's field-side entrance. |
+| Hospital-side parking | The Commons view west from IIMS&R (*Gen View-5*) shows angled bays on banded pavers beside the drive along the ground. | Bay count and spacing. |
+
+A Central Auditorium interior was considered and left out. The modeled library atrium already occupies the space behind the auditorium portal, and no plan of the hall was found. The campus film confirms only stepped rows of red seats.

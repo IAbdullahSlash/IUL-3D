@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
 import {randomSequence} from './model-kit.js'
-import { boundaryWall, groundSports, paintedTrunk, pavedBands, stripedCurbs, twinLamp } from './site-details.js'
+import { boundaryWall, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -327,7 +327,11 @@ export function landscape(k,scene,places,paths) {
   boundaryWall(k,frontage.wall,openAt)
   k.layer('terrain')
   for(let i=1;i<frontage.walk.length;i++)k.strip(...frontage.walk[i-1],...frontage.walk[i],2.2,.12,'#c9c3b2',.1)
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!frontage.wall.some((a,i)=>i&&pointLineDist(x,z,frontage.wall[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const bayLine=parkingBayLine()
+  k.layer('terrain')
+  k.strip(...bayLine[0],...bayLine[1],hospitalSideParking.width,.16,'#a9a59c',.08)
+  pavedBands(k,bayLine[0],bayLine[1],hospitalSideParking.width,.16)
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.wall.some((a,i)=>i&&pointLineDist(x,z,frontage.wall[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){

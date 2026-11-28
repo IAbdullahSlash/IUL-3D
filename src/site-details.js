@@ -189,3 +189,14 @@ export function boundaryWall(k, line, blocked = () => false) {
     }
   }
 }
+
+// Angled parking on the hospital side of the drive along the ground's north edge,
+// as in the Commons view west from IIMS&R (Gen View-5). Offsets are from the
+// Ground perimeter centerline; the bay is paved in banded red and grey blocks.
+export const hospitalSideParking = { a: [140.5, 14], b: [197.2, 42.7], offset: 4.6, width: 5.4 }
+
+export function parkingBayLine({ a, b, offset } = hospitalSideParking) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+  const nx = dz / len, nz = -dx / len
+  return [[a[0] + nx * offset, a[1] + nz * offset], [b[0] + nx * offset, b[1] + nz * offset]]
+}
