@@ -27,6 +27,9 @@ const unit = (name, detail, source, aliases = []) => ({
 })
 const profile = (aliases, units, references) => ({ aliases, units, references })
 const photograph = reference('Annotated campus aerial', aerial)
+const commons = file => 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replaceAll(' ', '_'))
+const satellite = reference('Esri World Imagery · layout reference', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9')
+const overturePlaces = reference('Overture Maps places · 2026-11-18', 'https://docs.overturemaps.org/guides/places/')
 
 export const buildingProfiles = {
   'block-a': profile(
@@ -179,9 +182,44 @@ export const buildingProfiles = {
     [reference('Mapped campus entrances', campusPins)],
   ),
   ground: profile(
-    ['Play Ground', 'University Ground', 'Playing ground'],
+    ['Play Ground', 'University Ground', 'Playing ground', 'Basketball court', 'Tennis court', 'Cricket'],
     [],
-    [photograph],
+    [photograph, satellite, reference('Campus playing field · Commons', commons('Gen_View_Integral_University.JPG'))],
+  ),
+  'girls-hostel': profile(
+    ['Girls Hostel', 'Girls hostel', 'Ladies hostel', 'Women hostel'],
+    [unit('Girls hostel office', 'University information on girls’ hostel accommodation.', university + '/hostel/Grilshostelaspx.aspx')],
+    [overturePlaces, satellite, reference('Girls hostel information · iul.ac.in', university + '/hostel/Grilshostelaspx.aspx')],
+  ),
+  'girls-old-hostel': profile(
+    ['Girls Old Hostel', 'Old girls hostel'],
+    [],
+    [overturePlaces, reference('Mapped outline and roof height', 'https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full')],
+  ),
+  'barrel-hall': profile(
+    ['Barrel-roof Hall', 'Covered hall', 'Shed'],
+    [],
+    [satellite, reference('Mapped outline', 'https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full')],
+  ),
+  'boys-hostel-south': profile(
+    ['Boys Hostel', 'Boys hostel', 'Hostel dome'],
+    [unit('Boys hostel office', 'University information on boys’ hostel accommodation.', university + '/hostel/Boyshostel.aspx')],
+    [satellite, reference('Boys hostel · Commons', commons('Boys_Hostel_Integral_University.jpg')), reference('Hostel · Commons', commons('Hostel_Integral_University.jpg'))],
+  ),
+  'boys-hostel-north': profile(
+    ['Boys Hostel', 'Boys hostel north'],
+    [],
+    [satellite, reference('Hostel courtyard · Commons', commons('Hostel-2_Integral_University.jpg'))],
+  ),
+  'boys-hall-4': profile(
+    ['Hall 4', 'Boys Hostel Hall 4'],
+    [],
+    [overturePlaces, satellite],
+  ),
+  'gate-3': profile(
+    ['East Gate', 'Hostel gate'],
+    [],
+    [reference('Mapped gate · OpenStreetMap node 7062592810', 'https://www.openstreetmap.org/node/7062592810')],
   ),
 }
 

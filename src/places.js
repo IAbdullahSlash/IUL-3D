@@ -3,6 +3,7 @@ import { blockDEntrance } from './block-d-layout.js'
 import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
 import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
+import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
 export function projectGeo(lon, lat) {
@@ -80,6 +81,36 @@ export const places = [
   place("gate-2", "Gate 2", "Gate 2", "Access", "gate", "gate",
     [-111.5, -124], [17, 5, 7], null, [80.998957, 26.959177], "Medical drive",
     "The northwestern entrance leads to the medical drive, gym and university parking."),
+  // Residential quarter east and north of the hospital. Names come from Overture
+  // Maps places; outlines are measured from satellite imagery. See SOURCES.md.
+  place("girls-hostel", "Girls Hostel", "Girls Hostel", "Residential", "hostel", "hostel",
+    girlsHostel.center, girlsHostel.size, null, [81.002862, 26.959654], "Hall road",
+    "A five-storey hostel of parallel wings closed by a long south range. Semicircular stair towers step down the courtyard faces. The university lists girls' hostels for more than 3,500 residents.",
+    girlsHostel.yaw),
+  place("girls-old-hostel", "Girls Old Hostel", "Girls Old Hostel", "Residential", "hostel", "hostel",
+    girlsOldHostel.center, girlsOldHostel.size, "a0e2ad9d-fdb9-43a7-a8c2-7bd5b24e6f07", [81.002584, 26.958487], "Hall road",
+    "An earlier three-storey courtyard hostel north of the hospital. The mapped outline gives its plan and an estimated 11.8 m height.",
+    girlsOldHostel.yaw),
+  place("barrel-hall", "Barrel-roof Hall", "Barrel Hall", "Amenities", "hall", "hall",
+    barrelHall.center, barrelHall.size, "c484a915-84d4-424b-9f90-e7e953ad7dd4", null, "Hall road",
+    "A long white membrane vault on a low colonnade, seen in satellite imagery beside the Girls Old Hostel. Its use is not documented in the sources consulted.",
+    barrelHall.yaw),
+  place("boys-hostel-south", "Boys Hostel · South Complex", "Boys Hostel (S)", "Residential", "hostel", "hostel",
+    boysHostelSouth.center, boysHostelSouth.size, null, null, "Hostel road",
+    "White courtyard wings with blue bands, round corner towers with small blue domes and a ribbed blue dome over the central hall. The university lists boys' hostels across several blocks.",
+    boysHostelSouth.yaw),
+  place("boys-hostel-north", "Boys Hostel · North Complex", "Boys Hostel (N)", "Residential", "hostel", "hostel",
+    boysHostelNorth.center, boysHostelNorth.size, null, null, "Hostel road",
+    "A second domed hostel complex beside the hostel road. Its northern wings are simplified from partial imagery.",
+    boysHostelNorth.yaw),
+  place("boys-hall-4", "Boys Hostel Hall 4", "Hall 4", "Residential", "hostel", "hostel",
+    boysHall4.center, boysHall4.size, null, [81.005373, 26.957837], "Hostel east lane",
+    "A plainer four-storey hostel block east of the domed complex, named from a public map listing.",
+    boysHall4.yaw),
+  place("gate-3", "East Gate", "East Gate", "Access", "gate", "gate",
+    [330.1, 10.5], [12, 4, 5], null, [81.0034059, 26.9579356], "East gate road",
+    "A mapped gate on the service road from the University Ground to the hostel road.",
+    -0.436),
 ];
 
 export const placeById = new Map(places.map(item => [item.id,item]));
@@ -98,6 +129,14 @@ export const paths = [
   lane('West walk','walk',3.2,[[-204.2,-38.8],[-156,-13],[-169,14],[-185,50],[-190,59],[-187.8,63.8]]),
   lane('Library walk','walk',3.4,[[-65.9,37.6],[-55,17],[-35,-18],[-20,-48],[-8.4,-57.9]]),
   lane('Medical footpath','walk',3,[[138.8,17.2],[140.5,14],[144.2,7.1]]),
+  // Overture and OpenStreetMap centerlines into the residential quarter. The
+  // Overture loop north of the Girls Hostel crosses the building in imagery and is omitted.
+  lane('Hostel road','drive',6,[[179.9,-67.8],[195,-59],[242,-37],[303,-7],[332.3,5.6],[341.7,9.2],[369.4,-35.6],[412,-83.3],[442,-121.337],[460.9,-145.3]]),
+  lane('East gate road','drive',5,[[292.7,90.8],[330.1,10.5],[332.3,5.6]]),
+  lane('Girls hostel road','drive',5,[[442,-121.337],[426,-130],[391,-142],[373,-153],[360,-165]]),
+  lane('Hall road','drive',5,[[195,-59],[212,-92],[250,-140],[255,-172]]),
+  // Imagery shows a track east of the domed complexes leading down to Hall 4.
+  lane('Hostel east lane','drive',4.5,[[460.9,-145.3],[540,-125],[562,-100],[575,-60],[545,10]]),
 ];
 
 // Entrances visible in the campus images supersede the box-edge estimates.
@@ -114,6 +153,8 @@ const entranceOffsets = {
   hospital: hospitalLayout.entrance,
   medical: medicalLayout.entrance,
   opd: outpatientLayout.entrance,
+  'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
+  'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
 };
 function entranceFromOffset(place, [x,z]) {
   const c = Math.cos(place.rotation), s = Math.sin(place.rotation);

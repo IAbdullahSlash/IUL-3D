@@ -3,6 +3,13 @@ import { buildBlockD } from './block-d.js'
 import { buildHospital, buildMedical, buildOutpatient } from './clinical-buildings.js'
 import { buildLibrary } from './library-building.js'
 import { buildBlockA, buildBlockE, buildBlockF, buildBlockN } from './teaching-blocks.js'
+import { buildBarrelHall, buildHostel } from './hostels.js'
+import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
+
+const hostelLayouts = {
+  'boys-hostel-south': boysHostelSouth, 'boys-hostel-north': boysHostelNorth,
+  'boys-hall-4': boysHall4, 'girls-hostel': girlsHostel, 'girls-old-hostel': girlsOldHostel,
+}
 
 // Facades are constructed in building-local metres. Each frame's +z points
 // out of its elevation. The model kit applies the mapped building bearing.
@@ -76,8 +83,12 @@ export function landmarkBuilding(kit, p) {
     case 'opd':
       buildOutpatient(b)
       break
+    case 'barrel-hall':
+      buildBarrelHall(b, barrelHall)
+      break
     default:
-      return false
+      if (!hostelLayouts[p.id]) return false
+      buildHostel(b, hostelLayouts[p.id])
   }
   return true
 }

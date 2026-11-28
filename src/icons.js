@@ -32,6 +32,8 @@ import ArrowUpDownIcon from 'lucide/dist/esm/lucide/src/icons/arrow-up-down.js'
 
 import LayersIcon from 'lucide/dist/esm/lucide/src/icons/layers.js'
 import FootprintsIcon from 'lucide/dist/esm/lucide/src/icons/footprints.js'
+import BedDoubleIcon from 'lucide/dist/esm/lucide/src/icons/bed-double.js'
+import WarehouseIcon from 'lucide/dist/esm/lucide/src/icons/warehouse.js'
 
 const icons = {
   layers: LayersIcon,
@@ -66,6 +68,8 @@ const icons = {
   utensils: UtensilsIcon,
   list: ListIcon,
   'arrow-up-down': ArrowUpDownIcon,
+  'bed-double': BedDoubleIcon,
+  warehouse: WarehouseIcon,
 }
 const cache = new Map()
 export function icon(name, size = 18) {

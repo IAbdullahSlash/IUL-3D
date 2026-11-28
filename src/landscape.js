@@ -305,8 +305,11 @@ export function landscape(k,scene,places,paths) {
     }
   }
   const planted=[]
-  for(let i=0;i<1280;i++){
-    const x=(rand()-.5)*700,z=(rand()-.5)*440
+  const xs=siteOutline.map(p=>p[0]),zs=siteOutline.map(p=>p[1])
+  const [minX,maxX,minZ,maxZ]=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
+  const scatter=Math.round(1280*(maxX-minX)*(maxZ-minZ)/(700*440))
+  for(let i=0;i<scatter;i++){
+    const x=minX+rand()*(maxX-minX),z=minZ+rand()*(maxZ-minZ)
     if(!fitTrees(x,z,2.8)||planted.some(([px,pz])=>Math.hypot(x-px,z-pz)<5.1))continue
     plantedTree(k,x,z,4.1+rand()*7.4,rand);planted.push([x,z])
   }

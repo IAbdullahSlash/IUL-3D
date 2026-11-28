@@ -13,6 +13,11 @@ import {
   blockFArrays, blockFLayout, blockFRoofRooms, blockNLayout, courtWings,
 } from './teaching-layouts.js'
 import { libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
+import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
+const hostelPlans = {
+  'boys-hostel-south': boysHostelSouth, 'boys-hostel-north': boysHostelNorth, 'boys-hall-4': boysHall4,
+  'girls-hostel': girlsHostel, 'girls-old-hostel': girlsOldHostel,
+}
 import {
   hospitalAmbulanceBays, hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
   medicalLayout, outpatientLayout,
@@ -287,6 +292,25 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     }
     if (p.id === 'medical' || p.id === 'opd') {
       drawClinicalWing(p, p.id === 'medical' ? medicalLayout : outpatientLayout)
+      return
+    }
+    const hostel = hostelPlans[p.id]
+    if (hostel) {
+      const walls = ['#d4d6d1', '#f3f2ec']
+      for (const wing of hostel.wings)
+        prism(rect(p, wing.x, wing.z, wing.w, wing.d), 0.2, wing.floors * 3.3 + 0.9, '#d6d8d3', walls, true)
+      for (const [x, z] of hostel.towers || [])
+        prism(rect(p, x, z, 6.4, 6.4), 0.2, hostel.floors * 3.3 + 4.4, '#3a78bf', walls)
+      if (hostel.dome) {
+        const { x, z, r } = hostel.dome, top = hostel.floors * 3.3 + 0.6
+        prism(rect(p, x, z, r * 2, r * 2), top, top + 4.2, '#eef0ee', walls)
+        prism(rect(p, x, z, r * 1.5, r * 1.5), top + 4.2, top + 4.2 + r, '#3a78bf', ['#3570b1', '#4a88c8'])
+      }
+      return
+    }
+    if (p.id === 'barrel-hall') {
+      prism(rect(p, 0, 0, p.w, p.d), 0.2, barrelHall.eaves, '#f2f2ee', ['#cfd3d1', '#e3e5e2'])
+      prism(rect(p, 0, 0, p.w * 0.62, p.d), barrelHall.eaves, p.h, '#f4f4f0', ['#dfe2df', '#f1f1ec'])
       return
     }
     if (/parking|plaza/i.test(p.kind)) {
