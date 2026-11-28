@@ -85,6 +85,7 @@ const poiIcons = {
   'gate-2': 'door-open',
   'gate-3': 'door-open',
   'barrel-hall': 'warehouse',
+  laundry: 'warehouse',
 }
 const isBlock = (p) => /\bblock\b/i.test(p.name)
 const meta = (p) => cats[p.category] || cats.Amenities

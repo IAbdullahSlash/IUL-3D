@@ -145,7 +145,10 @@ function parking(k,p) {
   k.owner(null)
 }
 
-function contextBuildings(k,scene,places,roads) {
+// Unnamed mapped buildings beside the academic drives are university buildings in
+// the Commons photographs: cream plaster, blue floor bands and black water tanks.
+// Buildings elsewhere in the cutaway are neighbouring houses and stay plainer.
+function contextBuildings(k,scene,places,roads,isCampus=()=>false) {
   const raw=[], polygons=[], rnd=randomSequence(2026)
   for(const b of campusFootprints) {
     const ring=b.ring
@@ -154,12 +157,15 @@ function contextBuildings(k,scene,places,roads) {
     if(places.some(p=>nearPlace(x,z,p,3)||ring.some(pt=>nearPlace(...pt,p,1.6))))continue
     if(roads.some(s=>pointLineDist(x,z,s.a,s.b)<s.half))continue
     const h=THREE.MathUtils.clamp(b.height||5,3.4,18)*.83
+    const campus=isCampus(x,z,ring)
+    const floors=Math.max(1,Math.round(h/3.3)), storey=h/floors
     const shape=new THREE.Shape(ring.map(([px,pz])=>new THREE.Vector2(px,-pz)))
     const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
     geo.rotateX(-Math.PI/2)
     const pos=geo.getAttribute('position'),norm=geo.getAttribute('normal')
-    const tint=new THREE.Color(['#c6baa9','#d0c2b0','#c6bdb0','#d2c9b9','#ccbba7'][Math.floor(rnd()*5)])
-    const top=new THREE.Color(['#d7d0c1','#cbc5b6','#d0c9b8','#d9cebb'][Math.floor(rnd()*4)])
+    const wallTone=campus?['#ebe9e0','#efede5','#e6e4da','#e9e3d4']:['#c6baa9','#d0c2b0','#c6bdb0','#d2c9b9','#ccbba7']
+    const tint=new THREE.Color(wallTone[Math.floor(rnd()*wallTone.length)])
+    const top=new THREE.Color(campus?'#c9c6bc':['#d7d0c1','#cbc5b6','#d0c9b8','#d9cebb'][Math.floor(rnd()*4)])
     const colors=[]
     for(let i=0;i<pos.count;i++){
       const c=norm.getY(i)>.8?top:tint
@@ -171,16 +177,30 @@ function contextBuildings(k,scene,places,roads) {
     for(let j=0;j<ring.length;j++){
       const a=ring[j],end=ring[(j+1)%ring.length],len=Math.hypot(end[0]-a[0],end[1]-a[1])
       if(len<2.5||len>100)continue
-      k.strip(...a,...end,.25,h+.25,'#ded5c2',.42)
-      if(len>5 && len<65 && h>4) {
-        const yaw=Math.atan2(end[0]-a[0],end[1]-a[1]), count=Math.floor(len/4.2)
-        for(let i=0;i<count;i++) {
+      k.strip(...a,...end,.25,h+.25,campus?'#f1efe8':'#ded5c2',.42)
+      if(campus){
+        k.strip(...a,...end,.3,h+.33,'#5d97b5',.1)
+        for(let f=1;f<floors;f++)k.strip(...a,...end,.32,f*storey+.12,'#5d97b5',.24)
+      }
+      if(len>5 && len<80 && h>4) {
+        const yaw=Math.atan2(end[0]-a[0],end[1]-a[1]), count=Math.floor(len/(campus?3.4:4.2))
+        for(let f=0;f<(campus?floors:1);f++)for(let i=0;i<count;i++) {
           const t=(i+.5)/count, px=a[0]+(end[0]-a[0])*t,pz=a[1]+(end[1]-a[1])*t
-          k.box(px,h*.58,pz,.25,Math.min(1.35,h*.32),1.55,'#989e95',yaw)
+          if(campus){
+            const y=f*storey+storey*.55
+            k.box(px,y,pz,.22,Math.min(1.5,storey*.46),1.6,'#d6d8d2',yaw)
+            k.box(px,y,pz,.3,Math.min(1.32,storey*.4),1.4,'#5d7680',yaw)
+            k.box(px,y-Math.min(.75,storey*.23)-.05,pz,.42,.08,1.75,'#f3f1ea',yaw)
+          }else k.box(px,h*.58,pz,.25,Math.min(1.35,h*.32),1.55,'#989e95',yaw)
         }
       }
     }
-    if(rnd()>.55 && h>5){
+    if(campus && h>5){
+      // Stair room and the black PVC water tanks that crown most campus roofs.
+      k.box(x,h+1.25,z,3.2,2.5,3.6,'#e4e2d9')
+      k.box(x,h+2.58,z,3.5,.16,3.9,'#5d97b5')
+      for(let i=0;i<1+Math.floor(rnd()*2);i++)k.cylinder(x+2.4+i*1.6,h+.95,z+1.2,1.35,1.3,1.35,'#2c363d')
+    }else if(rnd()>.55 && h>5){
       k.box(x,h+.8,z,2.3,1.6,2,'#c1bba9')
       k.box(x,h+1.65,z,2.55,.17,2.2,'#d5ccb8')
     }
@@ -207,7 +227,14 @@ function insidePolygon(x,z,polygon){
 export function landscape(k,scene,places,paths) {
   const rand=randomSequence(71532),segments=[]
   const pathTop=p=>p.kind==='external'?.196:p.name==='Main avenue'?.178:p.kind!=='walk'?.17:.155
-  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind,top:pathTop(p)})))
+  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind,top:pathTop(p),name:p.name})))
+  // The academic core's own drives and walks, excluding Kursi Road and the hostel lanes.
+  const residentialLanes=/^(Hostel road|Hall road|Girls hostel road|Hostel east lane|East gate road)$|Hostel|Hall 4|Barrel/
+  const coreSegments=modeled.filter(s=>s.kind!=='external'&&!residentialLanes.test(s.name))
+  // The long blocks north of the laundry surround Overture's "MBBS Integral University"
+  // listing and share the campus palette in imagery.
+  const northCompound=(x,z)=>x>38&&x<118&&z>-130&&z<-74
+  const isCampus=(x,z,ring)=>northCompound(x,z)||ring.some(([px,pz])=>coreSegments.some(s=>pointLineDist(px,pz,s.a,s.b)<s.half+16))
   k.layer('terrain')
   // A shallow cutaway base isolates the campus and its road frontage. The
   // outline is a model extent; surveyed boundary markers are deliberately absent.
@@ -289,7 +316,7 @@ export function landscape(k,scene,places,paths) {
   const allSeg=[...segments,...modeled]
   const buildingPlaces=places.filter(p=>!['ground','garden','parking','spot'].includes(p.kind))
   stripedCurbs(k,modeled,(x,z)=>buildingPlaces.some(p=>nearPlace(x,z,p,.2))||namedFootprints.some(poly=>insidePolygon(x,z,poly)))
-  const ctxBuildings=contextBuildings(k,scene,places,modeled)
+  const ctxBuildings=contextBuildings(k,scene,places,modeled,isCampus)
   const fitTrees = (x,z,r)=>inCampus(x,z)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.

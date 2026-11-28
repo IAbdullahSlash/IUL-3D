@@ -3,6 +3,7 @@ import { blockDEntrance } from './block-d-layout.js'
 import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
 import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
+import { laundryLayout } from './service-buildings.js'
 import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
@@ -66,6 +67,10 @@ export const places = [
   place("gym", "Campus Gym", "Gym", "Amenities", "gym", "gym",
     [24, -72], [23, 11, 6], "a2652029-6fd4-4f82-a2da-11ed28afd7fa", [81.000277, 26.958642], "Medical drive",
     "A small campus gym beside the northern parking area."),
+  place("laundry", "Campus Laundry", "Laundry", "Amenities", "service", "service",
+    laundryLayout.center, laundryLayout.size, "d007c6b3-e27f-42b0-9d41-9847bb064d53", [81.000566, 26.958665], "Medical drive",
+    "A long service shed under parallel corrugated roof ridges, tagged as a laundry in OpenStreetMap. Roller shutters face the drive.",
+    laundryLayout.yaw),
   place("opd", "OPD Building", "Outpatient Dept.", "Amenities", "hospital", "clinical",
     [77, 20], outpatientLayout.size, "d1185b45-fda1-479d-bb49-18e5de997f01", [81.000833, 26.957721], "North drive",
     "The outpatient building sits between Block F and the medical campus drive. The model uses the mapped footprint and an estimated covered entrance on the drive side."),

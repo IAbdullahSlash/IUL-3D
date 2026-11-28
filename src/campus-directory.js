@@ -216,6 +216,11 @@ export const buildingProfiles = {
     [],
     [overturePlaces, satellite],
   ),
+  laundry: profile(
+    ['Laundry', 'Campus laundry', 'Dhobi'],
+    [],
+    [reference('Laundry tag · OpenStreetMap way 1095686055', 'https://www.openstreetmap.org/way/1095686055'), satellite],
+  ),
   'gate-3': profile(
     ['East Gate', 'Hostel gate'],
     [],
