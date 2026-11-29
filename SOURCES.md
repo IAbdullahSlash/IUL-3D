@@ -118,7 +118,7 @@ The building earlier modeled as a free-standing mosque is the Administration Blo
 | --- | --- | --- |
 | Campus Laundry | OSM way `1095686055` (`shop=laundry`) matches Overture footprint `d007c6b3`. The imagery shows a multi-ridge corrugated roof. | Clerestory louvres, roller shutters and roof ventilators. |
 | North service strip and other unnamed campus buildings | Overture footprints and heights beside the academic drives, and in the compound around the Overture listing *MBBS Integral University*. | The campus palette of cream plaster, blue floor bands, black water tanks and stair rooms follows the Commons photographs. Individual uses are unknown. |
-| Kursi Road boundary wall | The wall design follows the white walls with blue insets in the Commons campus and hostel photographs. | Tree cover hides the frontage in imagery, so the wall line is offset from the mapped road edge and opened at gates, drives and buildings. |
+| Kursi Road boundary | White square piers on a low plinth with dark iron railings, as in the official aerial of the Gate 1 frontage. See [Gate 1](#gate-1). | Tree cover hides the frontage in satellite imagery, so the railing line is offset from the mapped road edge and opened at gates, drives and buildings. |
 | Faculty of Architecture | The Overture listing falls inside the east end of Block E. | Directions still use Block E's field-side entrance. |
 | Hospital-side parking | The Commons view west from IIMS&R (*Gen View-5*) shows angled bays on banded pavers beside the drive along the ground. | Bay count and spacing. |
 
@@ -132,3 +132,13 @@ A member of the campus community supplied these identifications in November 2026
 - **Academic Block A** remains the narrow wing along Kursi Road.
 - **Civil Block** is Block F. The 2007 Commons photograph *Civil Block Integral University* is recorded with Block F's references. Block F keeps its mapped 23.7 m height, so the four storeys in that photograph may predate later floors. [Civil Block photograph](https://commons.wikimedia.org/wiki/File:Civil_Block_Integral_University.JPG)
 - **Pharmacy Block.** The Commons photograph of the Faculty of Pharmacy shows a building that is not on this campus, so it is not modeled.
+
+### Gate 1
+
+Three visual sources show the main entrance from Kursi Road.
+
+- The university-branded campus film (00:01–00:03) shows the beam close up. Large raised dark-green block letters spell INTEGRAL UNIVERSITY across its road face, and a small camera housing sits on top. The pillar is white, with a blue band below the beam and another near its foot. A low white wing wall steps down outward beside it, with a sloping blue coping. [Campus film](https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.mp4)
+- The 2016 admissions film (00:02–00:04) shows the gate from the road. The beam runs from the pillar to a white guard house with a blue band and a blue arched hood over its window. Pale steel grille leaves, a twin-arm lamp just inside, and mobile barricades are also visible. [Admissions film](https://github.com/Kashaanofficial/Integral-University/blob/498d59b281c1735047ebb08126f1b6e491efd3bb/video.mp4)
+- The official aerial (thumbnail of *Aerial View of University* on the university's YouTube channel) shows the gate between Block B and the Administration Block. White square piers with iron railings line the road, a row of columnar conifers and a red-tiled open shelter stand behind the railing, and motorbikes, cars and autos park along the frontage. [Aerial View of University](https://www.youtube.com/watch?v=SwhkoV-ptgg)
+
+The model moves the gate into line with the railing and the road's bearing. The guard house sits on the south side, toward the Administration Block, and the lettering uses three.js's Helvetiker Bold as a stand-in for the actual typeface. The shelter uses Overture footprint `b044cbb7` at an interpreted 4.5 m instead of its procedural 8.9 m height. Gate dimensions, the grille pattern and the vehicle mix are estimated. The current gate-leaf colour reads teal in the aerial. Gate 2 is unchanged because no photograph or film of it was found.

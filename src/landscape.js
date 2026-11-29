@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
 import {randomSequence} from './model-kit.js'
-import { boundaryWall, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, twinLamp } from './site-details.js'
+import { boundaryFence, columnarTree, frontageLine, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -152,6 +152,7 @@ function contextBuildings(k,scene,places,roads,isCampus=()=>false) {
   const raw=[], polygons=[], rnd=randomSequence(2026)
   for(const b of campusFootprints) {
     const ring=b.ring
+    if(b.id===gateShelterFootprint){tiledShelter(k,ring);polygons.push(ring);continue}
     const x=ring.reduce((n,p)=>n+p[0],0)/ring.length, z=ring.reduce((n,p)=>n+p[1],0)/ring.length
     if(namedFootprints.some(poly=>insidePolygon(x,z,poly)))continue
     if(places.some(p=>nearPlace(x,z,p,3)||ring.some(pt=>nearPlace(...pt,p,1.6))))continue
@@ -317,21 +318,21 @@ export function landscape(k,scene,places,paths) {
   const buildingPlaces=places.filter(p=>!['ground','garden','parking','spot'].includes(p.kind))
   stripedCurbs(k,modeled,(x,z)=>buildingPlaces.some(p=>nearPlace(x,z,p,.2))||namedFootprints.some(poly=>insidePolygon(x,z,poly)))
   const ctxBuildings=contextBuildings(k,scene,places,modeled,isCampus)
-  // Boundary wall and footpath on the campus side of Kursi Road, Gate 2 to the south approach.
+  // Railing and footpath on the campus side of Kursi Road, Gate 2 to the south approach.
   const frontage=frontageLine(paths)
   const gates=places.filter(p=>p.kind==='gate')
-  const openAt=(x,z)=>!inCampus(x,z)||gates.some(g=>Math.hypot(x-g.x,z-g.z)<12)
+  const openAt=(x,z)=>!inCampus(x,z)||gates.some(g=>nearPlace(x,z,g,2.6))
     ||modeled.some(s=>s.kind!=='external'&&pointLineDist(x,z,s.a,s.b)<s.half+1.6)
     ||places.some(p=>!['ground','garden','spot'].includes(p.kind)&&nearPlace(x,z,p,1))
     ||ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly))||namedFootprints.some(poly=>insidePolygon(x,z,poly))
-  boundaryWall(k,frontage.wall,openAt)
+  boundaryFence(k,frontage.fence,openAt)
   k.layer('terrain')
   for(let i=1;i<frontage.walk.length;i++)k.strip(...frontage.walk[i-1],...frontage.walk[i],2.2,.12,'#c9c3b2',.1)
   const bayLine=parkingBayLine()
   k.layer('terrain')
   k.strip(...bayLine[0],...bayLine[1],hospitalSideParking.width,.16,'#a9a59c',.08)
   pavedBands(k,bayLine[0],bayLine[1],hospitalSideParking.width,.16)
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.wall.some((a,i)=>i&&pointLineDist(x,z,frontage.wall[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
@@ -343,6 +344,15 @@ export function landscape(k,scene,places,paths) {
       const size=5.2+rand()*3.5
       plantedTree(k,x,z,size,rand)
       if(s.kind==='drive')paintedTrunk(k,x,z,size*.0525)
+    }
+  }
+  // A row of columnar conifers stands behind the railing north of Gate 1 in the aerial.
+  const gate1=places.find(p=>p.id==='gate')
+  if(gate1)for(let i=1;i<frontage.cypress.length;i++){
+    const a=frontage.cypress[i-1],b=frontage.cypress[i],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+    for(let t=0;t<len;t+=3.6){
+      const x=a[0]+(b[0]-a[0])*t/len,z=a[1]+(b[1]-a[1])*t/len,along=Math.hypot(x-gate1.x,z-gate1.z)
+      if(z<gate1.z&&along>9&&along<70&&fitTrees(x,z,.7))columnarTree(k,x,z,7.5+rand()*2)
     }
   }
   const planted=[]
@@ -365,20 +375,4 @@ export function landscape(k,scene,places,paths) {
     footprints: ctxBuildings.polygons,
     dispose(){ctxBuildings.dispose();geometry.dispose();material.dispose();scene.remove(base)},
   }
-}
-
-// Offset the stretch of Kursi Road between Gate 2 and the south approach toward the campus.
-function frontageLine(paths) {
-  const road=paths.find(p=>p.kind==='external')
-  if(!road)return {wall:[],walk:[]}
-  const pts=road.points.filter(([x,z])=>x>=-262&&z>=-130)
-  const offset=(d)=>pts.map((p,i)=>{
-    const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)]
-    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1
-    // Campus lies on the south-east side of the road.
-    let nx=-dz/len,nz=dx/len
-    if(nx*(-p[0])+nz*(-p[1])<0){nx=-nx;nz=-nz}
-    return [p[0]+nx*d,p[1]+nz*d]
-  })
-  return {wall:offset(road.width/2+3.4),walk:offset(road.width/2+1.6)}
 }

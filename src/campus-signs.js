@@ -1,4 +1,8 @@
 import * as THREE from 'three'
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
+import { Font } from 'three/addons/loaders/FontLoader.js'
+import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
+import { gateOneLayout } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
@@ -147,18 +151,35 @@ export function addCampusSigns(world, places) {
     '#faf9f1',
     '#264565',
   )
-  board(
-    'gate',
-    'INTEGRAL UNIVERSITY',
-    0,
-    5.72,
-    -0.828,
-    15.5,
-    1.03,
-    '#176742',
-    null,
-    Math.PI,
-  )
+  // Gate 1 carries raised dark-green block letters across the road face of its
+  // beam (campus film, 0:01-0:03), not a painted board.
+  let font
+  function raisedLetters(id, text, x, y, z, width, height, color, yaw = 0) {
+    const place = byId.get(id)
+    font ??= new Font(helvetikerBold)
+    const geometry = new TextGeometry(text, { font, size: 1, depth: 0.22, curveSegments: 3, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 1 })
+    geometry.computeBoundingBox()
+    const box = geometry.boundingBox
+    const scale = Math.min(width / (box.max.x - box.min.x), height / (box.max.y - box.min.y))
+    geometry.translate(-(box.max.x + box.min.x) / 2, -(box.max.y + box.min.y) / 2, 0)
+    geometry.scale(scale, scale, 1)
+    const material = new THREE.MeshLambertMaterial({ color })
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.name = text
+    mesh.userData.placeId = id
+    mesh.castShadow = true
+    mesh.position.copy(localPosition(place, x, y, z))
+    mesh.rotation.y = place.rotation + yaw
+    world.add(mesh)
+    boards.push(mesh)
+    materials.push(material)
+  }
+  {
+    const { opening, pillar, beamBottom, beamHeight, beamDepth, house } = gateOneLayout
+    const beamA = opening / 2 + pillar, beamB = -(opening / 2 + house[0]) + 0.6
+    raisedLetters('gate', 'INTEGRAL UNIVERSITY', (beamA + beamB) / 2, beamBottom + beamHeight / 2,
+      -beamDepth / 2, (beamA - beamB) * 0.9, beamHeight * 0.76, '#17643a', Math.PI)
+  }
   board(
     'auditorium',
     'CENTRAL AUDITORIUM',

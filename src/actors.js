@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
 import { hospitalAmbulanceBays } from './clinical-layouts.js';
-import { parkingBayLine } from './site-details.js';
+import { frontageLine, parkingBayLine } from './site-details.js';
 
 const GROUND = 0.24;
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
@@ -369,6 +369,33 @@ export function createActors(scene, { paths, places }) {
   if (hospital) {
     for (const bay of hospitalAmbulanceBays) parkAtBuilding(hospital, bay, Math.PI / 2, ambulance());
   }
+  // The official aerial of the Gate 1 frontage shows rows of motorbikes, cars and
+  // autos parked between Kursi Road and the railing on both sides of the gate.
+  {
+    const line = frontageLine(paths).parking;
+    const gates = places.filter(place => place.kind === 'gate');
+    const drives = paths.filter(path => path.kind !== 'external' && path.kind !== 'walk');
+    const clear = (x, z) => gates.every(g => Math.hypot(x - g.x, z - g.z) > 11) &&
+      drives.every(d => d.points.every((p, i) => !i || segmentDistance(x, z, d.points[i - 1], p) > d.width / 2 + 2));
+    let k = 0;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      for (let t = 1; t < len - 1; k++) {
+        const x = a[0] + dx * t / len, z = a[1] + dz * t / len;
+        const near = gates.some(g => Math.hypot(x - g.x, z - g.z) < 45);
+        if (!clear(x, z) || !near) { t += 2; continue; }
+        const pick = k % 11;
+        if (pick === 4 || pick === 9) {
+          vehicles.push(stopped(vehicle(pick === 4 ? 'car' : 'auto', k), x, z, yaw));
+          t += 5.2;
+        } else {
+          vehicles.push(stopped(motorbike(k), x, z, yaw + Math.PI / 2 - 0.35));
+          t += 0.95;
+        }
+      }
+    }
+  }
   // The Commons view west from IIMS&R (Gen View-5, CC BY 3.0) shows cars in angled
   // bays on the hospital side of the drive along the ground's north edge.
   {
@@ -403,4 +430,10 @@ export function createActors(scene, { paths, places }) {
       traffic.dispose();
     },
   };
+}
+
+function segmentDistance(x, z, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz;
+  const t = len ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len)) : 0;
+  return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
 }

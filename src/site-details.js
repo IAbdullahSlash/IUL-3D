@@ -161,12 +161,14 @@ export function groundSports(k, p) {
 }
 
 /**
- * Campus boundary wall: a white plastered base, a panel with blue rectangular
- * insets and capped piers, as in the Commons hostel and campus photographs.
+ * Kursi Road boundary: white square piers on a low white plinth with dark iron
+ * railings between them, as in the official aerial of the Gate 1 frontage
+ * ("Aerial View of University", Integral University YouTube channel).
  * `line` is a polyline; bays that `blocked(x, z)` rejects are left open.
  */
-export function boundaryWall(k, line, blocked = () => false) {
-  const bay = 3.6
+export function boundaryFence(k, line, blocked = () => false) {
+  const bay = 3.4, iron = '#2f3b36'
+  k.layer('furniture')
   for (let j = 1; j < line.length; j++) {
     const a = line[j - 1], b = line[j]
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
@@ -177,17 +179,72 @@ export function boundaryWall(k, line, blocked = () => false) {
       const t = (i + 0.5) * bay + (len - count * bay) / 2
       const x = a[0] + ux * t, z = a[1] + uz * t
       if (blocked(x, z) || blocked(x - ux * bay / 2, z - uz * bay / 2) || blocked(x + ux * bay / 2, z + uz * bay / 2)) continue
-      k.layer('furniture')
-      k.box(x, 0.55, z, 0.32, 1.1, bay, '#efede6', yaw)
-      k.box(x, 1.12, z, 0.38, 0.06, bay, '#3f7fb8', yaw)
-      k.box(x, 1.55, z, 0.22, 0.8, bay - 0.45, '#efede6', yaw)
-      for (const s of [-1, 0, 1]) k.box(x + ux * s * 0.95, 1.55, z + uz * s * 0.95, 0.26, 0.42, 0.62, '#3f7fb8', yaw)
-      k.box(x, 2.0, z, 0.3, 0.1, bay - 0.4, '#e2e0d8', yaw)
+      k.box(x, 0.32, z, 0.38, 0.64, bay, '#ecebe4', yaw)
+      k.box(x, 0.66, z, 0.44, 0.06, bay, '#d9d7cf', yaw)
+      for (const y of [0.95, 2.0]) k.box(x, y, z, 0.05, 0.05, bay - 0.5, iron, yaw)
+      const bars = 13
+      for (let n = 0; n < bars; n++) {
+        const o = (n + 0.5) / bars - 0.5
+        k.box(x + ux * o * (bay - 0.6), 1.38, z + uz * o * (bay - 0.6), 0.035, 1.45, 0.035, iron, yaw)
+        k.box(x + ux * o * (bay - 0.6), 2.15, z + uz * o * (bay - 0.6), 0.07, 0.16, 0.07, iron, yaw, 0, Math.PI / 4)
+      }
       const px = x - ux * bay / 2, pz = z - uz * bay / 2
-      k.box(px, 1.1, pz, 0.48, 2.2, 0.48, '#f2f0ea', yaw)
-      k.box(px, 2.27, pz, 0.6, 0.14, 0.6, '#3f7fb8', yaw)
+      k.box(px, 1.15, pz, 0.55, 2.3, 0.55, '#f3f2ec', yaw)
+      k.box(px, 2.36, pz, 0.68, 0.14, 0.68, '#e3e1d9', yaw)
+      k.box(px, 2.5, pz, 0.42, 0.14, 0.42, '#f3f2ec', yaw)
     }
   }
+}
+
+/** Offset Kursi Road between Gate 2 and the south approach toward the campus. */
+export function frontageLine(paths) {
+  const road = paths.find(p => p.kind === 'external')
+  if (!road) return { fence: [], walk: [], parking: [] }
+  const pts = road.points.filter(([x, z]) => x >= -262 && z >= -130)
+  const offset = d => pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1
+    // Campus lies on the south-east side of the road.
+    let nx = -dz / len, nz = dx / len
+    if (nx * -p[0] + nz * -p[1] < 0) { nx = -nx; nz = -nz }
+    return [p[0] + nx * d, p[1] + nz * d]
+  })
+  const half = road.width / 2
+  return { fence: offset(half + 3.4), walk: offset(half + 1.6), parking: offset(half + 1.7), cypress: offset(half + 5.3) }
+}
+
+// Overture footprint b044cbb7 inside Gate 1 carries the red-tiled open shelter
+// seen in the official aerial. Its 8.9 m height is a procedural estimate.
+export const gateShelterFootprint = 'b044cbb7-f584-4a30-9e03-de3080c4b6c7'
+
+export function tiledShelter(k, ring) {
+  const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length
+  const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
+  const [a, b, c] = ring
+  const w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(c[0] - b[0], c[1] - b[1])
+  const yaw = Math.atan2(b[0] - a[0], b[1] - a[1])
+  const ux = Math.sin(yaw), uz = Math.cos(yaw), vx = Math.cos(yaw), vz = -Math.sin(yaw)
+  k.layer('buildings')
+  k.box(cx, 0.15, cz, d + 0.6, 0.3, w + 0.6, '#c5c0b2', yaw)
+  for (const su of [-1, 1]) for (const sv of [-1, 0.33, -0.33, 1]) {
+    const px = cx + ux * su * (w / 2 - 0.3) + vx * sv * (d / 2 - 0.3)
+    const pz = cz + uz * su * (w / 2 - 0.3) + vz * sv * (d / 2 - 0.3)
+    k.box(px, 1.55, pz, 0.32, 2.5, 0.32, '#efede6', yaw)
+  }
+  k.box(cx, 2.9, cz, d + 0.4, 0.22, w + 0.4, '#e9e6dc', yaw)
+  const rise = 1.5, run = d / 2 + 0.7, pitch = Math.atan2(rise, run)
+  for (const side of [-1, 1]) {
+    k.box(cx + vx * side * run / 2, 3.0 + rise / 2, cz + vz * side * run / 2, Math.hypot(rise, run), 0.14, w + 1.4, side > 0 ? '#b2553f' : '#a44c39', yaw, 0, -side * pitch)
+  }
+  k.box(cx, 3.05 + rise, cz, 0.3, 0.16, w + 1.5, '#8f4232', yaw)
+}
+
+/** Slender columnar conifer, as in the row behind the Gate 1 railing. */
+export function columnarTree(k, x, z, h) {
+  k.layer('trees')
+  k.cylinder(x, h * 0.12, z, 0.22, h * 0.24, 0.22, '#6d6350')
+  k.part('cone', x, h * 0.55, z, h * 0.2, h * 0.85, h * 0.2, '#3f6440')
+  k.part('cone', x, h * 0.72, z, h * 0.15, h * 0.55, h * 0.15, '#4b7149')
 }
 
 // Angled parking on the hospital side of the drive along the ground's north edge,

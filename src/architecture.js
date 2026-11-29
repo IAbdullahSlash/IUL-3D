@@ -173,20 +173,7 @@ export function gate(k,p) {
   const {x,z,w,h}=p
   k.layer('buildings'); k.owner(p.id)
   if (p.id === 'gate') {
-    // The campus film shows a plain lintel, square pillars and blue bands.
-    const ivory='#efecd8', stripe='#56849e'
-    k.box(x,5.72,z,w,1.18,1.64,ivory)
-    for (const side of [-1,1]) {
-      const px=x+side*(w/2-.95)
-      k.box(px,2.67,z,1.9,5.34,1.86,ivory)
-      k.box(px,.24,z,2.12,.48,2.06,'#b6b4a6')
-      k.box(px,.58,z,1.96,.16,1.93,stripe)
-      k.box(px,4.0,z,1.96,.22,1.93,stripe)
-      k.box(px+side*2.59,1.21,z,4.16,2.42,.71,ivory)
-      k.box(px+side*2.59,2.31,z,4.16,.14,.76,stripe)
-      k.box(px,1.12,z+1.74,.48,2.22,.48,ivory)
-      k.box(px,.39,z+1.74,.52,.21,.52,stripe)
-    }
+    gateOne(k,p)
     k.owner(null)
     return
   }
@@ -214,5 +201,83 @@ function solarField(k,x,z,w,d,h){
     const xx=x-w*.5+(i+.5)*w/nx,zz=z-d*.5+(j+.5)*d/nz
     k.box(xx,h+.45,zz,w/nx-.1,.17,d/nz-.17,'#617f9b',0,-.105)
     k.box(xx,h+.56,zz,.055,.055,d/nz-.19,'#9aabb3',0,-.105)
+  }
+}
+
+// Gate 1 from the university campus film (0:01-0:03), the 2016 admissions film and
+// the official aerial. A single white pillar carries the lettered beam to a guard
+// house on the south side. Blue bands ring the pillar, the guard house has a blue
+// arched hood, teal grille leaves swing inward and a low wing wall steps down to the
+// railing. Gate-local metres: +x runs north along Kursi Road, +z points into campus.
+export const gateOneLayout = { opening: 9.4, beamBottom: 5.05, beamHeight: 1.45, beamDepth: 0.95, pillar: 1.35, house: [4.6, 4.8, 3.5] }
+
+function gateOne(k,p) {
+  const {x,z}=p, L=gateOneLayout
+  const at=(lx,lz)=>[x+lx,z+lz]
+  const box=(lx,y,lz,w,h,d,c,yaw=0,pitch=0,roll=0)=>k.box(x+lx,y,z+lz,w,h,d,c,yaw,pitch,roll)
+  const white='#f4f3ed', blue='#3c7fbd', teal='#3e8f8c', sky='#7fb2d6'
+  const half=L.opening/2, px=half+L.pillar/2, top=L.beamBottom+L.beamHeight
+  // Paved apron with banded pavers through the opening.
+  box(0,.12,0,L.opening+1,.16,9,'#b9b3a5')
+  for(let i=-3;i<=3;i++)box(0,.205,i*1.3,L.opening+.8,.02,.6,'#b4685c')
+  // North pillar, stepped at the top, with blue bands under the beam and near its foot.
+  box(px,top/2,0,L.pillar,top,L.pillar,white)
+  box(px,.3,0,L.pillar+.25,.6,L.pillar+.25,'#d9d7cf')
+  box(px,.95,0,L.pillar+.06,.32,L.pillar+.06,blue)
+  box(px,L.beamBottom-.45,0,L.pillar+.18,.42,L.pillar+.18,blue)
+  box(px,L.beamBottom-.95,0,L.pillar+.3,.5,L.pillar+.3,white)
+  // Wing wall stepping down to the railing, with a sloping blue coping.
+  const wx=px+L.pillar/2
+  box(wx+1.6,1.2,.2,3.2,2.4,.42,white)
+  box(wx+1.6,1.85,-.03,3.25,.2,.47,blue,0,0,-.22)
+  box(wx+3.9,.75,.2,1.6,1.5,.42,white)
+  box(wx+3.9,1.52,-.03,1.65,.16,.47,blue)
+  // Guard house on the south side; the beam's south end bears on its upper storey.
+  const [hw,hd,hh]=L.house, hx=-(half+hw/2)
+  box(hx,.2,0,hw+.4,.4,hd+.4,'#d4d1c7')
+  box(hx,hh/2+.3,0,hw,hh,hd,white)
+  box(hx,2.95,0,hw+.08,.24,hd+.08,blue)
+  box(hx,hh+.31,0,hw-.1,.06,hd-.1,'#c9c6bc')
+  for(const s of [-1,1]){
+    box(hx+s*hw/2,hh+.75,0,.3,.5,hd+.25,white); box(hx,hh+.75,s*hd/2,hw+.25,.5,.3,white)
+    box(hx+s*hw/2,hh+1.03,0,.36,.08,hd+.35,blue); box(hx,hh+1.03,s*hd/2,hw+.35,.08,.36,blue)
+  }
+  // Raised parapet carrying the beam, with the arched cut-out seen in the 2016 film.
+  const parapet=L.beamDepth+.1
+  box(hx+.7,top-.8,0,hw-1.4,top-hh-.6+.8,parapet,white)
+  k.part('segmentOpening',x+hx+.7,hh+1.55,z+parapet/2+.04,1.6,1.1,.08,sky)
+  // Window and blue arched hood facing the road; door on the campus side.
+  box(hx,1.75,-hd/2-.03,1.8,1.25,.06,'#516b73')
+  for(let i=1;i<4;i++)box(hx-.9+i*.45,1.75,-hd/2-.07,.04,1.25,.04,'#c9cdc6')
+  k.part('vault',x+hx,2.55,z-hd/2-.35,2.5,1.5,.7,blue)
+  box(hx,1.2,hd/2+.03,1.0,2.1,.06,'#7a8a8c')
+  // The lettered beam, from the pillar's outer face into the guard house.
+  const beamA=px+L.pillar/2, beamB=hx-hw/2+.6, beamC=(beamA+beamB)/2, beamW=beamA-beamB
+  box(beamC,L.beamBottom+L.beamHeight/2,0,beamW,L.beamHeight,L.beamDepth,white)
+  box(beamC,top+.04,0,beamW+.06,.08,L.beamDepth+.06,'#dcdbd3')
+  box(beamC,L.beamBottom-.04,0,beamW-.2,.08,L.beamDepth-.1,'#e1e0d9')
+  // Camera housing on top of the beam.
+  box(2.2,top+.32,0,.55,.5,.45,'#8c9290')
+  k.cylinder(x+2.42,top+.95,z,.04,.9,.04,'#5c6260')
+  // Teal grille leaves standing open against the inside of the opening.
+  for(const side of [-1,1]){
+    const hinge=side*(half-.15), leaf=half-.25
+    box(hinge,1.0,leaf/2+.4,.07,1.9,leaf,teal)
+    for(let i=0;i<=8;i++)box(hinge,1.0,.4+i*leaf/8,.06,1.9,.05,'#5aa6a2')
+    for(const y of [.2,1.0,1.9])box(hinge,y,leaf/2+.4,.1,.08,leaf,teal)
+  }
+  // Twin-arm lamp just inside the pillar, as in the 2016 film.
+  k.layer('furniture')
+  twinLampAt(k,...at(px+2.8,3.2),Math.PI/2)
+  k.layer('buildings')
+}
+
+function twinLampAt(k,x,z,yaw){
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  k.cylinder(x,.42,z,.5,.84,.5,'#a3a69a')
+  k.cylinder(x,4.3,z,.2,8.6,.2,'#7c837d')
+  for(const side of [-1,1]){
+    k.box(x+c*side*.75,8.78,z-s*side*.75,1.5,.09,.09,'#7c837d',yaw,0,side*.18)
+    k.box(x+c*side*1.55,8.86,z-s*side*1.55,.72,.2,.34,'#5d6762',yaw)
   }
 }
