@@ -257,3 +257,62 @@ export function parkingBayLine({ a, b, offset } = hospitalSideParking) {
   const nx = dz / len, nz = -dx / len
   return [[a[0] + nx * offset, a[1] + nz * offset], [b[0] + nx * offset, b[1] + nz * offset]]
 }
+
+// Grey interlocking pavers laid in fan arcs, as on the campus walkways in the
+// 2026 reels (Instagram, @integralitesx). Arcs repeat every 1.2 m across the walk.
+export function fanPavers(k, a, b, width, top) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+  if (len < 2) return
+  const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz)
+  const cols = Math.max(1, Math.floor(width / 1.2))
+  for (let t = 0.6; t < len - 0.3; t += 1.2) {
+    for (let c = 0; c < cols; c++) {
+      const off = (c + 0.5 - cols / 2) * width / cols
+      const x = a[0] + ux * t - uz * off, z = a[1] + uz * t + ux * off
+      for (const [r, tone] of [[0.55, '#8f9796'], [0.32, '#9ba2a0']])
+        k.box(x, top + 0.006, z, r * 2 * 0.9, 0.01, 0.07, tone, yaw + Math.PI / 2)
+    }
+  }
+}
+
+/** Low clipped hedge behind a drive's striped curb, in runs with gaps. */
+export function clippedHedges(k, segments, blocked = () => false) {
+  k.layer('trees')
+  for (const s of segments) {
+    if (s.kind !== 'drive') continue
+    const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], len = Math.hypot(dx, dz)
+    if (len < 10) continue
+    const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz)
+    for (const side of [-1, 1]) {
+      const off = s.half + 1.65
+      for (let t = 3; t < len - 3; t += 1.5) {
+        // Runs of about 18 m with 4.5 m gaps, staggered by side.
+        if (((t + (side > 0 ? 9 : 0)) % 22.5) > 18) continue
+        const x = s.a[0] + ux * t - uz * side * off, z = s.a[1] + uz * t + ux * side * off
+        if (segments.some(o => o !== s && pointLineDist(x, z, o.a, o.b) < o.half + 1.2) || blocked(x, z)) continue
+        k.box(x, 0.42, z, 0.85, 0.8, 1.55, '#4d7243', yaw)
+        k.box(x, 0.84, z, 0.8, 0.06, 1.5, '#5d8350', yaw)
+      }
+    }
+  }
+}
+
+/** Black ornamental lantern on a fluted post, as along the park walk in the reels. */
+export function lantern(k, x, z) {
+  k.layer('furniture')
+  k.cylinder(x, 0.3, z, 0.42, 0.6, 0.42, '#2f3331')
+  k.cylinder(x, 1.9, z, 0.13, 3.0, 0.13, '#2f3331')
+  k.box(x, 3.45, z, 0.42, 0.55, 0.42, '#e8dfb8')
+  k.part('cone', x, 3.85, z, 0.62, 0.3, 0.62, '#2f3331', Math.PI / 4)
+  k.cylinder(x, 4.05, z, 0.05, 0.2, 0.05, '#2f3331')
+}
+
+/** Low black iron railing between two points. */
+export function ironRailing(k, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+  if (len < 1) return
+  k.layer('furniture')
+  const yaw = Math.atan2(dx, dz)
+  for (const y of [0.25, 0.95]) k.box((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, 0.04, 0.04, len, '#2b2f2d', yaw)
+  for (let t = 0; t <= len; t += 2.5) k.box(a[0] + dx * t / len, 0.55, a[1] + dz * t / len, 0.07, 1.1, 0.07, '#2b2f2d', yaw)
+}

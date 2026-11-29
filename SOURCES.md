@@ -197,3 +197,13 @@ A frontal photograph on the university's Justdial listing (2024) and reel frames
 - An IUL letter sculpture stands in a flowering hedge bed in front of the central bays: a dark I with a gold sphere, a blue U and a dark L.
 
 An older reel frame shows the same elevation in teal with an ACADEMIC BLOCK I board, which supports the earlier note that Block I and Block B refer to the same building at different times. The model follows the current blue scheme. Arch proportions, hedge extent and sculpture size are estimated. [Justdial listing](https://www.justdial.com/Lucknow/Integral-University-Academic-Near-Dashauli-Block-1-Basha/0522PX522-X522-240210041203-P4Z5_BZDET)
+
+### Avenues and paths
+
+The 2026 reels (Instagram, @integralitesx and @integralunilko_official) show the campus walks and drives at eye level:
+
+- Drives have grey surfaces with blue-and-white striped curbs. Clipped box hedges run behind the curbs in long runs with gaps.
+- Footpaths through the lawns are grey interlocking pavers laid in a fan pattern. The Main avenue keeps the rose paving seen in the labelled aerial.
+- The park-side walk along University Ground has black ornamental lanterns on posts and a low black iron railing.
+
+The model adds hedges along the academic-core drives, the fan-pattern pavers on walks, and the lanterns and railing on the Ground perimeter walk. Hedge run lengths, lantern spacing and the paver pattern scale are estimated.

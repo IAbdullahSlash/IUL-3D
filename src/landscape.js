@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import {randomSequence} from './model-kit.js'
-import { boundaryFence, columnarTree, frontageLine, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
+import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -272,7 +272,8 @@ export function landscape(k,scene,places,paths) {
   for(const p of paths){
     const road=p.kind!=='walk', major=p.kind==='external'
     const promenade=p.name==='Main avenue'
-    const color=major?'#747e79':promenade?'#bb8f83':road?'#a4a699':'#c6a393'
+    // Walks are grey interlocking pavers in the reels; the Main avenue keeps its rose paving.
+    const color=major?'#747e79':promenade?'#bb8f83':road?'#a4a699':'#a5aba8'
     // Keep the roads and their rounded joints at distinct levels where they overlap.
     const top=major?.196:promenade?.178:road?.17:.155
     const jointHeight=road?.102:.063
@@ -306,9 +307,18 @@ export function landscape(k,scene,places,paths) {
           k.strip(a[0]+sx,a[1]+sz,b[0]+sx,b[1]+sz,.13,.225,'#d0ccb7')
         }
       }
-      // Walks and the avenue use banded red and grey pavers, as in the campus photographs.
-      if(!road||promenade)pavedBands(k,a,b,p.width,top)
-      if(len>17)for(let t=11;t<len-4;t+=22){
+      // The Main avenue keeps banded red and grey pavers; walks use grey fan-pattern pavers.
+      if(promenade)pavedBands(k,a,b,p.width,top)
+      else if(!road)fanPavers(k,a,b,p.width,top)
+      // The reels show black lanterns and a low iron railing along the park-side walk.
+      const parkWalk=p.name==='Ground perimeter'
+      if(parkWalk&&len>8){
+        const off=p.width/2+.7, sx=-dz*off, sz=dx*off
+        ironRailing(k,[a[0]+sx,a[1]+sz],[b[0]+sx,b[1]+sz])
+        for(let t=6;t<len-3;t+=14)lantern(k,a[0]+dx*t-sx,a[1]+dz*t-sz)
+        k.layer('terrain')
+      }
+      if(len>17&&!parkWalk)for(let t=11;t<len-4;t+=22){
         const xx=a[0]+dx*t-dz*(p.width/2+.94),zz=a[1]+dz*t+dx*(p.width/2+.94)
         if(places.some(pl=>nearPlace(xx,zz,pl,0)))continue
         if(road)twinLamp(k,xx,zz,Math.atan2(dx,dz));else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
@@ -319,6 +329,11 @@ export function landscape(k,scene,places,paths) {
   const buildingPlaces=places.filter(p=>!['ground','garden','parking','spot'].includes(p.kind))
   stripedCurbs(k,modeled,(x,z)=>buildingPlaces.some(p=>nearPlace(x,z,p,.2))||namedFootprints.some(poly=>insidePolygon(x,z,poly)))
   const ctxBuildings=contextBuildings(k,scene,places,modeled,isCampus)
+  // Clipped hedges line the drives behind their curbs in the reels.
+  const gatesNear=places.filter(p=>p.kind==='gate')
+  clippedHedges(k,coreSegments,(x,z)=>!inCampus(x,z)||buildingPlaces.some(p=>nearPlace(x,z,p,1))
+    ||gatesNear.some(g=>Math.hypot(x-g.x,z-g.z)<16)
+    ||namedFootprints.some(poly=>insidePolygon(x,z,poly))||ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)))
   // Railing and footpath on the campus side of Kursi Road, Gate 2 to the south approach.
   const frontage=frontageLine(paths)
   const gates=places.filter(p=>p.kind==='gate')
