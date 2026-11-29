@@ -165,3 +165,13 @@ The official reel aerials of IIMS&R (Instagram, @integralunilko_official, reel `
 
 Bay count, canopy span, pavilion size and the annex's exact outline are estimated from the oblique aerials and imagery. The reel frames are kept in a local, git-excluded reference folder and are not distributed. The hospital's **West forecourt** inspection view frames this frontage.
 
+
+### Teaching-block courtyards
+
+A 2026 reel of a courtyard badminton tournament (Instagram, @integralitesx, reel `DgLFDZVyB5q`) and the 2007 Commons photograph *Classrooms Integral University* (Iumanager, CC BY 3.0) show the same courtyard design:
+
+- Open galleries run along the courtyard on every floor. They have square white piers, parapets with a blue top line and pairs of blue diamond tiles in each bay, and blue bands at the slab edges.
+- A semicircular stair projects into the court.
+- The floor is worn grass with painted badminton lines and a net, edged by hedges and potted plants.
+
+Which block hosted the tournament is not stated, so the model applies the design to both Block E and Block F courtyards. Gallery depth, bay spacing and stair position are estimated. Block E gains a **Courtyard** inspection view. [Classrooms photograph](https://commons.wikimedia.org/wiki/File:Classrooms_Integral_University.JPG)

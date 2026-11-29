@@ -30,6 +30,7 @@ export const facadeViews = {
     pitch: 0.30, width: 63, height: 40, keyRotation: blockELayout.yaw - 0.61,
     roof: { x: 0, z: 0, y: 10, yaw: blockELayout.yaw - 0.31, pitch: 1.21, width: 88, height: 90 },
     rear: { x: -blockELayout.front + 5.3, z: 0, y: 14.1, yaw: -1.89, pitch: 0.43, width: 64, height: 43, keyRotation: -1.86 },
+    courtyard: { x: blockELayout.court.z, z: 0, y: 9, yaw: -0.35, pitch: 1.2, width: 46, height: 42 },
   },
   'block-f': {
     x: 0, z: blockFLayout.d / 2 - 3.2, y: 11.5, yaw: 0.58, pitch: 0.37, width: 102, height: 55,

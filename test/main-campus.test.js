@@ -104,3 +104,12 @@ test('the hospital forecourt, garden and parking sit clear of drives and the bui
     }
   }
 })
+
+test('teaching-block courtyards leave room for galleries and a badminton court', async () => {
+  const { blockELayout, blockFLayout } = await import('../src/teaching-layouts.js')
+  const { courtGalleryDepth } = await import('../src/teaching-blocks.js')
+  for (const { court } of [blockELayout, blockFLayout]) {
+    const inner = [court.w, court.d].map(n => n - 2 * (courtGalleryDepth + 0.9)).sort((a, b) => a - b)
+    assert.ok(inner[1] >= 13.4 && inner[0] >= 6.1, `court ${court.w} x ${court.d} fits badminton lines`)
+  }
+})
