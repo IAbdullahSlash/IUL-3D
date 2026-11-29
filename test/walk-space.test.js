@@ -38,6 +38,34 @@ test('walking slides along obstacles and stays inside the modeled campus', () =>
   assert.ok(position.x >= -20 + footRadius && position.x < -19)
 })
 
+test('sliding against a rotated wall preserves only the motion along it', () => {
+  const c = Math.SQRT1_2, s = Math.SQRT1_2
+  const space = createWalkSpace(bounds, [{ ...flat, x: 0, z: 0, c, s, hw: 0.2, hd: 5, top: 3 }])
+  const position = space.spawn([-c, s])
+  move(space, position, c * 0.065 + s * 0.025, -s * 0.065 + c * 0.025, 90)
+  const across = c * position.x - s * position.z
+  const along = s * position.x + c * position.z
+  assert.ok(across <= -0.2 - footRadius && across > -0.49)
+  assert.ok(Math.abs(along - 2.25) < 0.001)
+
+  const headOn = space.spawn([-c, s])
+  move(space, headOn, c * 0.07, -s * 0.07)
+  assert.ok(Math.abs(s * headOn.x + c * headOn.z) < 0.001)
+})
+
+test('a glancing step can continue around a round post without another steering input', () => {
+  const space = createWalkSpace(bounds, [
+    { ...flat, x: 0, z: 0, hw: 0.35, hd: 0.35, top: 2, circular: true, surface: false },
+  ])
+  const position = space.spawn([-2, 0.23])
+  for (let i = 0; i < 80; i++) {
+    move(space, position, 0.0625, 0, 1)
+    assert.ok(Math.hypot(position.x, position.z) >= 0.35 + footRadius)
+  }
+  assert.ok(position.x > 2)
+  assert.ok(position.z > 0.6)
+})
+
 test('a hop returns to the surface and can clear a shallow curb', () => {
   const space = createWalkSpace(bounds, [
     { ...flat, x: 0, z: 0, hw: 1, hd: 0.7, top: 0.07 },

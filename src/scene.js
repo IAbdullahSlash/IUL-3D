@@ -195,9 +195,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(walking.active){
       if(!dirty && reducedMotion.matches && !walking.moving){previous=t;return}
       if(!dirty && t-previous<1000/30-1)return
-      const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.12)
+      const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
       walking.update(dt)
-      if(!reducedMotion.matches)actors.update(dt)
+      if(!reducedMotion.matches)actors.update(Math.min(dt,.12))
       previous=t;dirty=false
       renderer.render(world,walking.camera)
       return

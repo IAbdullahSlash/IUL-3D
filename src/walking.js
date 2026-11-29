@@ -4,8 +4,8 @@ import { walkDelta } from './walk-space.js'
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
 const lookLimit = 1.15
-const walkSpeed = 2.25
-const runSpeed = 4.75
+const walkSpeed = 2.75
+const runSpeed = 5.5
 const eyeHeight = 1.58
 const moveKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
@@ -266,7 +266,8 @@ export function createWalkingView({
       if (keys.has('ArrowLeft')) heading -= dt * 1.7
       if (keys.has('ArrowRight')) heading += dt * 1.7
       const sprint = running || keys.has('ShiftLeft') || keys.has('ShiftRight')
-      const [dx, dz] = walkDelta(heading, f, s, (sprint ? runSpeed : walkSpeed) * dt)
+      const distance = (sprint ? runSpeed : walkSpeed) * dt
+      const [dx, dz] = walkDelta(heading, f, s, distance)
       const { x, z } = position
       const count = Math.max(1, Math.ceil(dt / 0.04))
       for (let i = 0; i < count; i++) space.advance(position, dx / count, dz / count, dt / count, jump && i === 0)
@@ -278,9 +279,10 @@ export function createWalkingView({
           avatarHeading + MathUtils.euclideanModulo(Math.atan2(position.x - x, position.z - z) - avatarHeading + Math.PI, Math.PI * 2) - Math.PI,
           14, dt,
         )
-        stride.phase += travelled * (sprint ? 5.2 : 6.8)
+        stride.phase += travelled * (sprint ? 2.5 : 3.8)
       }
-      stride.amount = MathUtils.damp(stride.amount, travelled && position.grounded ? (sprint ? 0.61 : 0.43) : 0, 12, dt)
+      const motion = distance && position.grounded ? Math.min(1, travelled / distance) : 0
+      stride.amount = MathUtils.damp(stride.amount, motion * (sprint ? 0.61 : 0.43), 12, dt)
       updateCamera(dt)
     },
     dispose() {
