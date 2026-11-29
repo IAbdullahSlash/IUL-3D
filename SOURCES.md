@@ -102,13 +102,15 @@ This pass extended the model beyond the academic core using four additional sour
 
 | Place | Basis | Remaining uncertainty |
 | --- | --- | --- |
-| Girls Hostel | Overture place name, imagery outline about 89 × 102 m | Storey count estimated at five. The semicircular stair towers are positioned from roof shadows. |
+| Girls Hostel | Overture place name, imagery outline about 89 × 102 m, university hostel photographs | Nine storeys are counted from the photographed frontage. The positions of the maroon bays and the semicircular stair towers (placed from roof shadows) are interpreted. |
 | Girls Old Hostel | Overture place name, footprint `a0e2ad9d`, 11.8 m height | The listing point falls on a neighbouring wing. Courtyard proportions are interpreted. |
-| Boys Hostel · South and North complexes | Imagery outlines and dome positions, Commons photographs | Which photographed block corresponds to which complex is unconfirmed. The north complex is partly beyond the imagery crop and its plan is simplified. |
+| Boys Hostel · South and North complexes | Imagery outlines, Commons and university photographs, reel aerials | The reel aerials show both complexes built to one design, facing each other across a palm lawn with their domed towers. The north complex is partly beyond the imagery crop, and its closed courtyard follows the aerials. The panel-row layout is interpreted. |
 | Boys Hostel Hall 4 | Overture place name | The plan is simplified to an L-shape. |
-| Barrel-roof Hall | Overture footprint `c484a915`, imagery | Its use is not documented in the sources consulted. The roof is widened slightly beyond the footprint to match the imagery. |
-| East Gate | OSM gate node | The gate is not photographed and uses the generic gate model. |
-| Courts and cricket strip | Imagery | Court markings follow standard dimensions. The football goal positions are interpreted. |
+| Barrel-roof Hall | Overture footprint `c484a915`, imagery | Its use is unconfirmed. The university's hostel page shows an open-sided dining hall under a steel-truss roof, which may be this building. The roof is widened slightly beyond the footprint to match the imagery. |
+| East Gate | OSM gate node | No photograph was found in the reels, Commons or the university's pages, so it still uses the generic gate model. |
+| Courts and cricket strip | Imagery, reel close-up and night aerial | Court markings follow standard dimensions. The reels add the basketball court's blue-violet key panels and black chain-link fence. The football goal positions are interpreted. |
+
+**Hostel photographs and reels.** The university's [hostel facility page](https://www.iul.ac.in/Admissions/Hostel_Facility) photographs the Boys Hostel frontage and the Girls' Hostel. The Boys Hostel photograph shows the raised entrance tower with stacked arched loggias, balcony railings, a blue *BOYS HOSTEL* nameboard and the scalloped blue dome above it. The Girls' Hostel photographs show a nine-storey cream block with maroon recessed bays, green-glazed arched windows, and a curved cream canopy on raking fins before a green pointed arch and red steps. Aerial frames in the reel [DaNLIz_Izhn](https://www.instagram.com/reel/DaNLIz_Izhn/) (@integralunilko_official) show the two domed complexes facing each other across a palm lawn, solar tables on their roofs and the closed courtyard of the northern complex. The reel grades the domes turquoise, so the model follows the blue of the university photograph. None of these images are distributed with the model.
 
 The building earlier modeled as a free-standing mosque is the Administration Block. See [Identifications by a campus member](#identifications-by-a-campus-member).
 

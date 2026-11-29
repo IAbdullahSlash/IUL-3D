@@ -1,4 +1,5 @@
 import { roofSlab } from './block-details.js'
+import { solarRow } from './roof-details.js'
 
 // White rendered walls with sky-blue bands and diamond tiles, as in the Commons
 // photographs of the boys' and girls' hostels (Iumanager, CC BY 3.0).
@@ -7,7 +8,17 @@ const shade = '#e3e3dc'
 const blue = '#3d7fc1'
 const tile = '#5c9ad3'
 const glass = '#5e7883'
-const domeBlue = '#3a78bf'
+// The university's Boys Hostel photograph shows mid-blue domes; reel aerials tint
+// them turquoise, which is treated as colour grading.
+const domeBlue = '#3a83c6'
+const domeRib = ['#4a8fcf', '#3f82c3']
+
+// Wall treatments. The Girls Hostel photographs on the university's hostel page
+// show cream walls, maroon recessed bays with arched windows and green glass.
+const styles = {
+  boys: { wall: white, band: blue, glass, frame: shade, tiles: true, bay: null },
+  girls: { wall: '#efe2b4', band: null, glass: '#5d9470', frame: '#f7efd2', tiles: false, bay: '#963a3a' },
+}
 const floorHeight = 3.3
 
 const inside = (wings, self, x, z) => wings.some(o => o !== self &&
@@ -27,12 +38,12 @@ function outward(face, distance) {
   return [Math.sin(face.yaw) * distance, Math.cos(face.yaw) * distance]
 }
 
-function hostelWing(b, wing, wings) {
+function hostelWing(b, wing, wings, solar, style) {
   const { x, z, w, d, floors } = wing
   const top = floors * floorHeight + 0.3
   b.box(x, 0.15, z, w + 0.5, 0.3, d + 0.5, '#bdb8aa')
-  b.box(x, top / 2 + 0.15, z, w, top, d, white)
-  for (let f = 1; f <= floors; f++) b.box(x, 0.3 + f * floorHeight - 0.08, z, w + 0.22, 0.26, d + 0.22, blue)
+  b.box(x, top / 2 + 0.15, z, w, top, d, style.wall)
+  if (style.band) for (let f = 1; f <= floors; f++) b.box(x, 0.3 + f * floorHeight - 0.08, z, w + 0.22, 0.26, d + 0.22, style.band)
   for (const face of faces(wing)) {
     const bays = Math.max(1, Math.round(face.span / 3.4))
     const pitch = face.span / bays
@@ -41,16 +52,24 @@ function hostelWing(b, wing, wings) {
       const t = (i + 0.5) * pitch - face.span / 2
       const [px, pz] = face.at(t)
       if (inside(wings, wing, px - ox * 8, pz - oz * 8)) continue
+      // Every fourth bay is a full-height maroon recess with arched windows.
+      const recess = style.bay && i % 4 === 2
+      if (recess) b.box(px + ox, top / 2 + 0.15, pz + oz, pitch * 0.92, top - 0.3, 0.1, style.bay, face.yaw)
       for (let f = 0; f < floors; f++) {
         const y = 0.3 + f * floorHeight + 1.55
-        b.box(px + ox, y, pz + oz, pitch * 0.5 + 0.3, 1.75, 0.1, shade, face.yaw)
-        b.box(px + ox * 2, y, pz + oz * 2, pitch * 0.5, 1.5, 0.08, glass, face.yaw)
-        b.box(px + ox * 3, y - 0.82, pz + oz * 3, pitch * 0.5 + 0.4, 0.1, 0.3, white, face.yaw)
+        if (recess) {
+          b.part('pointedOpening', px + ox * 2, y, pz + oz * 2, pitch * 0.4, 1.9, 0.08, style.glass, face.yaw)
+          continue
+        }
+        b.box(px + ox, y, pz + oz, pitch * 0.5 + 0.3, 1.75, 0.1, style.frame, face.yaw)
+        b.box(px + ox * 2, y, pz + oz * 2, pitch * 0.5, 1.5, 0.08, style.glass, face.yaw)
+        b.box(px + ox * 3, y - 0.82, pz + oz * 3, pitch * 0.5 + 0.4, 0.1, 0.3, style.wall, face.yaw)
       }
     }
-    // Parapet with a running band of blue diamond tiles.
+    // Parapet, with a running band of blue diamond tiles on the boys' hostels.
     const [mx, mz] = face.at(0)
-    b.box(mx + ox, top + 0.7, mz + oz, face.span + 0.3, 1.1, 0.3, white, face.yaw)
+    b.box(mx + ox, top + 0.7, mz + oz, face.span + 0.3, 1.1, 0.3, style.wall, face.yaw)
+    if (!style.tiles) continue
     const tiles = Math.floor(face.span / 1.5)
     for (let i = 0; i < tiles; i++) {
       const [px, pz] = face.at((i + 0.5) * face.span / tiles - face.span / 2)
@@ -59,6 +78,21 @@ function hostelWing(b, wing, wings) {
     }
   }
   roofSlab(b.at(x, z), w - 0.3, d - 0.3, top + 0.15)
+  if (solar && wing.w >= 9 && wing.d >= 9) rooftopSolar(b, wing, top + 0.15)
+}
+
+// Tilted panel tables run along each wing roof in the reel aerials.
+function rooftopSolar(b, { x, z, w, d }, deck) {
+  const along = w >= d, length = along ? w : d, span = along ? d : w
+  const segments = Math.max(1, Math.floor((length - 4) / 15))
+  const seg = (length - 4) / segments - 2.4
+  const rows = Math.max(1, Math.floor((span - 3) / 3.6))
+  for (let i = 0; i < segments; i++) for (let r = 0; r < rows; r++) {
+    const t = (i + 0.5) * (length - 4) / segments - (length - 4) / 2
+    const o = (r + 0.5) * (span - 3) / rows - (span - 3) / 2
+    const at = along ? b.at(x + t, z + o) : b.at(x + o, z + t, Math.PI / 2)
+    solarRow(at, seg, deck, Math.max(2, Math.round(seg / 1.1)), 1.9, 0.19)
+  }
 }
 
 function roundTower(b, x, z, floors, r = 3.2) {
@@ -85,18 +119,44 @@ function ribbedDome(b, { x, z, r }, base) {
   b.part('round', x, base + drum / 2, z, r * 2 + 0.6, drum, r * 2 + 0.6, white)
   for (let j = 0; j < 12; j++) {
     const a = j * Math.PI / 6
-    b.part('pointedOpening', x + Math.sin(a) * (r + 0.32), base + drum * 0.5, z + Math.cos(a) * (r + 0.32), 1.9, 2.8, 0.25, blue, a)
+    b.part('pointedOpening', x + Math.sin(a) * (r + 0.32), base + drum * 0.5, z + Math.cos(a) * (r + 0.32), 1.3, 2.2, 0.25, glass, a)
   }
   b.part('round', x, base + drum + 0.2, z, r * 2 + 1.2, 0.4, r * 2 + 1.2, '#e8ecef')
   const spring = base + drum + 0.35
   b.part('dome', x, spring, z, r * 2, r * 1.3, r * 2, domeBlue)
   for (let j = 0; j < 12; j++) {
     const a = j * Math.PI / 6 + Math.PI / 12
-    b.part('dome', x + Math.sin(a) * r * 0.66, spring, z + Math.cos(a) * r * 0.66, r * 0.78, r * 1.02, r * 0.78, j % 2 ? '#4a8acb' : '#3f80c3', a)
+    b.part('dome', x + Math.sin(a) * r * 0.66, spring, z + Math.cos(a) * r * 0.66, r * 0.78, r * 1.02, r * 0.78, domeRib[j % 2], a)
   }
   b.part('round', x, spring + r * 1.3, z, 1.3, 0.5, 1.3, white)
   b.cylinder(x, spring + r * 1.3 + 1.1, z, 0.18, 2.1, 0.18, '#c9b46a')
   b.part('crown', x, spring + r * 1.3 + 2.25, z, 0.55, 0.55, 0.55, '#d8c27a')
+}
+
+// Raised entrance tower one storey above the wings, with dark arched openings
+// stacked up its outer face as in the reel aerials. Returns the drum's base height.
+function domeTower(b, { x, z, r, face = 1 }, host, floors) {
+  const levels = floors + 1, top = levels * floorHeight + 0.3
+  const w = r * 2 + 2.6, d = (host ? host.d : 12) + 1.6
+  b.box(x, top / 2 + 0.15, z, w, top, d, white)
+  for (let f = 1; f <= levels; f++) b.box(x, 0.3 + f * floorHeight - 0.08, z, w + 0.22, 0.26, d + 0.22, blue)
+  const front = z + face * (d / 2 + 0.06), yaw = face > 0 ? 0 : Math.PI
+  for (let f = 0; f < levels; f++) {
+    const y = 0.3 + f * floorHeight + 1.55
+    b.part('pointedOpening', x, y, front, 2.4, 2.5, 0.12, '#24333a', yaw)
+    for (const side of [-1, 1]) b.box(x + side * (w / 2 - 1.6), y, front, 1.1, 1.5, 0.1, glass, yaw)
+    // Each arched loggia above the doorway has a balcony slab and white railing.
+    if (f > 0) {
+      b.box(x, y - 1.5, front + face * 0.55, 4.2, 0.18, 1.1, white, yaw)
+      b.box(x, y - 0.95, front + face * 1.05, 4.2, 0.9, 0.1, shade, yaw)
+    }
+  }
+  // Blue nameboard over the doorway, as in the university's Boys Hostel photograph.
+  b.box(x, floorHeight + 0.55, front + face * 0.2, 6.4, 0.9, 0.16, '#2c5f9e', yaw)
+  b.box(x, floorHeight + 0.55, front + face * 0.3, 5.4, 0.42, 0.04, '#f2f4f6', yaw)
+  for (const side of [-1, 1]) b.box(x + side * 2.1, top / 2 + 0.15, front + face * 0.12, 0.5, top, 0.3, shade, yaw)
+  b.box(x, top + 0.45, z, w + 0.6, 0.6, d + 0.6, shade)
+  return top + 0.75
 }
 
 function entrancePortico(b, [x, z], floors) {
@@ -107,29 +167,42 @@ function entrancePortico(b, [x, z], floors) {
   b.box(x, h + 0.4, z + 2.8, 9.4, 0.5, 3.6, blue)
 }
 
-function stairDrum(b, x, z, floors) {
+function stairDrum(b, x, z, floors, style = styles.boys) {
   const h = floors * floorHeight + 1.2, r = 4.2
   for (let f = 0; f < floors; f++) {
     const y = 0.3 + f * floorHeight
-    b.part('round', x, y + floorHeight / 2, z, r * 2 - 0.4, floorHeight, r * 2 - 0.4, '#d9dcd8')
-    b.part('round', x, y + floorHeight - 0.1, z, r * 2 + 0.2, 0.45, r * 2 + 0.2, white)
+    b.part('round', x, y + floorHeight / 2, z, r * 2 - 0.4, floorHeight, r * 2 - 0.4, style.bay ? '#d8cfa9' : '#d9dcd8')
+    b.part('round', x, y + floorHeight - 0.1, z, r * 2 + 0.2, 0.45, r * 2 + 0.2, style.wall)
   }
-  b.part('round', x, h, z, r * 2 + 0.4, 0.4, r * 2 + 0.4, blue)
+  b.part('round', x, h, z, r * 2 + 0.4, 0.4, r * 2 + 0.4, style.bay || style.band)
 }
 
-/** Courtyard hostel with blue bands, optional round towers and a ribbed central dome. */
+// Girls Hostel entrance from the university photograph: a curved cream canopy on
+// two raking fins before a maroon wall, a green-glazed pointed arch and red steps.
+function canopyEntrance(b, [x, z]) {
+  const maroon = styles.girls.bay, cream = '#f4ead0'
+  b.box(x, 2.6, z + 0.1, 12, 5.2, 0.3, maroon)
+  b.part('pointedOpening', x, 2.1, z + 0.3, 4.6, 4, 0.12, '#4f8d63')
+  b.box(x, 0.9, z + 0.36, 1.6, 1.8, 0.06, '#26302b')
+  for (let i = 0; i < 3; i++) b.part('round', x, 0.12 + i * 0.16, z + 1, 13 - i * 1.4, 0.16, 7.6 - i * 1.3, '#a9443a')
+  b.part('round', x, 5.4, z + 0.5, 11.5, 0.55, 8.6, cream)
+  b.box(x, 5.95, z + 4.1, 6.2, 0.7, 0.25, cream)
+  b.box(x, 5.95, z + 4.25, 4.2, 0.36, 0.05, '#2f4b6a')
+  for (const side of [-1, 1]) b.box(x + side * 4.3, 2.75, z + 2.8, 0.55, 5.9, 0.9, cream, 0, 0, side * 0.18)
+}
+
+/** Courtyard hostel with banded or bayed walls, optional round towers and a domed entrance tower. */
 export function buildHostel(b, layout) {
-  const { wings, towers = [], dome, stairs = [], entrance, floors } = layout
-  for (const wing of wings) hostelWing(b, wing, wings)
+  const { wings, towers = [], dome, stairs = [], entrance, floors, solar = false } = layout
+  const style = styles[layout.style] || styles.boys
+  for (const wing of wings) hostelWing(b, wing, wings, solar, style)
   for (const [x, z] of towers) roundTower(b, x, z, floors)
-  for (const [x, z] of stairs) stairDrum(b, x, z, floors)
+  for (const [x, z] of stairs) stairDrum(b, x, z, floors, style)
   if (dome) {
     const host = wings.find(w => Math.abs(dome.x - w.x) < w.w / 2 && Math.abs(dome.z - w.z) < w.d / 2)
-    const base = (host ? host.floors : floors) * floorHeight + 0.6
-    b.part('round', dome.x, base / 2, dome.z, dome.r * 2 + 1.5, base, dome.r * 2 + 1.5, white)
-    ribbedDome(b, dome, base)
+    ribbedDome(b, dome, domeTower(b, dome, host, host ? host.floors : floors))
   }
-  if (entrance) entrancePortico(b, entrance, floors)
+  if (entrance) (layout.style === 'girls' ? canopyEntrance : entrancePortico)(b, entrance, floors)
 }
 
 /** Membrane barrel roof on a low colonnade, with ribs at regular bays. */

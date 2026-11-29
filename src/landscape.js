@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
+import { hostelLawn } from './hostel-layouts.js'
 import {randomSequence} from './model-kit.js'
 import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
@@ -101,6 +102,35 @@ function lawnPalm(k,x,z,height,phase) {
     const tone=i%3?'#567c4f':'#729258'
     k.part('bush',x+dx*1.55,height+.08,z+dz*1.55,.95,.45,3.6,tone,angle,-.13)
     k.part('bush',x+dx*3.19,height-.90,z+dz*3.19,.67,.24,2.6,tone,angle,.72)
+  }
+}
+
+// Palm lawn between the domed boys' hostels: grass panels split by a cross path,
+// clipped hedge borders and two ranks of palms, as in the reel aerials.
+function lawnLocal([u,v]){
+  const {center:[cx,cz],yaw:a}=hostelLawn
+  return [cx+Math.cos(a)*u+Math.sin(a)*v,cz-Math.sin(a)*u+Math.cos(a)*v]
+}
+function inHostelLawn(x,z,r){
+  const {center:[cx,cz],yaw:a,size:[w,d]}=hostelLawn,dx=x-cx,dz=z-cz
+  const u=dx*Math.cos(a)-dz*Math.sin(a),v=dx*Math.sin(a)+dz*Math.cos(a)
+  return Math.abs(u)<w/2+r&&Math.abs(v)<d/2+r
+}
+function hostelPalmLawn(k,rnd){
+  const {yaw:a,size:[w,d]}=hostelLawn
+  const box=(u,y,v,bw,bh,bd,color)=>{const [x,z]=lawnLocal([u,v]);k.box(x,y,z,bw,bh,bd,color,a)}
+  k.layer('terrain')
+  box(0,.05,0,w,.12,d,'#c9b9a4')
+  for(const side of [-1,1])box(side*(w/4+1),.13,0,w/2-4.4,.12,d-2.4,'#6f9552')
+  box(0,.14,0,2.6,.06,d,'#b4705c')
+  k.layer('trees')
+  for(const side of [-1,1])for(const edge of [-1,1])for(let i=0;i<7;i++){
+    const u=side*(3.4+i*(w/2-5)/7+1.6)
+    box(u,.55,edge*(d/2-1.6),(w/2-5)/7-.5,.9,.9,'#557a43')
+  }
+  for(const side of [-1,1])for(let i=0;i<3;i++)for(const rank of [-1,1]){
+    const [x,z]=lawnLocal([side*(9+i*(w/2-14)/2),rank*d*.17])
+    lawnPalm(k,x,z,5.6+rnd()*1.2,rnd()*.8)
   }
 }
 
@@ -364,7 +394,7 @@ export function landscape(k,scene,places,paths) {
     const [u,v]=localPoint(x,z,adminPlace)
     return u>adminPlace.w/2-1&&u<adminPlace.w/2+26+r&&Math.abs(v)<adminPlace.d/2+r
   }
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!inHostelLawn(x,z,r)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
@@ -396,6 +426,7 @@ export function landscape(k,scene,places,paths) {
     if(!fitTrees(x,z,2.8)||planted.some(([px,pz])=>Math.hypot(x-px,z-pz)<5.1))continue
     plantedTree(k,x,z,4.1+rand()*7.4,rand);planted.push([x,z])
   }
+  hostelPalmLawn(k,rand)
   for (const p of places){
     k.transformPlace?.(p)
     if(p.kind==='ground'||p.id==='ground')field(k,p)

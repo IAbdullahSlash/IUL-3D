@@ -105,14 +105,30 @@ function basketballCourt(k, x, z) {
   k.part('round', x, y + 0.006, z, 3.6, 0.012, 3.6, '#e4c35d')
   for (const end of [-1, 1]) {
     const ex = x + end * 11.2
-    // Painted keys read as yellow D-shapes in the aerial.
+    // Painted keys read as yellow D-shapes in the aerial; the reel close-up and
+    // night aerial show a blue-violet panel inside each key.
     k.box(ex + end * 0.4, y + 0.008, z, 5.8, 0.014, 4.9, '#e4c35d')
     k.part('round', ex - end * 2.5, y + 0.007, z, 3.6, 0.014, 3.6, '#e4c35d')
+    k.box(ex + end * 0.9, y + 0.011, z, 4.2, 0.014, 3.1, '#5161a8')
+    k.part('round', ex - end * 2.2, y + 0.01, z, 2.2, 0.014, 2.2, '#5161a8')
     const post = x + end * 14.9
     k.cylinder(post, 1.6, z, 0.18, 3.2, 0.18, '#3d4950')
     k.box(post - end * 0.6, 3.05, z, 1.2, 0.12, 0.12, '#3d4950')
     k.box(x + end * 13.85, 3.3, z, 0.06, 1.05, 1.8, '#f3f3ee')
     k.part('round', x + end * 13.5, 3.05, z, 0.46, 0.04, 0.46, '#d0582f')
+  }
+  // Black chain-link enclosure, as in the reel close-up of the court.
+  for (const [w, d] of [[32, 0], [0, 19]]) for (const side of [-1, 1]) {
+    const n = Math.round((w || d) / 3.2)
+    for (let i = 0; i <= n; i++) {
+      const px = w ? x - w / 2 + i * w / n : x + side * 16
+      const pz = d ? z - d / 2 + i * d / n : z + side * 9.5
+      k.cylinder(px, 1.7, pz, 0.08, 3.4, 0.08, '#2c3230')
+    }
+    for (const h of [0.1, 1.7, 3.35]) {
+      if (w) k.box(x, h, z + side * 9.5, w, 0.05, 0.05, '#3a413e')
+      else k.box(x + side * 16, h, z, 0.05, 0.05, d, '#3a413e')
+    }
   }
 }
 

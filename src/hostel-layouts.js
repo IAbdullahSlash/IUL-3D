@@ -9,30 +9,38 @@
 const wing = (x, z, w, d, floors) => ({ x, z, w, d, floors })
 
 // South-east domed complex. The imagery shows a near-square courtyard plan whose
-// sides follow the campus grid, with a ribbed dome over the central hall.
+// sides follow the campus grid. Reel aerials (@integralunilko_official DaNLIz_Izhn)
+// show the scalloped dome on a raised tower in the wing facing the
+// palm lawn between the two complexes, with arched openings stacked up its face.
 export const boysHostelSouth = {
-  center: [457, 0], yaw: -0.49, size: [82, 94, 22], floors: 4,
+  center: [457, 0], yaw: -0.49, size: [82, 94, 22], floors: 4, solar: true,
   wings: [
     wing(0, 41, 82, 12, 4), wing(0, -41, 82, 12, 4),
     wing(-35, 0, 12, 70, 4), wing(35, 0, 12, 70, 4),
     wing(0, 14, 12, 42, 3),
   ],
   towers: [[-41, 47], [41, 47], [-41, -47], [41, -47], [-11, 48.5], [11, 48.5], [-41, 0], [41, 0]],
-  dome: { x: 0, z: -4, r: 9.2 },
+  dome: { x: 0, z: -41, r: 6.2, face: -1 },
   entrance: [0, 47],
 }
 
-// North-east domed complex, partly beyond the imagery crop; its plan is simplified.
+// North-east domed complex, partly beyond the imagery crop. The reel aerials show
+// a closed courtyard like its neighbour, with the domed tower over the entrance
+// that faces the palm lawn.
 export const boysHostelNorth = {
-  center: [503, -88], yaw: -0.49, size: [74, 60, 21], floors: 4,
+  center: [503, -88], yaw: -0.49, size: [74, 60, 21], floors: 4, solar: true,
   wings: [
-    wing(0, 24, 74, 12, 4), wing(-31, -6, 12, 48, 4), wing(31, -6, 12, 48, 4),
-    wing(0, -24, 50, 12, 3), wing(0, -12, 14, 24, 3),
+    wing(0, 24, 74, 12, 4), wing(-31, 0, 12, 60, 4), wing(31, 0, 12, 60, 4),
+    wing(0, -24, 74, 12, 4),
   ],
   towers: [[-37, 30], [37, 30], [-37, -30], [37, -30], [-9, 31.5], [9, 31.5]],
-  dome: { x: 0, z: -2, r: 8.4 },
+  dome: { x: 0, z: 24, r: 5.8, face: 1 },
   entrance: [0, 30],
 }
+
+// Palm lawn between the two domed complexes, crossed by paths and edged with
+// clipped hedges in the reel aerials. World centre, bearing and size in metres.
+export const hostelLawn = { center: [484.3, -51.2], yaw: -0.49, size: [68, 18] }
 
 // Overture place "Integral University Boys Hostel Hall 4" marks this plain block.
 export const boysHall4 = {
@@ -43,14 +51,15 @@ export const boysHall4 = {
 }
 
 // "Integral University Girls Hostel": parallel finger wings closed by a south range,
-// with semicircular stair towers stepping down the courtyard faces.
+// with semicircular stair towers stepping down the courtyard faces. The university's
+// hostel page photographs a nine-storey cream block with maroon bays.
 export const girlsHostel = {
-  center: [319, -209], yaw: -0.35, size: [89, 102, 18], floors: 5,
+  center: [319, -209], yaw: -0.35, size: [89, 102, 30], floors: 9, style: 'girls',
   wings: [
-    wing(0, 44.5, 89, 13, 5),
-    wing(-38, -6, 13, 88, 5), wing(-12.5, -6, 13, 88, 5),
-    wing(12.5, -10, 13, 80, 5), wing(38, -14, 13, 72, 5),
-    wing(-12, -45, 52, 12, 5),
+    wing(0, 44.5, 89, 13, 9),
+    wing(-38, -6, 13, 88, 9), wing(-12.5, -6, 13, 88, 9),
+    wing(12.5, -10, 13, 80, 9), wing(38, -14, 13, 72, 9),
+    wing(-12, -45, 52, 12, 9),
   ],
   stairs: [[-25.2, -26], [0, -18], [25.2, -30], [-25.2, 14], [25.2, 12]],
   towers: [],
