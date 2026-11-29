@@ -184,103 +184,95 @@ function atrium(b, w, d, h) {
 }
 
 function auditoriumPortal(b) {
-  // The University-branded campus film and frontal photograph show this
-  // star-shaped surround under a red lattice canopy above a split staircase.
-  const red = '#9b4b43',
-    pave = '#765b51'
-  b.box(0, 2.7, -0.38, 14.7, 5.4, 0.62, '#ede9db')
-  b.box(0, 2.55, -0.02, 5.4, 3.64, 0.24, '#3e4b49')
-  b.box(0, 2.35, 0.15, 0.16, 3.05, 0.12, '#a0a397')
+  // The university campus film (00:31) and a 2026 reel frame (Instagram,
+  // @integralunilko_official) show a white star-shaped surround with a maroon
+  // edge, a deep arched canopy of maroon diamond lattice over pale panels, silver
+  // collapsible grilles in the side bays, and a broad granite stair divided by
+  // stainless rails and planter strips above red-brick paving.
+  const red = '#8e3f38', granite = '#9b968c', steel = '#c9d0cd'
+  const landing = 1.5
+  // Back wall, landing and the white ledge above the doors.
+  b.box(0, 3.4, -0.38, 16.6, 6.8, 0.62, '#ede9db')
+  b.box(0, landing / 2, 0.55, 16.2, landing, 1.9, granite)
+  b.box(0, landing + 0.02, 0.55, 16.2, 0.04, 1.9, '#b3ada2')
+  b.box(0, landing + 5.25, 0.55, 16.4, 0.32, 1.6, '#f3f1ea')
+  // Central doors and side bays with silver collapsible grilles.
+  b.box(0, landing + 1.55, -0.02, 2.9, 3.1, 0.24, '#2f3a3a')
+  b.box(0, landing + 1.45, 0.12, 0.1, 2.9, 0.1, '#8a8f88')
   for (const side of [-1, 1]) {
-    b.box(side * 5.2, 2.47, -0.02, 3.2, 3.75, 0.19, '#65736a')
-    for (let j = 0; j < 7; j++)
-      b.box(
-        side * 5.2 - 1.38 + j * 0.46,
-        2.42,
-        0.12,
-        0.058,
-        3.54,
-        0.07,
-        '#c5c8b9',
-      )
-  }
-  const outline = [
-    [-2.85, 0.8],
-    [-2.85, 2.11],
-    [-4.1, 3.15],
-    [-2.84, 4.23],
-    [-2.84, 5.55],
-    [-1.0, 5.55],
-    [0, 6.78],
-    [1.0, 5.55],
-    [2.84, 5.55],
-    [2.84, 4.23],
-    [4.1, 3.15],
-    [2.85, 2.11],
-    [2.85, 0.8],
-  ]
-  for (let i = 1; i < outline.length; i++) {
-    const a = outline[i - 1],
-      c = outline[i]
-    const midX = (a[0] + c[0]) / 2,
-      midY = (a[1] + c[1]) / 2
-    const length = Math.hypot(c[0] - a[0], c[1] - a[1]),
-      roll = Math.atan2(c[1] - a[1], c[0] - a[0])
-    b.box(midX, midY, 0.62, length + 0.1, 0.34, 1.14, '#e4d9c9', 0, 0, roll)
-    b.box(midX, midY, 1.2, length + 0.1, 0.23, 0.12, red, 0, 0, roll)
-  }
-  b.box(0, 4.25, 0.48, 5.58, 1.08, 0.44, red)
-  // Each roof bay follows a shallow arch in profile.
-  const shadeY = (x) => 7.03 + 1.65 * (1 - (x / 8.1) ** 2)
-  for (let i = 0; i < 12; i++) {
-    const ax = -8.1 + i * 1.35,
-      cx = ax + 1.35,
-      ay = shadeY(ax),
-      cy = shadeY(cx)
-    const slope = Math.atan2(cy - ay, cx - ax),
-      len = Math.hypot(cx - ax, cy - ay)
-    b.part(
-      'canopyGlass',
-      (ax + cx) / 2,
-      (ay + cy) / 2,
-      1.97,
-      len,
-      0.08,
-      3.9,
-      '#bdad88',
-      0,
-      0,
-      slope,
-    )
-    for (const z of [0, 1.95, 3.9])
-      bar(b, [ax, ay + 0.04, z], [cx, cy + 0.04, z], 0.1, red)
-    bar(b, [ax, ay + 0.04, 0], [cx, cy + 0.04, 3.9], 0.095, red)
-    bar(b, [ax, ay + 0.04, 3.9], [cx, cy + 0.04, 0], 0.095, red)
-  }
-  for (let i = 0; i < 8; i++) {
-    const h = (8 - i) * 0.17
-    b.box(0, h * 0.5, 1.2 + i * 0.4, 14.9, h, 0.43, pave)
-    b.box(0, h + 0.012, 1.38 + i * 0.4, 14.9, 0.035, 0.09, '#d0c4ad')
-  }
-  for (const s of [-1, 1]) {
-    bar(b, [s * 7.05, 2.35, 1.0], [s * 7.05, 1.1, 4.4], 0.095, '#bfcac6')
-    for (const z of [1.15, 2.5, 4.0])
-      b.cylinder(
-        s * 7.05,
-        (2.1 - z * 0.29) / 2,
-        z,
-        0.1,
-        2.1 - z * 0.29,
-        0.1,
-        '#bfcac6',
-      )
+    const x = side * 5.3
+    b.box(x, landing + 1.7, -0.04, 4.0, 3.4, 0.16, '#3d4746')
+    for (let j = 0; j < 9; j++) b.box(x - 1.8 + j * 0.45, landing + 1.7, 0.08, 0.05, 3.3, 0.05, steel)
     for (let j = 0; j < 7; j++) {
-      const x = s * (6.3 - j * 0.045), z = 1.2 + j * 0.4
-      const bottom = (8 - j) * 0.17
-      b.cylinder(x, bottom + 0.21, z, 0.42, 0.42, 0.42, '#a77652')
-      b.part('bush', x, bottom + 0.69, z, 0.65, 0.88, 0.64, '#718560')
+      const t = -1.7 + j * 0.56
+      b.box(x, landing + 1.7 + t * 0.5, 0.1, 4.0, 0.035, 0.035, steel, 0, 0, 0.6)
+      b.box(x, landing + 1.7 + t * 0.5, 0.11, 4.0, 0.035, 0.035, steel, 0, 0, -0.6)
+    }
+    b.box(x, landing + 3.6, 0.0, 4.2, 0.3, 0.3, '#e6e1d4')
+  }
+  // Star-shaped surround, scaled from the film, raised on the landing.
+  const k = 1.32
+  const outline = [
+    [-2.85, 0], [-2.85, 1.31], [-4.1, 2.35], [-2.84, 3.43], [-2.84, 4.75], [-1.0, 4.75],
+    [0, 5.98], [1.0, 4.75], [2.84, 4.75], [2.84, 3.43], [4.1, 2.35], [2.85, 1.31], [2.85, 0],
+  ].map(([x, y]) => [x * k * 0.82, y * k * 0.82 + landing])
+  for (let i = 1; i < outline.length; i++) {
+    const [ax, ay] = outline[i - 1], [cx, cy] = outline[i]
+    const length = Math.hypot(cx - ax, cy - ay), roll = Math.atan2(cy - ay, cx - ax)
+    b.box((ax + cx) / 2, (ay + cy) / 2, 0.75, length + 0.12, 0.62, 1.45, '#f2eee4', 0, 0, roll)
+    b.box((ax + cx) / 2, (ay + cy) / 2, 1.5, length + 0.12, 0.66, 0.08, red, 0, 0, roll)
+    b.box((ax + cx) / 2, (ay + cy) / 2, 0.75, length + 0.12, 0.08, 1.46, red, 0, 0, roll)
+  }
+  b.box(0, landing + 3.75, 0.7, 4.6, 0.95, 0.3, red)
+  // Deep arched canopy: pale panels under a maroon diamond lattice.
+  const span = 8.6, depth = 5.4
+  const arch = x => 8.7 + 1.55 * (1 - (x / span) ** 2)
+  const segments = 14
+  for (let i = 0; i < segments; i++) {
+    const ax = -span + i * 2 * span / segments, cx = ax + 2 * span / segments
+    const ay = arch(ax), cy = arch(cx)
+    const slope = Math.atan2(cy - ay, cx - ax), len = Math.hypot(cx - ax, cy - ay)
+    b.part('canopyGlass', (ax + cx) / 2, (ay + cy) / 2, depth / 2, len, 0.08, depth, '#efe6cf', 0, 0, slope)
+    for (const z of [0.1, depth / 2, depth]) bar(b, [ax, ay + 0.06, z], [cx, cy + 0.06, z], z === depth ? 0.2 : 0.1, red)
+    for (const [z0, z1] of [[0.1, depth / 2], [depth / 2, depth]]) {
+      bar(b, [ax, ay + 0.1, z0], [cx, cy + 0.1, z1], 0.09, red)
+      bar(b, [ax, ay + 0.1, z1], [cx, cy + 0.1, z0], 0.09, red)
     }
   }
+  for (const s of [-1, 1]) {
+    bar(b, [s * span, arch(span), depth], [s * (span + 0.4), arch(span) - 2.2, 0.3], 0.18, red)
+    b.box(s * (span + 0.35), arch(span) - 1.1, -0.05, 0.5, 2.6, 0.5, '#e6e1d4')
+  }
+  // Broad granite stair in three lanes with stainless rails and planter strips.
+  const steps = 9, tread = 0.46, rise = landing / steps
+  for (let i = 0; i < steps; i++) {
+    const h = landing - (i + 1) * rise
+    if (h <= 0) continue
+    b.box(0, h / 2, 1.5 + i * tread + tread / 2, 16.2, h, tread + 0.02, granite)
+    b.box(0, h + 0.012, 1.5 + (i + 1) * tread - 0.05, 16.2, 0.03, 0.08, '#c3bdb1')
+  }
+  const run = steps * tread
+  for (const x of [-7.6, -2.4, 2.4, 7.6]) {
+    bar(b, [x, landing + 0.95, 1.3], [x, 0.95, 1.5 + run], 0.07, steel)
+    for (const t of [0, 0.33, 0.66, 1]) {
+      const z = 1.3 + t * (run + 0.2), base = landing * (1 - t)
+      b.cylinder(x, base + 0.47, z, 0.06, 0.95, 0.06, steel)
+    }
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < steps - 1; i++) {
+      const h = landing - (i + 1) * rise, z = 1.5 + i * tread + tread / 2
+      b.box(s * 3.05, h + 0.12, z, 0.9, 0.24, tread, '#8a6a4f')
+      b.part('bush', s * 3.05, h + 0.45, z, 0.85, 0.55, tread + 0.1, i % 2 ? '#5f8a4a' : '#6f9958')
+    }
+    for (const x of [1.9, 3.1, 6.4, 7.4]) {
+      b.cylinder(s * x, landing + 0.25, 0.9, 0.5, 0.5, 0.5, '#a5603f')
+      b.part('crown', s * x, landing + 0.8, 0.9, 0.85, 0.9, 0.85, '#5d8a4e')
+    }
+  }
+  // Red-brick apron at the foot of the stair.
+  b.box(0, 0.06, 1.5 + run + 2, 18, 0.1, 4, '#a8604e')
+  for (let i = 0; i < 5; i++) b.box(0, 0.115, 1.5 + run + 0.4 + i * 0.8, 17.8, 0.012, 0.36, '#b8705c')
 }
 
 function recessedBand(b, width, y, height, gap) {

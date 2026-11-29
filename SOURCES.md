@@ -175,3 +175,14 @@ A 2026 reel of a courtyard badminton tournament (Instagram, @integralitesx, reel
 - The floor is worn grass with painted badminton lines and a net, edged by hedges and potted plants.
 
 Which block hosted the tournament is not stated, so the model applies the design to both Block E and Block F courtyards. Gallery depth, bay spacing and stair position are estimated. Block E gains a **Courtyard** inspection view. [Classrooms photograph](https://commons.wikimedia.org/wiki/File:Classrooms_Integral_University.JPG)
+
+### Central Auditorium entrance
+
+The university campus film (00:31) and a 2026 reel frame (Instagram, @integralunilko_official, reel `Db0DmV6ywNq`) show the entrance in detail:
+
+- A white star-shaped surround with a maroon edge frames the central doors, with a maroon CENTRAL AUDITORIUM board inside it.
+- Above it, a deep arched canopy has a maroon diamond lattice over pale panels.
+- The side bays have silver collapsible grilles under a white ledge.
+- A broad granite stair is divided into lanes by stainless-steel rails, with planter strips, potted plants on the landing and red-brick paving below.
+
+The model enlarges the star and canopy to the film's proportions and raises the doors onto a landing above a nine-riser stair. Canopy span and depth, step count and lane widths are estimated.
