@@ -177,6 +177,11 @@ export function gate(k,p) {
     k.owner(null)
     return
   }
+  if (p.id === 'gate-2') {
+    gateTwo(k,p)
+    k.owner(null)
+    return
+  }
   const span=Math.max(w,11), height=Math.max(4.7,h*.8)
   for(const s of [-1,1]) {
     const tx=x+s*span*.42
@@ -279,5 +284,119 @@ function twinLampAt(k,x,z,yaw){
   for(const side of [-1,1]){
     k.box(x+c*side*.75,8.78,z-s*side*.75,1.5,.09,.09,'#7c837d',yaw,0,side*.18)
     k.box(x+c*side*1.55,8.86,z-s*side*1.55,.72,.2,.34,'#5d6762',yaw)
+  }
+}
+
+// Gate 2, the hospital entrance, from photographs supplied by a campus member.
+// Cream rusticated pillars with stepped caps and tan plinths carry a dark-grey
+// gantry with red raised lettering. A central island of low wall, black iron
+// railing with gilt spear tips and a grey INTEGRAL HOSPITAL panel divides two
+// openings. Gate-local metres: +x runs north-east along Kursi Road, +z points
+// into campus, and x = 0 is the middle of the whole gate.
+export const gateTwoLayout = {
+  pillar: 1.1, main: 6.8, island: 4.8, side: 4.5,
+  pillarTop: 4.3, beamBottom: 5.55, beamHeight: 1.0, beamDepth: 0.36,
+}
+export function gateTwoStations(L = gateTwoLayout) {
+  // Pillar centres from the south-west end, then shifted so the gate is centred.
+  const p = L.pillar, xs = []
+  let cursor = p / 2
+  xs.push(cursor); cursor += p / 2 + L.main + p / 2
+  xs.push(cursor); cursor += p / 2 + L.island + p / 2
+  xs.push(cursor); cursor += p / 2 + L.side + p / 2
+  xs.push(cursor)
+  const shift = (xs[0] + xs[3]) / 2
+  const pillars = xs.map(x => x - shift)
+  return {
+    pillars, length: xs[3] - xs[0] + p,
+    mainCenter: (pillars[0] + pillars[1]) / 2, islandCenter: (pillars[1] + pillars[2]) / 2, sideCenter: (pillars[2] + pillars[3]) / 2,
+  }
+}
+
+function gateTwo(k,p) {
+  const {x,z}=p, L=gateTwoLayout, S=gateTwoStations(L)
+  const box=(lx,y,lz,w,h,d,c,yaw=0,pitch=0,roll=0)=>k.box(x+lx,y,z+lz,w,h,d,c,yaw,pitch,roll)
+  const cream='#e6dcc4', groove='#cfc2a6', tan='#d2b48c', tanDark='#bf9f78', iron='#25292a', gilt='#c9a64a', grey='#565b5d'
+  // Red brick paving across the frontage.
+  box(0,.11,0,S.length+3,.14,8,'#b9786a')
+  for(let i=-3;i<=3;i++)box(0,.19,i*1.15,S.length+2.8,.02,.08,'#9e6458')
+  for(const px of S.pillars){
+    const w=L.pillar
+    box(px,.62,0,w+.24,1.24,w+.24,tan)
+    box(px,1.28,0,w+.32,.1,w+.32,tanDark)
+    // White quatrefoil medallion on the plinth's road face.
+    box(px,.66,-(w+.24)/2-.02,.5,.5,.04,'#f1eee6',0,0,Math.PI/4)
+    box(px,.66,-(w+.24)/2-.03,.26,.26,.04,'#e0dccf',0,0,Math.PI/4)
+    // Rusticated shaft: courses of cream block separated by recessed joints.
+    const courses=6, base=1.33, h=L.pillarTop-base
+    box(px,base+h/2,0,w,h,w,groove)
+    for(let c=0;c<courses;c++)box(px,base+(c+.5)*h/courses,0,w+.06,h/courses-.07,w+.06,cream)
+    // Stepped cornice cap.
+    box(px,L.pillarTop+.1,0,w+.2,.2,w+.2,cream)
+    box(px,L.pillarTop+.3,0,w+.42,.2,w+.42,'#ddd0b4')
+    box(px,L.pillarTop+.5,0,w+.3,.2,w+.3,cream)
+    // Steel posts carrying the gantry.
+    for(const s of [-1,1])box(px+s*.3,(L.pillarTop+.6+L.beamBottom)/2,0,.1,L.beamBottom-L.pillarTop-.6,.1,'#3a3f41')
+  }
+  // Gantry beam spanning the whole gate.
+  const beamY=L.beamBottom+L.beamHeight/2
+  box(0,beamY,0,S.length+.6,L.beamHeight,L.beamDepth,grey)
+  box(0,L.beamBottom+L.beamHeight+.03,0,S.length+.7,.06,L.beamDepth+.08,'#6c7173')
+  // Central island: low tan wall, iron railing with gilt spear tips, hospital panel.
+  const ix=S.islandCenter, iw=L.island
+  box(ix,.6,0,iw,1.2,.42,tan)
+  for(const dx of [-1.2,1.2])box(ix+dx,.62,-.23,1.6,.7,.04,'#c9aa82')
+  box(ix,1.24,0,iw+.06,.08,.48,tanDark)
+  railing(box,ix,iw,1.28,3.05,iron,gilt)
+  const panelW=iw-.5
+  box(ix,2.75,-.42,panelW,2.3,.1,'#4f5456')
+  box(ix,2.75,-.36,panelW+.12,2.42,.06,'#3d4143')
+  for(const dx of [-1.2,0,1.2]){
+    const r=dx?.34:.42
+    k.cylinder(x+ix+dx,3.52,z-.5,r*2,.05,r*2,'#f4f1ea',0,Math.PI/2)
+    k.cylinder(x+ix+dx,3.52,z-.53,r*1.6,.04,r*1.6,dx?'#c53a35':'#b5373a',0,Math.PI/2)
+    k.cylinder(x+ix+dx,3.52,z-.56,r*1.15,.04,r*1.15,'#f4f1ea',0,Math.PI/2)
+  }
+  for(const dx of [-iw/2,iw/2])box(ix+dx,2.1,-.2,.08,1.8,.08,'#3d4143')
+  // Gates: the main opening stands open, the side opening is closed.
+  const leaf=L.main/2-.1
+  for(const s of [-1,1]){
+    const hinge=S.mainCenter+s*(L.main/2-.08)
+    gateLeaf(box,hinge,leaf/2+.25,leaf,0,iron,gilt,true)
+  }
+  gateLeaf(box,S.sideCenter,0,L.side-.15,0,iron,gilt,false)
+}
+
+function railing(box,cx,width,bottom,top,iron,gilt){
+  const bars=Math.round(width/.14)
+  box(cx,bottom+.08,0,width,.06,.05,iron)
+  box(cx,top-.35,0,width,.06,.05,iron)
+  for(let i=0;i<bars;i++){
+    const bx=cx-width/2+(i+.5)*width/bars
+    box(bx,(bottom+top)/2-.05,0,.03,top-bottom-.1,.03,iron)
+    box(bx,top,0,.07,.16,.07,gilt,0,0,Math.PI/4)
+  }
+  // Scrolled crest over the railing, as in the photographs.
+  for(let i=0;i<9;i++){
+    const a=(i/8-.5)*Math.PI*.8
+    box(cx+Math.sin(a)*width*.42,top+.1+Math.cos(a)*.18,0,width*.1,.04,.04,iron,0,0,-a*.4)
+  }
+}
+
+function gateLeaf(box,cx,cz,length,yaw,iron,gilt,open){
+  const h=2.6, bars=Math.round(length/.16)
+  if(open){
+    // Swung inward, perpendicular to the frontage.
+    box(cx,.15,cz,.06,.06,length,iron); box(cx,h-.25,cz,.06,.06,length,iron); box(cx,1.1,cz,.05,.05,length,iron)
+    for(let i=0;i<bars;i++){
+      const bz=cz-length/2+(i+.5)*length/bars
+      box(cx,h/2,bz,.03,h-.2,.03,iron); box(cx,h+.02,bz,.07,.15,.07,gilt,0,Math.PI/4)
+    }
+  }else{
+    box(cx,.15,cz,length,.06,.06,iron); box(cx,h-.25,cz,length,.06,.06,iron); box(cx,1.1,cz,length,.05,.05,iron)
+    for(let i=0;i<bars;i++){
+      const bx=cx-length/2+(i+.5)*length/bars
+      box(bx,h/2,cz,.03,h-.2,.03,iron); box(bx,h+.02,cz,.07,.15,.07,gilt,0,0,Math.PI/4)
+    }
   }
 }

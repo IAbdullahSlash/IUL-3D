@@ -141,4 +141,15 @@ Three visual sources show the main entrance from Kursi Road.
 - The 2016 admissions film (00:02–00:04) shows the gate from the road. The beam runs from the pillar to a white guard house with a blue band and a blue arched hood over its window. Pale steel grille leaves, a twin-arm lamp just inside, and mobile barricades are also visible. [Admissions film](https://github.com/Kashaanofficial/Integral-University/blob/498d59b281c1735047ebb08126f1b6e491efd3bb/video.mp4)
 - The official aerial (thumbnail of *Aerial View of University* on the university's YouTube channel) shows the gate between Block B and the Administration Block. White square piers with iron railings line the road, a row of columnar conifers and a red-tiled open shelter stand behind the railing, and motorbikes, cars and autos park along the frontage. [Aerial View of University](https://www.youtube.com/watch?v=SwhkoV-ptgg)
 
-The model moves the gate into line with the railing and the road's bearing. The guard house sits on the south side, toward the Administration Block, and the lettering uses three.js's Helvetiker Bold as a stand-in for the actual typeface. The shelter uses Overture footprint `b044cbb7` at an interpreted 4.5 m instead of its procedural 8.9 m height. Gate dimensions, the grille pattern and the vehicle mix are estimated. The current gate-leaf colour reads teal in the aerial. Gate 2 is unchanged because no photograph or film of it was found.
+The model moves the gate into line with the railing and the road's bearing. The guard house sits on the south side, toward the Administration Block, and the lettering uses three.js's Helvetiker Bold as a stand-in for the actual typeface. The shelter uses Overture footprint `b044cbb7` at an interpreted 4.5 m instead of its procedural 8.9 m height. Gate dimensions, the grille pattern and the vehicle mix are estimated. The current gate-leaf colour reads teal in the aerial. Gate 2 is described below.
+
+### Gate 2
+
+A campus member supplied two street-level photographs of Gate 2, the hospital entrance on Kursi Road. They show these features:
+
+- Square pillars of cream rusticated block with stepped cornice caps, on tan plinths, each with a white quatrefoil medallion.
+- A dark-grey gantry carried on short steel posts above the pillars, with red raised letters. The visible part reads "…OF MEDICAL SCIE…", completed in the model as INTEGRAL INSTITUTE OF MEDICAL SCIENCES & RESEARCH to match the hospital's rooftop sign.
+- A central island between two pillars: a low tan wall, a black iron railing with gilt spear tips, and a dark-grey panel carrying three round emblems and red INTEGRAL HOSPITAL lettering.
+- Openings on both sides of the island, with black iron grille leaves, and red brick paving in front.
+
+The model places the main opening on the Medical drive where it crosses the railing line, aligns the gate with Kursi Road, opens the main leaves and closes the side opening. The pillar count beyond the island, the opening widths and the emblem artwork are estimated. The photographs are not distributed with the model.

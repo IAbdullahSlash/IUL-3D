@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
 import { Font } from 'three/addons/loaders/FontLoader.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
-import { gateOneLayout } from './architecture.js'
+import { gateOneLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
@@ -154,15 +154,15 @@ export function addCampusSigns(world, places) {
   // Gate 1 carries raised dark-green block letters across the road face of its
   // beam (campus film, 0:01-0:03), not a painted board.
   let font
-  function raisedLetters(id, text, x, y, z, width, height, color, yaw = 0) {
+  function raisedLetters(id, text, x, y, z, width, height, color, yaw = 0, depth = 0.22) {
     const place = byId.get(id)
     font ??= new Font(helvetikerBold)
-    const geometry = new TextGeometry(text, { font, size: 1, depth: 0.22, curveSegments: 3, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 1 })
+    const geometry = new TextGeometry(text, { font, size: 1, depth: 1, curveSegments: 3, bevelEnabled: false })
     geometry.computeBoundingBox()
     const box = geometry.boundingBox
     const scale = Math.min(width / (box.max.x - box.min.x), height / (box.max.y - box.min.y))
     geometry.translate(-(box.max.x + box.min.x) / 2, -(box.max.y + box.min.y) / 2, 0)
-    geometry.scale(scale, scale, 1)
+    geometry.scale(scale, scale, depth)
     const material = new THREE.MeshLambertMaterial({ color })
     const mesh = new THREE.Mesh(geometry, material)
     mesh.name = text
@@ -179,6 +179,16 @@ export function addCampusSigns(world, places) {
     const beamA = opening / 2 + pillar, beamB = -(opening / 2 + house[0]) + 0.6
     raisedLetters('gate', 'INTEGRAL UNIVERSITY', (beamA + beamB) / 2, beamBottom + beamHeight / 2,
       -beamDepth / 2, (beamA - beamB) * 0.9, beamHeight * 0.76, '#17643a', Math.PI)
+  }
+  {
+    // Gate 2 (photographs from a campus member): red raised letters on the grey
+    // gantry and on the island's hospital panel.
+    const { beamBottom, beamHeight, beamDepth } = gateTwoLayout
+    const { length, islandCenter } = gateTwoStations()
+    raisedLetters('gate-2', 'INTEGRAL INSTITUTE OF MEDICAL SCIENCES & RESEARCH', 0, beamBottom + beamHeight / 2,
+      -beamDepth / 2, length * 0.94, beamHeight * 0.66, '#c7262d', Math.PI, 0.12)
+    raisedLetters('gate-2', 'INTEGRAL', islandCenter, 2.86, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
+    raisedLetters('gate-2', 'HOSPITAL', islandCenter, 2.2, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
   }
   board(
     'auditorium',

@@ -86,8 +86,9 @@ export const places = [
     "The main entrance from Kursi Road. Raised green INTEGRAL UNIVERSITY letters span a white beam from a blue-banded pillar to the guard house, in line with the white-piered railing along the road.",
     0.811),
   place("gate-2", "Gate 2", "Gate 2", "Access", "gate", "gate",
-    [-111.5, -124], [17, 5, 7], null, [80.998957, 26.959177], "Medical drive",
-    "The northwestern entrance leads to the medical drive, gym and university parking."),
+    [-107.86, -128.18], [21.5, 6, 6.6], null, [80.998957, 26.959177], "Medical drive",
+    "The hospital entrance from Kursi Road. Cream rusticated pillars carry a grey gantry lettered INTEGRAL INSTITUTE OF MEDICAL SCIENCES & RESEARCH, and an INTEGRAL HOSPITAL panel stands on the railed island between the two openings.",
+    0.84),
   // Residential quarter east and north of the hospital. Names come from Overture
   // Maps places; outlines are measured from satellite imagery. See SOURCES.md.
   place("girls-hostel", "Girls Hostel", "Girls Hostel", "Residential", "hostel", "hostel",

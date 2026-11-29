@@ -55,3 +55,25 @@ test('the Administration Block replaces the separate mosque and faces the lawn',
   assert.ok(buildingProfiles['admin-block'].aliases.includes('Masjid'))
   assert.ok(buildingProfiles['block-f'].aliases.includes('Civil Block'))
 })
+
+test('both gates sit on the railing line, aligned with Kursi Road', async () => {
+  const { gateTwoStations } = await import('../src/architecture.js')
+  const road = [[-204.2, -38.8], [-140.0, -106.3], [-128.5, -119.2], [-120.3, -128.3], [-96.9, -154.4]]
+  const offset = ([x, z]) => Math.min(...road.slice(1).map((b, i) => {
+    const a = road[i], dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len))
+    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz)
+  }))
+  for (const id of ['gate', 'gate-2']) {
+    const g = placeById.get(id)
+    assert.ok(Math.abs(offset([g.x, g.z]) - 9.4) < 0.6, `${id} on the railing line`)
+  }
+  // Gate 2's main opening is centred on the Medical drive.
+  const g = placeById.get('gate-2'), { mainCenter } = gateTwoStations()
+  const c = Math.cos(g.rotation), s = Math.sin(g.rotation)
+  const opening = [g.x + mainCenter * c, g.z - mainCenter * s]
+  const [a, b] = [[-120.3, -128.3], [-2.9, -68.2]]
+  const dx = b[0] - a[0], dz = b[1] - a[1]
+  const miss = Math.abs((opening[0] - a[0]) * dz - (opening[1] - a[1]) * dx) / Math.hypot(dx, dz)
+  assert.ok(miss < 0.8, `main opening ${miss.toFixed(2)} m off the drive`)
+})

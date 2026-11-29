@@ -332,7 +332,9 @@ export function landscape(k,scene,places,paths) {
   k.layer('terrain')
   k.strip(...bayLine[0],...bayLine[1],hospitalSideParking.width,.16,'#a9a59c',.08)
   pavedBands(k,bayLine[0],bayLine[1],hospitalSideParking.width,.16)
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  // Gate forecourts stay open toward the road, as in the gate photographs.
+  const gateClear=(x,z,r)=>gates.some(g=>nearPlace(x,z,{...g,d:g.d+20},r+1))
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!gateClear(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
