@@ -13,6 +13,12 @@ import {
   blockFArrays, blockFLayout, blockFRoofRooms, blockNLayout, courtWings,
 } from './teaching-layouts.js'
 import { libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
+import { adminLayout } from './admin-block.js'
+import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
+const hostelPlans = {
+  'boys-hostel-south': boysHostelSouth, 'boys-hostel-north': boysHostelNorth, 'boys-hall-4': boysHall4,
+  'girls-hostel': girlsHostel, 'girls-old-hostel': girlsOldHostel,
+}
 import {
   hospitalAmbulanceBays, hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
   medicalLayout, outpatientLayout,
@@ -230,10 +236,16 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     }
     const tones=['#82a36b','#88a76e','#89ad72','#8bae76','#88aa6e']
     for(let i=0;i<16;i++)poly(rect(p,0,-d/2+(i+.5)*d/16,w-.1,d/16+.04),.12,tones[i%tones.length])
-    poly(rect(p,0,0,20.12,3.05),.20,'#b9b18c')
+    // Cross-ground cricket strip and the courts measured from imagery (see site-details.js).
+    poly(rect(p,-17,35,3.05,20.12),.20,'#b9b18c')
     for(const side of [-1,1]){
-      line([local(p,side*9,-1.5),local(p,side*9,1.5)],.23,white,Math.max(.3,unit*.12))
+      line([local(p,-18.5,35+side*9),local(p,-15.5,35+side*9)],.23,white,Math.max(.3,unit*.12))
     }
+    poly(rect(p,44,-46,26,40),.15,'#b8ab83')
+    poly(rect(p,55,6,32,19),.2,'#b3523f')
+    poly(rect(p,55,6,28,15),.22,'#c4653f')
+    poly(rect(p,59,50,33,34),.2,'#b5574a')
+    for(const row of [-1,1])poly(rect(p,59,50+row*8.4,23.8,11),.22,'#355f98')
     const flags=['#cb6449','#dfbc47','#54976c','#51869e','#e6e4d8']
     for(let i=0;i<9;i++){
       const x=(i-4)*9.2,z=-d/2+1.4
@@ -289,6 +301,25 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       drawClinicalWing(p, p.id === 'medical' ? medicalLayout : outpatientLayout)
       return
     }
+    const hostel = hostelPlans[p.id]
+    if (hostel) {
+      const walls = ['#d4d6d1', '#f3f2ec']
+      for (const wing of hostel.wings)
+        prism(rect(p, wing.x, wing.z, wing.w, wing.d), 0.2, wing.floors * 3.3 + 0.9, '#d6d8d3', walls, true)
+      for (const [x, z] of hostel.towers || [])
+        prism(rect(p, x, z, 6.4, 6.4), 0.2, hostel.floors * 3.3 + 4.4, '#3a78bf', walls)
+      if (hostel.dome) {
+        const { x, z, r } = hostel.dome, top = hostel.floors * 3.3 + 0.6
+        prism(rect(p, x, z, r * 2, r * 2), top, top + 4.2, '#eef0ee', walls)
+        prism(rect(p, x, z, r * 1.5, r * 1.5), top + 4.2, top + 4.2 + r, '#3a78bf', ['#3570b1', '#4a88c8'])
+      }
+      return
+    }
+    if (p.id === 'barrel-hall') {
+      prism(rect(p, 0, 0, p.w, p.d), 0.2, barrelHall.eaves, '#f2f2ee', ['#cfd3d1', '#e3e5e2'])
+      prism(rect(p, 0, 0, p.w * 0.62, p.d), barrelHall.eaves, p.h, '#f4f4f0', ['#dfe2df', '#f1f1ec'])
+      return
+    }
     if (/parking|plaza/i.test(p.kind)) {
       poly(rect(p,0,0,p.w,p.d),0,'#abafa3')
       for(let x=-p.w*.43;x<p.w*.45;x+=3.5)line([local(p,x,-p.d*.42),local(p,x,-p.d*.15)],.1,'#e7e4cf',Math.max(.4,.15*unit))
@@ -312,7 +343,15 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       }
       return
     }
-    const civic = /admin|audit|mosque/i.test(p.kind)
+    if (p.id === 'admin-block') {
+      const walls = ['#d6d7d0', '#f4f3ee']
+      prism(rect(p, 0, 0, p.w, p.d), 0.2, 15.7, '#d4d5ce', walls, true)
+      for (const z of adminLayout.bays) prism(rect(p, p.w / 2 + 1.1, z, 2.2, 6.4), 0.2, 17.2, '#eef0ea', walls)
+      const [px, pz] = local(p, p.w / 2, adminLayout.portico.z)
+      disc(px, pz, 8.6, adminLayout.portico.r + 0.8, '#eef0ea')
+      return
+    }
+    const civic = /admin|audit/i.test(p.kind)
     const walls=/academic|library|hospital/.test(p.kind)?['#c3c4b9','#ececde']:[shade,sun]
     function wing(x,z,width,depth,height) {
       prism(rect(p,x,z,width,depth),.18,height,'#d9d1be',walls,true)
@@ -336,20 +375,14 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       screenPolygon([projectWorld(...r[1],h+.6),projectWorld(...ridge1,h+2.65),projectWorld(...ridge2,h+2.65),projectWorld(...r[2],h+.6)],'#6f9fb1')
     }
     if(civic){
-      const mosque=p.kind==='mosque'
-      const [dx,dz]=local(p,0,mosque?0:d*.32)
-      const radius=Math.min(w*(mosque?.26:.16),d*.32)
+      const [dx,dz]=local(p,0,d*.32)
+      const radius=Math.min(w*.16,d*.32)
       const [u,v]=projectWorld(dx,dz,h+.8)
       ctx.beginPath()
       ctx.ellipse(u,v,radius*unit,radius*unit*(view==='plan'?1:.73),0,0,TAU)
       const shine=ctx.createRadialGradient(u-radius*unit*.25,v-radius*unit*.26,0,u,v,radius*unit)
-      shine.addColorStop(0,mosque?'#b5cead':'#e6cfaa');shine.addColorStop(.65,mosque?'#86aa8e':'#d2b997');shine.addColorStop(1,mosque?'#678d78':'#b99b76')
+      shine.addColorStop(0,'#e6cfaa');shine.addColorStop(.65,'#d2b997');shine.addColorStop(1,'#b99b76')
       ctx.fillStyle=shine;ctx.fill()
-      if(mosque)for(const sx of [-1,1])for(const sz of [-1,1]){
-        const x=w*sx*.425,z=d*sz*.42,a=rect(p,x,z,1.7,1.7)
-        prism(a,h,h+4,'#e6d8bd',walls)
-        const [mx,mz]=local(p,x,z);disc(mx,mz,h+4.4,1.23,'#83a58b')
-      }
     }
 
   }

@@ -67,7 +67,7 @@ export function buildBlockA(b, { w, d, h }) {
 }
 
 // Recessed glazing and extended slab edges, with either flat or panelled rails.
-function corridor(b, width, deck, floors, { inset = 1.45, panels = false, diamonds = false, ends = false } = {}) {
+function corridor(b, width, deck, floors, { inset = 1.45, panels = false, diamonds = false, ends = false, rails = true } = {}) {
   const rise = (deck - 0.24) / floors
   const count = Math.max(1, Math.round(width / 3.94))
   const bay = width / count
@@ -75,7 +75,7 @@ function corridor(b, width, deck, floors, { inset = 1.45, panels = false, diamon
   for (let level = 0; level < floors; level++) {
     const y = 0.24 + level * rise
     b.box(0, y - 0.08, -inset / 2, width + 0.10, 0.23, inset + 0.22, slab)
-    if (level) {
+    if (level && rails) {
       b.box(0, y + 0.49, -0.06, width + 0.10, 0.78, 0.28, white)
       b.box(0, y + 0.92, 0.035, width + 0.13, 0.074, 0.22, trim)
     }
@@ -98,15 +98,101 @@ function corridor(b, width, deck, floors, { inset = 1.45, panels = false, diamon
   }
 }
 
+// Courtyards follow the reel of the 2026 courtyard badminton tournament
+// (Instagram, @integralitesx) and the 2007 Commons "Classrooms" photograph.
+// Open galleries on every floor have square piers and parapets with pairs of
+// blue diamond tiles. A semicircular stair projects into the court, and a
+// worn-grass floor carries painted badminton lines, hedges and potted plants.
+export const courtGalleryDepth = 2.1
+const tile = '#4f8fc7'
+const grass = '#8f9a63'
+
+function courtGallery(b, span, deck, floors, depth) {
+  const rise = (deck - 0.24) / floors
+  const bays = Math.max(1, Math.round(span / 3.9))
+  const bay = span / bays
+  for (let level = 0; level <= floors; level++) {
+    const y = 0.24 + level * rise
+    if (level > 0) {
+      b.box(0, y - 0.1, depth / 2, span, 0.26, depth, slab)
+      b.box(0, y - 0.1, depth + 0.02, span + 0.04, 0.28, 0.08, trim)
+    }
+    if (level === 0 || level === floors) continue
+    b.box(0, y + 0.5, depth - 0.1, span, 0.84, 0.18, white)
+    b.box(0, y + 0.95, depth - 0.1, span + 0.05, 0.07, 0.24, trim)
+    for (let i = 0; i < bays; i++) {
+      const x = (i + 0.5 - bays / 2) * bay
+      for (const dx of [-0.17, 0.17]) b.box(x + dx * bay, y + 0.5, depth + 0.005, 0.42, 0.42, 0.04, tile, 0, 0, Math.PI / 4)
+    }
+  }
+  for (let i = 0; i <= bays; i++) {
+    const x = -span / 2 + i * bay
+    b.box(x, deck / 2, depth - 0.2, 0.42, deck - 0.24, 0.42, white)
+  }
+}
+
+function semicircularStair(b, deck, floors) {
+  const rise = (deck - 0.24) / floors, r = 2.7
+  for (let level = 0; level < floors; level++) {
+    const y = 0.24 + level * rise
+    b.part('round', 0, y + rise / 2, 0, r * 2 - 0.5, rise - 0.3, r * 2 - 0.5, '#d7dbd8')
+    b.part('round', 0, y + rise - 0.42, 0, r * 2 + 0.04, 0.14, r * 2 + 0.04, trim)
+    b.part('round', 0, y + rise - 0.12, 0, r * 2 + 0.1, 0.26, r * 2 + 0.1, white)
+    for (let j = 0; j < 12; j++) {
+      const t = (j / 11) * Math.PI
+      b.box(Math.cos(t) * r, y + rise + 0.05, Math.sin(t) * r, 0.05, 0.62, 0.05, '#c8ccc8')
+    }
+  }
+}
+
+function badminton(b, along, y) {
+  const L = 13.4, W = 6.1, t = 0.06, line = '#f1efe6'
+  const box = (x, z, w, d) => along ? b.box(x, y, z, w, 0.012, d, line) : b.box(z, y, x, d, 0.012, w, line)
+  for (const s of [-1, 1]) {
+    box(0, s * L / 2, W, t); box(s * W / 2, 0, t, L); box(s * (W / 2 - 0.46), 0, t, L)
+    box(0, s * 1.98, W, t); box(0, s * (L / 2 - 0.76), W, t)
+    box(0, s * (L / 2 + 1.98) / 2, t, L / 2 - 1.98)
+  }
+  const post = (x, z) => along ? [x, z] : [z, x]
+  for (const s of [-1, 1]) {
+    const [px, pz] = post(s * (W / 2 + 0.2), 0)
+    b.cylinder(px, 0.78, pz, 0.07, 1.55, 0.07, '#4a4f50')
+  }
+  if (along) b.box(0, 1.33, 0, W + 0.3, 0.76, 0.02, '#e3e6e3')
+  else b.box(0, 1.33, 0, 0.02, 0.76, W + 0.3, '#e3e6e3')
+}
+
 function courtFloor(b, opening, deck) {
   const { w, d, z } = opening
   const c = b.at(0, z)
+  const g = courtGalleryDepth
   c.box(0, 0.14, 0, w, 0.26, d, '#bfbeb0')
-  c.box(0, 0.278, 0, w - 2.4, 0.024, d - 2.4, '#c7c3b5')
+  const iw = w - 2 * (g + 0.9), id = d - 2 * (g + 0.9)
+  c.box(0, 0.285, 0, iw, 0.03, id, grass)
+  for (const [x, zz, s] of [[-0.25, 0.2, 0.35], [0.22, -0.18, 0.28], [0.05, 0.3, 0.22]])
+    c.part('round', x * iw, 0.302, zz * id, s * Math.min(iw, id), 0.01, s * Math.min(iw, id) * 0.8, '#a39d74')
+  badminton(c, w < d, 0.31)
+  const longest = Math.max(w, d)
+  let stair = false
   for (const [edge, span] of edges(c, w, d)) {
     const facing = edge.at(0, 0, Math.PI)
-    corridor(facing, span - 0.14, deck, 5, { inset: 0.56 })
+    corridor(facing, span - 0.14, deck, 5, { inset: 0.56, rails: false })
+    courtGallery(facing, span - 0.14, deck, 5, g)
     roofEdge(facing, span, deck)
+    // Hedge and potted plants along the gallery edge.
+    const n = Math.floor(span / 2.4)
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * span / n - span / 2
+      if (Math.abs(x) < 2.2 || Math.abs(x) > span / 2 - g - 1) continue
+      if (i % 4 === 1) {
+        facing.cylinder(x, 0.45, g + 0.5, 0.55, 0.6, 0.55, '#b4704f')
+        facing.part('crown', x, 1.1, g + 0.5, 0.9, 1.0, 0.9, '#5d8a4e')
+      } else facing.part('bush', x, 0.6, g + 0.55, 1.9, 0.75, 0.75, '#5f8649')
+    }
+    if (!stair && span >= longest - 0.01) {
+      semicircularStair(facing.at(0, g + 0.6), deck, 5)
+      stair = true
+    }
   }
 }
 

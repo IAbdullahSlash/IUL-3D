@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
+import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import {randomSequence} from './model-kit.js'
+import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -29,12 +31,14 @@ function field(k,p) {
     const zz=z-d/2+(i+.5)*d/16
     k.box(x,.092,zz,w-.18,.04,d/16+.03,tones[i%tones.length])
   }
-  // A cricket wicket is much paler than the surrounding outfield.
-  k.box(x,.128,z,20.12,.06,3.05,'#b9b08a')
+  // A cricket wicket is much paler than the surrounding outfield. The aerial
+  // shows the worn strip across the ground's short axis, west of centre.
+  const wx=x-17,wz=z+35
+  k.box(wx,.128,wz,3.05,.06,20.12,'#b9b08a')
   for(const end of [-1,1]){
-    const xx=x+end*9
-    k.box(xx,.171,z,.12,.05,3.1,'#e2dfc5')
-    for(let i=-1;i<=1;i++)k.cylinder(xx+end*.75,.50,z+i*.13,.07,.72,.07,'#b08452')
+    const zz=wz+end*9
+    k.box(wx,.171,zz,3.1,.05,.12,'#e2dfc5')
+    for(let i=-1;i<=1;i++)k.cylinder(wx+i*.13,.50,zz+end*.75,.07,.72,.07,'#b08452')
   }
   k.layer('furniture')
   const flags=['#cb6449','#e3ba4b','#529b75','#447f9c','#e5e3c9']
@@ -45,6 +49,7 @@ function field(k,p) {
     k.box(xx+.40,4.29,zz,.79,.26,.05,flags[i%flags.length],-.15)
     k.cylinder(xx+.012,.18,zz,.43,.36,.43,'#a8a69a')
   }
+  groundSports(k,p)
   k.owner(null)
 }
 
@@ -141,21 +146,28 @@ function parking(k,p) {
   k.owner(null)
 }
 
-function contextBuildings(k,scene,places,roads) {
+// Unnamed mapped buildings beside the academic drives are university buildings in
+// the Commons photographs: cream plaster, blue floor bands and black water tanks.
+// Buildings elsewhere in the cutaway are neighbouring houses and stay plainer.
+function contextBuildings(k,scene,places,roads,isCampus=()=>false) {
   const raw=[], polygons=[], rnd=randomSequence(2026)
   for(const b of campusFootprints) {
     const ring=b.ring
+    if(b.id===gateShelterFootprint){tiledShelter(k,ring);polygons.push(ring);continue}
     const x=ring.reduce((n,p)=>n+p[0],0)/ring.length, z=ring.reduce((n,p)=>n+p[1],0)/ring.length
     if(namedFootprints.some(poly=>insidePolygon(x,z,poly)))continue
     if(places.some(p=>nearPlace(x,z,p,3)||ring.some(pt=>nearPlace(...pt,p,1.6))))continue
     if(roads.some(s=>pointLineDist(x,z,s.a,s.b)<s.half))continue
     const h=THREE.MathUtils.clamp(b.height||5,3.4,18)*.83
+    const campus=isCampus(x,z,ring)
+    const floors=Math.max(1,Math.round(h/3.3)), storey=h/floors
     const shape=new THREE.Shape(ring.map(([px,pz])=>new THREE.Vector2(px,-pz)))
     const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
     geo.rotateX(-Math.PI/2)
     const pos=geo.getAttribute('position'),norm=geo.getAttribute('normal')
-    const tint=new THREE.Color(['#c6baa9','#d0c2b0','#c6bdb0','#d2c9b9','#ccbba7'][Math.floor(rnd()*5)])
-    const top=new THREE.Color(['#d7d0c1','#cbc5b6','#d0c9b8','#d9cebb'][Math.floor(rnd()*4)])
+    const wallTone=campus?['#ebe9e0','#efede5','#e6e4da','#e9e3d4']:['#c6baa9','#d0c2b0','#c6bdb0','#d2c9b9','#ccbba7']
+    const tint=new THREE.Color(wallTone[Math.floor(rnd()*wallTone.length)])
+    const top=new THREE.Color(campus?'#c9c6bc':['#d7d0c1','#cbc5b6','#d0c9b8','#d9cebb'][Math.floor(rnd()*4)])
     const colors=[]
     for(let i=0;i<pos.count;i++){
       const c=norm.getY(i)>.8?top:tint
@@ -167,16 +179,30 @@ function contextBuildings(k,scene,places,roads) {
     for(let j=0;j<ring.length;j++){
       const a=ring[j],end=ring[(j+1)%ring.length],len=Math.hypot(end[0]-a[0],end[1]-a[1])
       if(len<2.5||len>100)continue
-      k.strip(...a,...end,.25,h+.25,'#ded5c2',.42)
-      if(len>5 && len<65 && h>4) {
-        const yaw=Math.atan2(end[0]-a[0],end[1]-a[1]), count=Math.floor(len/4.2)
-        for(let i=0;i<count;i++) {
+      k.strip(...a,...end,.25,h+.25,campus?'#f1efe8':'#ded5c2',.42)
+      if(campus){
+        k.strip(...a,...end,.3,h+.33,'#5d97b5',.1)
+        for(let f=1;f<floors;f++)k.strip(...a,...end,.32,f*storey+.12,'#5d97b5',.24)
+      }
+      if(len>5 && len<80 && h>4) {
+        const yaw=Math.atan2(end[0]-a[0],end[1]-a[1]), count=Math.floor(len/(campus?3.4:4.2))
+        for(let f=0;f<(campus?floors:1);f++)for(let i=0;i<count;i++) {
           const t=(i+.5)/count, px=a[0]+(end[0]-a[0])*t,pz=a[1]+(end[1]-a[1])*t
-          k.box(px,h*.58,pz,.25,Math.min(1.35,h*.32),1.55,'#989e95',yaw)
+          if(campus){
+            const y=f*storey+storey*.55
+            k.box(px,y,pz,.22,Math.min(1.5,storey*.46),1.6,'#d6d8d2',yaw)
+            k.box(px,y,pz,.3,Math.min(1.32,storey*.4),1.4,'#5d7680',yaw)
+            k.box(px,y-Math.min(.75,storey*.23)-.05,pz,.42,.08,1.75,'#f3f1ea',yaw)
+          }else k.box(px,h*.58,pz,.25,Math.min(1.35,h*.32),1.55,'#989e95',yaw)
         }
       }
     }
-    if(rnd()>.55 && h>5){
+    if(campus && h>5){
+      // Stair room and the black PVC water tanks that crown most campus roofs.
+      k.box(x,h+1.25,z,3.2,2.5,3.6,'#e4e2d9')
+      k.box(x,h+2.58,z,3.5,.16,3.9,'#5d97b5')
+      for(let i=0;i<1+Math.floor(rnd()*2);i++)k.cylinder(x+2.4+i*1.6,h+.95,z+1.2,1.35,1.3,1.35,'#2c363d')
+    }else if(rnd()>.55 && h>5){
       k.box(x,h+.8,z,2.3,1.6,2,'#c1bba9')
       k.box(x,h+1.65,z,2.55,.17,2.2,'#d5ccb8')
     }
@@ -202,7 +228,15 @@ function insidePolygon(x,z,polygon){
 
 export function landscape(k,scene,places,paths) {
   const rand=randomSequence(71532),segments=[]
-  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind})))
+  const pathTop=p=>p.kind==='external'?.196:p.name==='Main avenue'?.178:p.kind!=='walk'?.17:.155
+  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind,top:pathTop(p),name:p.name})))
+  // The academic core's own drives and walks, excluding Kursi Road and the hostel lanes.
+  const residentialLanes=/^(Hostel road|Hall road|Girls hostel road|Hostel east lane|East gate road)$|Hostel|Hall 4|Barrel/
+  const coreSegments=modeled.filter(s=>s.kind!=='external'&&!residentialLanes.test(s.name))
+  // The long blocks north of the laundry surround Overture's "MBBS Integral University"
+  // listing and share the campus palette in imagery.
+  const northCompound=(x,z)=>x>38&&x<118&&z>-130&&z<-74
+  const isCampus=(x,z,ring)=>northCompound(x,z)||ring.some(([px,pz])=>coreSegments.some(s=>pointLineDist(px,pz,s.a,s.b)<s.half+16))
   k.layer('terrain')
   // A shallow cutaway base isolates the campus and its road frontage. The
   // outline is a model extent; surveyed boundary markers are deliberately absent.
@@ -238,7 +272,8 @@ export function landscape(k,scene,places,paths) {
   for(const p of paths){
     const road=p.kind!=='walk', major=p.kind==='external'
     const promenade=p.name==='Main avenue'
-    const color=major?'#747e79':promenade?'#bb8f83':road?'#a4a699':'#c6a393'
+    // Walks are grey interlocking pavers in the reels; the Main avenue keeps its rose paving.
+    const color=major?'#747e79':promenade?'#bb8f83':road?'#a4a699':'#a5aba8'
     // Keep the roads and their rounded joints at distinct levels where they overlap.
     const top=major?.196:promenade?.178:road?.17:.155
     const jointHeight=road?.102:.063
@@ -272,16 +307,64 @@ export function landscape(k,scene,places,paths) {
           k.strip(a[0]+sx,a[1]+sz,b[0]+sx,b[1]+sz,.13,.225,'#d0ccb7')
         }
       }
-      if(len>17)for(let t=11;t<len-4;t+=22){
+      // The Main avenue keeps banded red and grey pavers; walks use grey fan-pattern pavers.
+      if(promenade)pavedBands(k,a,b,p.width,top)
+      else if(!road)fanPavers(k,a,b,p.width,top)
+      // The reels show black lanterns and a low iron railing along the park-side walk.
+      const parkWalk=p.name==='Ground perimeter'
+      if(parkWalk&&len>8){
+        const off=p.width/2+.7, sx=-dz*off, sz=dx*off
+        ironRailing(k,[a[0]+sx,a[1]+sz],[b[0]+sx,b[1]+sz])
+        for(let t=6;t<len-3;t+=14)lantern(k,a[0]+dx*t-sx,a[1]+dz*t-sz)
+        k.layer('terrain')
+      }
+      if(len>17&&!parkWalk)for(let t=11;t<len-4;t+=22){
         const xx=a[0]+dx*t-dz*(p.width/2+.94),zz=a[1]+dz*t+dx*(p.width/2+.94)
         if(places.some(pl=>nearPlace(xx,zz,pl,0)))continue
-        if(road)lamp(k,xx,zz);else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
+        if(road)twinLamp(k,xx,zz,Math.atan2(dx,dz));else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
       }
     }
   }
   const allSeg=[...segments,...modeled]
-  const ctxBuildings=contextBuildings(k,scene,places,modeled)
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const buildingPlaces=places.filter(p=>!['ground','garden','parking','spot'].includes(p.kind))
+  stripedCurbs(k,modeled,(x,z)=>buildingPlaces.some(p=>nearPlace(x,z,p,.2))||namedFootprints.some(poly=>insidePolygon(x,z,poly)))
+  const ctxBuildings=contextBuildings(k,scene,places,modeled,isCampus)
+  // Clipped hedges line the drives behind their curbs in the reels.
+  const gatesNear=places.filter(p=>p.kind==='gate')
+  clippedHedges(k,coreSegments,(x,z)=>!inCampus(x,z)||buildingPlaces.some(p=>nearPlace(x,z,p,1))
+    ||gatesNear.some(g=>Math.hypot(x-g.x,z-g.z)<16)
+    ||namedFootprints.some(poly=>insidePolygon(x,z,poly))||ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)))
+  // Railing and footpath on the campus side of Kursi Road, Gate 2 to the south approach.
+  const frontage=frontageLine(paths)
+  const gates=places.filter(p=>p.kind==='gate')
+  const openAt=(x,z)=>!inCampus(x,z)||gates.some(g=>nearPlace(x,z,g,2.6))
+    ||modeled.some(s=>s.kind!=='external'&&pointLineDist(x,z,s.a,s.b)<s.half+1.6)
+    ||places.some(p=>!['ground','garden','spot'].includes(p.kind)&&nearPlace(x,z,p,1))
+    ||ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly))||namedFootprints.some(poly=>insidePolygon(x,z,poly))
+  boundaryFence(k,frontage.fence,openAt)
+  k.layer('terrain')
+  for(let i=1;i<frontage.walk.length;i++)k.strip(...frontage.walk[i-1],...frontage.walk[i],2.2,.12,'#c9c3b2',.1)
+  const bayLine=parkingBayLine()
+  k.layer('terrain')
+  k.strip(...bayLine[0],...bayLine[1],hospitalSideParking.width,.16,'#a9a59c',.08)
+  pavedBands(k,bayLine[0],bayLine[1],hospitalSideParking.width,.16)
+  // Gate forecourts stay open toward the road, as in the gate photographs.
+  const gateClear=(x,z,r)=>gates.some(g=>nearPlace(x,z,{...g,d:g.d+20},r+1))
+  // The hospital's west forecourt and garden are modeled with the building.
+  const hospitalPlace=places.find(p=>p.id==='hospital')
+  const onForecourt=(x,z,r)=>{
+    if(!hospitalPlace)return false
+    const [u,v]=localPoint(x,z,hospitalPlace), f=hospitalForecourt, g=hospitalGarden
+    return (u>f.x0-r&&u<f.x1+r&&v>f.z0-r&&v<f.z1+r)||Math.hypot(u-g.x,v-g.z)<g.r+r
+  }
+  // The reels show open lawn before the Administration Block's stage and canopy.
+  const adminPlace=places.find(p=>p.id==='admin-block')
+  const beforeAdmin=(x,z,r)=>{
+    if(!adminPlace)return false
+    const [u,v]=localPoint(x,z,adminPlace)
+    return u>adminPlace.w/2-1&&u<adminPlace.w/2+26+r&&Math.abs(v)<adminPlace.d/2+r
+  }
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
@@ -289,12 +372,27 @@ export function landscape(k,scene,places,paths) {
     for(let t=5;t<len-2;t+=10+rand()*3)for(const side of [-1,1]){
       const offset=s.half+2.8+rand()*1.8
       const x=s.a[0]+(dx*t-dz*side*offset)/len,z=s.a[1]+(dz*t+dx*side*offset)/len
-      if(fitTrees(x,z,1.15))plantedTree(k,x,z,5.2+rand()*3.5,rand)
+      if(!fitTrees(x,z,1.15))continue
+      const size=5.2+rand()*3.5
+      plantedTree(k,x,z,size,rand)
+      if(s.kind==='drive')paintedTrunk(k,x,z,size*.0525)
+    }
+  }
+  // A row of columnar conifers stands behind the railing north of Gate 1 in the aerial.
+  const gate1=places.find(p=>p.id==='gate')
+  if(gate1)for(let i=1;i<frontage.cypress.length;i++){
+    const a=frontage.cypress[i-1],b=frontage.cypress[i],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+    for(let t=0;t<len;t+=3.6){
+      const x=a[0]+(b[0]-a[0])*t/len,z=a[1]+(b[1]-a[1])*t/len,along=Math.hypot(x-gate1.x,z-gate1.z)
+      if(z<gate1.z&&along>9&&along<70&&fitTrees(x,z,.7))columnarTree(k,x,z,7.5+rand()*2)
     }
   }
   const planted=[]
-  for(let i=0;i<1280;i++){
-    const x=(rand()-.5)*700,z=(rand()-.5)*440
+  const xs=siteOutline.map(p=>p[0]),zs=siteOutline.map(p=>p[1])
+  const [minX,maxX,minZ,maxZ]=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
+  const scatter=Math.round(1280*(maxX-minX)*(maxZ-minZ)/(700*440))
+  for(let i=0;i<scatter;i++){
+    const x=minX+rand()*(maxX-minX),z=minZ+rand()*(maxZ-minZ)
     if(!fitTrees(x,z,2.8)||planted.some(([px,pz])=>Math.hypot(x-px,z-pz)<5.1))continue
     plantedTree(k,x,z,4.1+rand()*7.4,rand);planted.push([x,z])
   }

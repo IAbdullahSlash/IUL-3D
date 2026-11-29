@@ -366,6 +366,10 @@ h1 {
   --tint: #e8efec;
   --glyph: #537563;
 }
+.rose {
+  --tint: #f4e8ea;
+  --glyph: #9a5866;
+}
 .row-copy {
   display: flex;
   flex-direction: column;

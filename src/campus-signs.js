@@ -1,9 +1,13 @@
 import * as THREE from 'three'
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
+import { Font } from 'three/addons/loaders/FontLoader.js'
+import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
+import { gateOneLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
-import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
+import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
 export const facadeViews = {
@@ -26,6 +30,7 @@ export const facadeViews = {
     pitch: 0.30, width: 63, height: 40, keyRotation: blockELayout.yaw - 0.61,
     roof: { x: 0, z: 0, y: 10, yaw: blockELayout.yaw - 0.31, pitch: 1.21, width: 88, height: 90 },
     rear: { x: -blockELayout.front + 5.3, z: 0, y: 14.1, yaw: -1.89, pitch: 0.43, width: 64, height: 43, keyRotation: -1.86 },
+    courtyard: { x: blockELayout.court.z, z: 0, y: 9, yaw: -0.35, pitch: 1.2, width: 46, height: 42 },
   },
   'block-f': {
     x: 0, z: blockFLayout.d / 2 - 3.2, y: 11.5, yaw: 0.58, pitch: 0.37, width: 102, height: 55,
@@ -41,10 +46,12 @@ export const facadeViews = {
   auditorium: {
     building: 'library',
     x: libraryLayout.auditorium.x,
-    z: libraryLayout.auditorium.z,
-    y: 4.9,
+    z: libraryLayout.auditorium.z + 2,
+    y: 6.2,
     yaw: 0.12,
-    width: 26,
+    pitch: 0.16,
+    width: 32,
+    height: 22,
   },
   medical: {
     x: 0, z: medicalLayout.wing.z, y: 14.8, yaw: -0.31, pitch: 0.34, width: 104, height: 54,
@@ -54,6 +61,7 @@ export const facadeViews = {
     x: -0.4, z: 19.7, y: 12.2, yaw: -0.16, pitch: 0.25, width: 150, height: 62,
     roof: { x: 0, z: 1.8, y: 12.2, yaw: -0.37, pitch: 1.17, width: 165, height: 114 },
     emergency: { x: hospitalLayout.emergency.x - 7.2, z: 25.4, y: 8.8, yaw: 0.08, pitch: 0.24, width: 58, height: 34 },
+    forecourt: { x: hospitalAnnex.x - 12, z: 0, y: 6, yaw: -1.05, pitch: 0.42, width: 74, height: 52, keyRotation: -1.3 },
   },
   opd: {
     x: -7, z: outpatientLayout.front + 4.5, y: 9.55, yaw: Math.PI - 0.29,
@@ -134,7 +142,7 @@ export function addCampusSigns(world, places) {
     8.4,
     0.68,
     '#f8f8f1',
-    '#234668',
+    '#1f6d78',
   )
   board(
     'block-b',
@@ -145,30 +153,57 @@ export function addCampusSigns(world, places) {
     5.85,
     0.62,
     '#faf9f1',
-    '#264565',
+    '#1f6d78',
   )
-  board(
-    'gate',
-    'INTEGRAL UNIVERSITY',
-    0,
-    5.72,
-    -0.828,
-    15.5,
-    1.03,
-    '#176742',
-    null,
-    Math.PI,
-  )
+  // Gate 1 carries raised dark-green block letters across the road face of its
+  // beam (campus film, 0:01-0:03), not a painted board.
+  let font
+  function raisedLetters(id, text, x, y, z, width, height, color, yaw = 0, depth = 0.22) {
+    const place = byId.get(id)
+    font ??= new Font(helvetikerBold)
+    const geometry = new TextGeometry(text, { font, size: 1, depth: 1, curveSegments: 3, bevelEnabled: false })
+    geometry.computeBoundingBox()
+    const box = geometry.boundingBox
+    const scale = Math.min(width / (box.max.x - box.min.x), height / (box.max.y - box.min.y))
+    geometry.translate(-(box.max.x + box.min.x) / 2, -(box.max.y + box.min.y) / 2, 0)
+    geometry.scale(scale, scale, depth)
+    const material = new THREE.MeshLambertMaterial({ color })
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.name = text
+    mesh.userData.placeId = id
+    mesh.castShadow = true
+    mesh.position.copy(localPosition(place, x, y, z))
+    mesh.rotation.y = place.rotation + yaw
+    world.add(mesh)
+    boards.push(mesh)
+    materials.push(material)
+  }
+  {
+    const { opening, pillar, beamBottom, beamHeight, beamDepth, house } = gateOneLayout
+    const beamA = opening / 2 + pillar, beamB = -(opening / 2 + house[0]) + 0.6
+    raisedLetters('gate', 'INTEGRAL UNIVERSITY', (beamA + beamB) / 2, beamBottom + beamHeight / 2,
+      -beamDepth / 2, (beamA - beamB) * 0.9, beamHeight * 0.76, '#17643a', Math.PI)
+  }
+  {
+    // Gate 2 (photographs from a campus member): red raised letters on the grey
+    // gantry and on the island's hospital panel.
+    const { beamBottom, beamHeight, beamDepth } = gateTwoLayout
+    const { length, islandCenter } = gateTwoStations()
+    raisedLetters('gate-2', 'INTEGRAL INSTITUTE OF MEDICAL SCIENCES & RESEARCH', 0, beamBottom + beamHeight / 2,
+      -beamDepth / 2, length * 0.94, beamHeight * 0.66, '#c7262d', Math.PI, 0.12)
+    raisedLetters('gate-2', 'INTEGRAL', islandCenter, 2.86, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
+    raisedLetters('gate-2', 'HOSPITAL', islandCenter, 2.2, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
+  }
   board(
     'auditorium',
     'CENTRAL AUDITORIUM',
     libraryLayout.auditorium.x,
-    4.25,
-    libraryLayout.auditorium.z + 0.71,
-    5.49,
-    0.67,
+    5.25,
+    libraryLayout.auditorium.z + 0.86,
+    4.45,
+    0.78,
     '#fff8e5',
-    '#9b4b43',
+    '#8e3f38',
     0,
     'library',
   )
@@ -181,7 +216,7 @@ export function addCampusSigns(world, places) {
     sign.z + 0.06,
     sign.w,
     1.25,
-    '#214788',
+    '#c7262d',
   )
   board(
     'hospital',
@@ -191,7 +226,7 @@ export function addCampusSigns(world, places) {
     sign.z + 0.06,
     23,
     0.93,
-    '#214788',
+    '#c7262d',
   )
   board('hospital', 'EMERGENCY', emergency.x, emergency.y, emergency.z, 7.7, 0.49, '#943f46', '#eee7dc')
   board('hospital', 'BLOOD BANK', emergency.bloodBankX, emergency.y, emergency.z, 7.45, 0.49, '#943f46', '#eee7dc')

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {modelKit} from './model-kit.js'
 import {createBuildingView} from './building-view.js'
-import {academicBuilding,gate,mosque} from './architecture.js'
+import {academicBuilding,gate} from './architecture.js'
 import {landscape} from './landscape.js'
 import {createActors,createWalkAvatar} from './actors.js'
 import {places} from './places.js'
@@ -83,10 +83,15 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   controls.rotateSpeed=.52;controls.zoomSpeed=.86;controls.panSpeed=.87
   const hemi=new THREE.HemisphereLight(0xf3f7ff,0xbdc9c1,1.64)
   const sun=new THREE.DirectionalLight(0xfffcf8,2.30)
-  sun.position.set(-180,310,-170)
+  // Fit the shadow frustum to the site, which now reaches the residential quarter.
+  const siteX=siteOutline.map(p=>p[0]),siteZ=siteOutline.map(p=>p[1])
+  const siteCenter=new THREE.Vector3((Math.min(...siteX)+Math.max(...siteX))/2,0,(Math.min(...siteZ)+Math.max(...siteZ))/2)
+  const siteRadius=Math.max(...siteOutline.map(([x,z])=>Math.hypot(x-siteCenter.x,z-siteCenter.z)))+12
+  sun.position.copy(siteCenter).add(new THREE.Vector3(-180,310,-170))
+  sun.target.position.copy(siteCenter)
   sun.castShadow=true
-  sun.shadow.mapSize.set(2048,2048)
-  Object.assign(sun.shadow.camera,{left:-320,right:320,top:290,bottom:-290,near:1,far:820})
+  sun.shadow.mapSize.setScalar(siteRadius>380?4096:2048)
+  Object.assign(sun.shadow.camera,{left:-siteRadius,right:siteRadius,top:siteRadius,bottom:-siteRadius,near:1,far:820})
   sun.shadow.normalBias=.26;sun.shadow.bias=-.00036
   world.add(hemi,sun,sun.target)
   let dirty=true
@@ -96,7 +101,6 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   places.forEach((p,i)=>{
     kit.transformPlace(p)
     if(p.kind==='gate'||p.id.startsWith('gate'))gate(kit,p)
-    else if(p.id==='mosque')mosque(kit,p)
     else if(!['parking','ground','garden','courts','spot'].includes(p.kind)&&!['ground','garden','parking'].includes(p.id))academicBuilding(kit,p,i)
     kit.transformPlace(null)
   })
@@ -290,6 +294,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
 
   resize();frame=requestAnimationFrame(animate)
+  // Development-only camera handle for comparing the model with reference photos.
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,
+    pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
     walking,

@@ -35,7 +35,7 @@ const defaultOrder = [
   'block-f',
   'ground',
   'garden',
-  'mosque',
+  'admin-block',
   'gate',
 ]
 const ordered = [
@@ -54,6 +54,7 @@ const inspectionNames = {
   courtyard: 'Courtyard',
   rear: 'Rear elevation',
   emergency: 'Emergency frontage',
+  forecourt: 'West forecourt',
   atrium: 'Atrium section',
 }
 const searchText = (value) =>
@@ -69,12 +70,13 @@ const cats = {
   Grounds: { color: 'green', icon: 'trees' },
   Amenities: { color: 'amber', icon: 'landmark' },
   Access: { color: 'slate', icon: 'door-open' },
+  Residential: { color: 'rose', icon: 'bed-double' },
 }
 const poiIcons = {
   library: 'library',
   ground: 'goal',
   garden: 'trees',
-  mosque: 'landmark',
+  'admin-block': 'landmark',
   cafeteria: 'utensils',
   parking: 'car',
   hospital: 'hospital',
@@ -82,6 +84,9 @@ const poiIcons = {
   auditorium: 'landmark',
   gate: 'door-open',
   'gate-2': 'door-open',
+  'gate-3': 'door-open',
+  'barrel-hall': 'warehouse',
+  laundry: 'warehouse',
 }
 const isBlock = (p) => /\bblock\b/i.test(p.name)
 const meta = (p) => cats[p.category] || cats.Amenities
@@ -168,6 +173,7 @@ function row(p) {
           Access: 'Campus access',
           Academic: 'Academic facility',
           Amenities: 'Campus facility',
+          Residential: 'Student housing',
         }[p.category] || p.category
   return `<button class="place-row" data-place="${esc(p.id)}"><span class="place-icon ${meta(p).color}">${icon(poiIcon(p), 19)}</span><span class="row-copy"><strong>${esc(p.name)}</strong><small>${esc(text)}</small></span>${icon('chevron-right', 15)}</button>`
 }
@@ -269,6 +275,7 @@ function inspectionControls(p) {
   if (facadeViews[p.id].courtyard) modes.push('courtyard')
   if (facadeViews[p.id].rear) modes.push('rear')
   if (facadeViews[p.id].emergency) modes.push('emergency')
+  if (facadeViews[p.id].forecourt) modes.push('forecourt')
   if (p.kind !== 'gate' && p.kind !== 'spot') modes.push('roof')
   if (p.id === 'library') modes.push('atrium')
   return `<div class="inspection" role="group" aria-label="Building views">${modes.map((mode) => `<button aria-pressed="${state.inspection === mode}" data-inspect="${mode}">${inspectionNames[mode]}</button>`).join('')}</div>`
@@ -415,7 +422,7 @@ function makeLabels() {
             'block-f',
             'block-n',
             'hospital',
-            'mosque',
+            'admin-block',
             'auditorium',
           ]
   $('#labels').innerHTML = ids

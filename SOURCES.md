@@ -16,7 +16,7 @@ The 18 factual point locations in `data/destinations.geojson` are from the publi
 
 The photographic references come from TEDxIUL. Its annotated aerial image labels academic blocks B, D, E and F, Central Library (Block C), Block N, Hospital (Block H), hostels, Central Canteen, Guest House and Play Ground. Visual cues include rooftop solar panels, light masonry with blue trim, central palms and lawn, a long blue canteen roof and a taller white library with red-brown roof details. These photos were viewed during development. Their pixels are not distributed with the model. [Drone photograph](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) · [Façade](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Image.png) · [Lawn](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IULawn.jpg)
 
-The TEDx venue listing identifies Dasauli, Kursi Road and embeds the Google Maps campus listing. Direct Google Maps, OSM API, Overpass, university website and live Vercel demo requests returned HTTP 403 from this build environment. Google Maps was available as a venue reference through TEDxIUL. Satellite imagery was not used to digitize the model. [Venue source](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/components/Venue.jsx#L35-L43) · [Google Maps campus link](https://maps.app.goo.gl/z1CwZ4JQ4aJxVazMA) · [OSM map](https://www.openstreetmap.org/#map=18/26.9579/81.0001)
+The TEDx venue listing identifies Dasauli, Kursi Road and embeds the Google Maps campus listing. Direct Google Maps, OSM API, Overpass, university website and live Vercel demo requests returned HTTP 403 from this build environment. Google Maps was available as a venue reference through TEDxIUL. The original reconstruction did not digitize from satellite imagery. The later campus-detailing pass used Esri World Imagery as a measured layout reference. See [Residential quarter, sports courts and street furniture](#residential-quarter-sports-courts-and-street-furniture). [Venue source](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/components/Venue.jsx#L35-L43) · [Google Maps campus link](https://maps.app.goo.gl/z1CwZ4JQ4aJxVazMA) · [OSM map](https://www.openstreetmap.org/#map=18/26.9579/81.0001)
 
 ## Building details from campus film and photographs
 
@@ -36,7 +36,7 @@ The frontal photo reads **Academic Block I**. A student site uses that image wit
 
 ### Academic Block A
 
-The narrow western wing follows Overture footprint `69dca083-9bfe-4604-8b47-b1cae7d5e8a4` beside the mosque. Its long edge is about 54 m, with a different bearing from the central academic buildings. The mapped height estimate is 7.6 m. The two-storey elevations, plaster and gate-side porch are interpretations. The pin comes from the student navigation map. [Campus pins](https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124) · [Overture tile export](https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full)
+The narrow western wing follows Overture footprint `69dca083-9bfe-4604-8b47-b1cae7d5e8a4` beside the Administration Block. Its long edge is about 54 m, with a different bearing from the central academic buildings. The mapped height estimate is 7.6 m. The two-storey elevations, plaster and gate-side porch are interpretations. The pin comes from the student navigation map. [Campus pins](https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124) · [Overture tile export](https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full)
 
 ### Academic Block B
 
@@ -87,3 +87,134 @@ The official campus tour, gallery and brochure requests returned HTTP 403 in thi
 `data/media/brick-wall.webp` is a resized and converted diffuse texture from **Brick Wall 08**, Amal Kumar, Poly Haven, CC0. It represents generic brickwork. [Asset](https://polyhaven.com/a/brick_wall_08) · [CC0](https://polyhaven.com/license) · [Source download](https://github.com/zuujis-cc0/polyhaven-textures-brick-and-block/tree/071f628caa54b5012c4295617c25529fa49db21e/brick_wall_08/1k)
 
 The Hussainabad reference was inspected through the author's public repository and the Indiranagar reference through its documented screenshot. They informed the use of an oblique camera, rooftop detail and street activity. [Hussainabad, Live](https://github.com/IAbdullahSlash/Lucknow-3D) · [Indiranagar reference image](https://github.com/ummydev/awesome-claude-fable-games/blob/main/assets/covers/1-km-of-indiranagar.jpg)
+
+## Residential quarter, sports courts and street furniture
+
+This pass extended the model beyond the academic core using four additional sources.
+
+**Wikimedia Commons photographs.** Twenty-nine campus photographs uploaded by **Iumanager** (2007–2013) are licensed **CC BY 3.0**. They show the Admin Block, Civil Block, Pharmacy Block, Central Library, IIMS&R, hospital, hostels, gym, transport yard and general views. The model takes these details from them: blue-and-white striped curbs along drives and walks, banded red and grey pavers, twin-arm street lights, painted tree bases and lawn palms, beige and grey granite cladding with maroon bands and coping on the clinical buildings, the tall pointed hospital portal flanked by brick lozenge panels, the round granite drum, and the hostels' white walls, blue floor bands, diamond tiles, round towers with small blue domes and scalloped central domes. The photographs were viewed during development and are not distributed with the model. [Commons search](https://commons.wikimedia.org/w/index.php?search=Integral+University+Lucknow&title=Special:MediaSearch&type=image) · [Boys hostel](https://commons.wikimedia.org/wiki/File:Boys_Hostel_Integral_University.jpg) · [Hostel](https://commons.wikimedia.org/wiki/File:Hostel_Integral_University.jpg) · [IIMS&R](https://commons.wikimedia.org/wiki/File:IIMS%26R_Integral_University.jpg) · [Medical College & Hospital](https://commons.wikimedia.org/wiki/File:Medical_College_%26_Hospital_Integral_University.JPG) · [Playing field](https://commons.wikimedia.org/wiki/File:Gen_View_Integral_University.JPG) · [Walkway curbs](https://commons.wikimedia.org/wiki/File:Gen_View-3_Integral_University.JPG) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+**Overture Maps places**, release 2026-11-18, name the buildings outside the academic core: *Integral University Girls Hostel*, *Integral Girls Old Hostel*, *Integral University Boys Hostel Hall 4*, *MM Hostel*, *Integral University Mosque*, *Blood Bank*, *HDFC Bank* and *Punjab National Bank*. Places data is CDLA-Permissive-2.0, and each record lists its upstream sources. The domed hostel complexes carry no specific listing, so the model labels them by position. [Overture places](https://docs.overturemaps.org/guides/places/) · [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/)
+
+**OpenStreetMap**, queried through Overpass on 28 November 2026, supplies the gate node `7062592810` on the service road east of the ground and the residential road north past the hostels (way `1267313822`). It also tags the library, hospitals, garden, café, juice stall, pitch, parking, fitness centre, laundry and an oil-fired generating plant. Overture centerlines `683a4a8f` and `44c2db13` join the Main avenue to the hostel road and the Girls Hostel. The northern section of `44c2db13` crosses the Girls Hostel in current imagery and is omitted. © OpenStreetMap contributors, ODbL. [Gate node](https://www.openstreetmap.org/node/7062592810) · [Hostel road](https://www.openstreetmap.org/way/1267313822)
+
+**Esri World Imagery** was used as a visual layout reference at zoom levels 18 and 19. Measurements taken from it include the basketball court and twin tennis courts in the south-east corner of the ground, the worn cricket strip across the ground's short axis, the practice patches, the outlines of the Girls Hostel and both domed Boys Hostel complexes, the dome over the OPD hall and the drum at the west end of the hospital. No imagery pixels are distributed. Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community. [World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)
+
+| Place | Basis | Remaining uncertainty |
+| --- | --- | --- |
+| Girls Hostel | Overture place name, imagery outline about 89 × 102 m | Storey count estimated at five. The semicircular stair towers are positioned from roof shadows. |
+| Girls Old Hostel | Overture place name, footprint `a0e2ad9d`, 11.8 m height | The listing point falls on a neighbouring wing. Courtyard proportions are interpreted. |
+| Boys Hostel · South and North complexes | Imagery outlines and dome positions, Commons photographs | Which photographed block corresponds to which complex is unconfirmed. The north complex is partly beyond the imagery crop and its plan is simplified. |
+| Boys Hostel Hall 4 | Overture place name | The plan is simplified to an L-shape. |
+| Barrel-roof Hall | Overture footprint `c484a915`, imagery | Its use is not documented in the sources consulted. The roof is widened slightly beyond the footprint to match the imagery. |
+| East Gate | OSM gate node | The gate is not photographed and uses the generic gate model. |
+| Courts and cricket strip | Imagery | Court markings follow standard dimensions. The football goal positions are interpreted. |
+
+The building earlier modeled as a free-standing mosque is the Administration Block. See [Identifications by a campus member](#identifications-by-a-campus-member).
+
+### Main campus refinements
+
+| Feature | Basis | Interpreted |
+| --- | --- | --- |
+| Campus Laundry | OSM way `1095686055` (`shop=laundry`) matches Overture footprint `d007c6b3`. The imagery shows a multi-ridge corrugated roof. | Clerestory louvres, roller shutters and roof ventilators. |
+| North service strip and other unnamed campus buildings | Overture footprints and heights beside the academic drives, and in the compound around the Overture listing *MBBS Integral University*. | The campus palette of cream plaster, blue floor bands, black water tanks and stair rooms follows the Commons photographs. Individual uses are unknown. |
+| Kursi Road boundary | White square piers on a low plinth with dark iron railings, as in the official aerial of the Gate 1 frontage. See [Gate 1](#gate-1). | Tree cover hides the frontage in satellite imagery, so the railing line is offset from the mapped road edge and opened at gates, drives and buildings. |
+| Faculty of Architecture | The Overture listing falls inside the east end of Block E. | Directions still use Block E's field-side entrance. |
+| Hospital-side parking | The Commons view west from IIMS&R (*Gen View-5*) shows angled bays on banded pavers beside the drive along the ground. | Bay count and spacing. |
+
+A Central Auditorium interior was considered and left out. The modeled library atrium already occupies the space behind the auditorium portal, and no plan of the hall was found. The campus film confirms only stepped rows of red seats.
+
+### Identifications by a campus member
+
+A member of the campus community supplied these identifications in November 2026. No published source confirms them.
+
+- **Administration Block.** The building on Overture footprint `1fcf6b71` beside the Campus Lawn is the Administration Block, and the campus masjid is inside it. This agrees with OpenStreetMap's office tag for the footprint and with the Overture listing *Integral University Mosque* at its south end. The earlier free-standing domed mosque and minarets are removed. The elevations follow the Commons photograph *Admin Block Integral University* (Iumanager, 2011, CC BY 3.0): four storeys, white walls with green floor trim, green-framed pointed arched windows, stepped end bays, and a curved two-storey glazed entrance under a canopy facing the lawn, with a pavilion on the roof. The building keeps the mapped 18.7 m height estimate. The prospectus places the ISF-CIED office on its 3rd floor. [Admin Block photograph](https://commons.wikimedia.org/wiki/File:Admin_Block_Integral_University.jpg) · [Prospectus](https://www.iul.ac.in/PDF/Prospectus.pdf)
+- **Academic Block A** remains the narrow wing along Kursi Road.
+- **Civil Block** is Block F. The 2007 Commons photograph *Civil Block Integral University* is recorded with Block F's references. Block F keeps its mapped 23.7 m height, so the four storeys in that photograph may predate later floors. [Civil Block photograph](https://commons.wikimedia.org/wiki/File:Civil_Block_Integral_University.JPG)
+- **Pharmacy Block.** The Commons photograph of the Faculty of Pharmacy shows a building that is not on this campus, so it is not modeled.
+
+### Gate 1
+
+Three visual sources show the main entrance from Kursi Road.
+
+- The university-branded campus film (00:01–00:03) shows the beam close up. Large raised dark-green block letters spell INTEGRAL UNIVERSITY across its road face, and a small camera housing sits on top. The pillar is white, with a blue band below the beam and another near its foot. A low white wing wall steps down outward beside it, with a sloping blue coping. [Campus film](https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.mp4)
+- The 2016 admissions film (00:02–00:04) shows the gate from the road. The beam runs from the pillar to a white guard house with a blue band and a blue arched hood over its window. Pale steel grille leaves, a twin-arm lamp just inside, and mobile barricades are also visible. [Admissions film](https://github.com/Kashaanofficial/Integral-University/blob/498d59b281c1735047ebb08126f1b6e491efd3bb/video.mp4)
+- The official aerial (thumbnail of *Aerial View of University* on the university's YouTube channel) shows the gate between Block B and the Administration Block. White square piers with iron railings line the road, a row of columnar conifers and a red-tiled open shelter stand behind the railing, and motorbikes, cars and autos park along the frontage. [Aerial View of University](https://www.youtube.com/watch?v=SwhkoV-ptgg)
+
+The model moves the gate into line with the railing and the road's bearing. The guard house sits on the south side, toward the Administration Block, and the lettering uses three.js's Helvetiker Bold as a stand-in for the actual typeface. The shelter uses Overture footprint `b044cbb7` at an interpreted 4.5 m instead of its procedural 8.9 m height. Gate dimensions, the grille pattern and the vehicle mix are estimated. The current gate-leaf colour reads teal in the aerial. Gate 2 is described below.
+
+### Gate 2
+
+A campus member supplied two street-level photographs of Gate 2, the hospital entrance on Kursi Road. They show these features:
+
+- Square pillars of cream rusticated block with stepped cornice caps, on tan plinths, each with a white quatrefoil medallion.
+- A dark-grey gantry carried on short steel posts above the pillars, with red raised letters. The visible part reads "…OF MEDICAL SCIE…", completed in the model as INTEGRAL INSTITUTE OF MEDICAL SCIENCES & RESEARCH to match the hospital's rooftop sign.
+- A central island between two pillars: a low tan wall, a black iron railing with gilt spear tips, and a dark-grey panel carrying three round emblems and red INTEGRAL HOSPITAL lettering.
+- Openings on both sides of the island, with black iron grille leaves, and red brick paving in front.
+
+The model places the main opening on the Medical drive where it crosses the railing line, aligns the gate with Kursi Road, opens the main leaves and closes the side opening. The pillar count beyond the island, the opening widths and the emblem artwork are estimated. The photographs are not distributed with the model.
+
+### Integral Hospital west frontage
+
+The official reel aerials of IIMS&R (Instagram, @integralunilko_official, reel `Dauw1HoIjbW`) show the hospital's west frontage at sunset and by day. Esri World Imagery shows the same layout from above.
+
+- The rooftop sign now has red letters on a grey frame. The 2012 Commons photographs show blue letters, so the model follows the newer reel.
+- A two-storey annex with a rounded north end stands in front of the stepped west wards. An octagonal glazed pavilion with a wide grey pyramidal roof sits on its roof. In the imagery this is a D-shaped outline with a round roof inside it. The annex replaces the granite drum modeled earlier.
+- The annex's forecourt face carries a 2 × 2 grid of brick pointed panels beside a white gabled entrance canopy on posts.
+- A red-brick forecourt with marked bays, lamp posts and parking signs lies west of the annex. A circular garden of trees, ringed by a blue-and-white striped curb, is cut into its western edge. Most bays are occupied in the reel.
+
+Bay count, canopy span, pavilion size and the annex's exact outline are estimated from the oblique aerials and imagery. The reel frames are kept in a local, git-excluded reference folder and are not distributed. The hospital's **West forecourt** inspection view frames this frontage.
+
+
+### Teaching-block courtyards
+
+A 2026 reel of a courtyard badminton tournament (Instagram, @integralitesx, reel `DgLFDZVyB5q`) and the 2007 Commons photograph *Classrooms Integral University* (Iumanager, CC BY 3.0) show the same courtyard design:
+
+- Open galleries run along the courtyard on every floor. They have square white piers, parapets with a blue top line and pairs of blue diamond tiles in each bay, and blue bands at the slab edges.
+- A semicircular stair projects into the court.
+- The floor is worn grass with painted badminton lines and a net, edged by hedges and potted plants.
+
+Which block hosted the tournament is not stated, so the model applies the design to both Block E and Block F courtyards. Gallery depth, bay spacing and stair position are estimated. Block E gains a **Courtyard** inspection view. [Classrooms photograph](https://commons.wikimedia.org/wiki/File:Classrooms_Integral_University.JPG)
+
+### Central Auditorium entrance
+
+The university campus film (00:31) and a 2026 reel frame (Instagram, @integralunilko_official, reel `Db0DmV6ywNq`) show the entrance in detail:
+
+- A white star-shaped surround with a maroon edge frames the central doors, with a maroon CENTRAL AUDITORIUM board inside it.
+- Above it, a deep arched canopy has a maroon diamond lattice over pale panels.
+- The side bays have silver collapsible grilles under a white ledge.
+- A broad granite stair is divided into lanes by stainless-steel rails, with planter strips, potted plants on the landing and red-brick paving below.
+
+The model enlarges the star and canopy to the film's proportions and raises the doors onto a landing above a nine-riser stair. Canopy span and depth, step count and lane widths are estimated.
+
+### Academic Block B frontage
+
+A frontal photograph on the university's Justdial listing (2024) and reel frames (Instagram, @integralunilko_official and @integralitesx) show the lawn-side elevation after repainting:
+
+- Every window on both floors sits under a pointed arch whose head is filled in royal blue, with white piers between the bays.
+- The trim bands and lower-floor dado panels are royal blue.
+- The INTEGRAL UNIVERSITY and ACADEMIC BLOCK B boards are dark teal with white lettering.
+- An IUL letter sculpture stands in a flowering hedge bed in front of the central bays: a dark I with a gold sphere, a blue U and a dark L.
+
+An older reel frame shows the same elevation in teal with an ACADEMIC BLOCK I board, which supports the earlier note that Block I and Block B refer to the same building at different times. The model follows the current blue scheme. Arch proportions, hedge extent and sculpture size are estimated. [Justdial listing](https://www.justdial.com/Lucknow/Integral-University-Academic-Near-Dashauli-Block-1-Basha/0522PX522-X522-240210041203-P4Z5_BZDET)
+
+### Avenues and paths
+
+The 2026 reels (Instagram, @integralitesx and @integralunilko_official) show the campus walks and drives at eye level:
+
+- Drives have grey surfaces with blue-and-white striped curbs. Clipped box hedges run behind the curbs in long runs with gaps.
+- Footpaths through the lawns are grey interlocking pavers laid in a fan pattern. The Main avenue keeps the rose paving seen in the labelled aerial.
+- The park-side walk along University Ground has black ornamental lanterns on posts and a low black iron railing.
+
+The model adds hedges along the academic-core drives, the fan-pattern pavers on walks, and the lanterns and railing on the Ground perimeter walk. Hedge run lengths, lantern spacing and the paver pattern scale are estimated.
+
+### Administration Block, current appearance
+
+Reel aerials and eye-level frames from 2026 (Instagram, @integralunilko_official and @integralitesx), the 2016 admissions film and the 2011 Commons photograph show the lawn front:
+
+- The building is all white and symmetrical, with round-headed windows. The green trim of 2011 is no longer prominent, so the model mutes it to a pale grey-green.
+- A central bay projects slightly and rises to an attic storey with arched openings, flanked by slender round-topped turrets.
+- A wide, shallow curved canopy spans a two-storey white screen above a raised stage. It serves as the convocation backdrop in the 2026 graduation reels.
+- A red-brick apron with potted plants runs along the front, and the lawn before it is open apart from palms.
+
+These replace the earlier round glazed portico and rooftop pavilion. Canopy span, attic size and stage depth are estimated.

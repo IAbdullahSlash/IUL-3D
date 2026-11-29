@@ -3,6 +3,9 @@ import { blockDEntrance } from './block-d-layout.js'
 import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
 import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
+import { laundryLayout } from './service-buildings.js'
+import { adminLayout } from './admin-block.js'
+import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
 export function projectGeo(lon, lat) {
@@ -21,7 +24,7 @@ function place(id, name, shortName, category, kind, style, center, size, footpri
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The narrow western academic wing near the mosque. The mapped outline gives its bearing and height. The gate-facing entrance and façade details are interpreted.",
+    "The narrow western academic wing beside the Administration Block. The mapped outline gives its bearing and height. The gate-facing entrance and façade details are interpreted.",
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
@@ -49,37 +52,73 @@ export const places = [
     "The southeastern playing ground has an open grass outfield and a cricket wicket, with a line of flags along its frontage."),
   place("garden", "Campus Lawn", "Campus Lawn", "Grounds", "garden", "garden",
     [-151, 32], [53, 46, 0.2], null, [80.998544, 26.957744], "Main avenue",
-    "The landscaped lawn and palms form a gathering space between the mosque, Block B and the canteen."),
+    "The landscaped lawn and palms form a gathering space between the Administration Block, Block B and the canteen."),
   place("auditorium", "Central Auditorium", "Auditorium", "Amenities", "spot", "entrance",
     [-30.0, 46.3], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
     "The auditorium’s red-framed canopy and star-shaped entrance are visible in the campus film. The modeled portal sits along the library frontage."),
   place("architecture", "Faculty of Architecture", "Architecture", "Academic", "spot", "entrance",
-    [50, 139], [4, 4, 0.3], null, [81.0005945, 26.9568021], "Main avenue",
-    "The mapped Faculty of Architecture, Planning and Design is in the Block E area. This stop uses the modeled block entrance."),
+    [61.9, 126.9], [4, 4, 0.3], null, [81.000701, 26.956885], "Main avenue",
+    "Overture Maps lists the Faculty of Architecture, Planning and Design at the east end of Block E. Directions use the block's field-side entrance."),
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
     "The long, blue-roofed canteen sits between the lawn and Academic Block D."),
-  place("mosque", "Integral Mosque", "Mosque", "Amenities", "mosque", "mosque",
-    [-193, 24], [20, 48, 13], "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
-    "The mosque is a landmark in the western part of campus, near the lawn and Gate 1."),
+  place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
+    [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
+    "White walls with green trim, pointed arched windows and a curved two-storey glazed entrance face the Campus Lawn. The building houses university administration and the campus masjid."),
   place("gym", "Campus Gym", "Gym", "Amenities", "gym", "gym",
     [24, -72], [23, 11, 6], "a2652029-6fd4-4f82-a2da-11ed28afd7fa", [81.000277, 26.958642], "Medical drive",
     "A small campus gym beside the northern parking area."),
+  place("laundry", "Campus Laundry", "Laundry", "Amenities", "service", "service",
+    laundryLayout.center, laundryLayout.size, "d007c6b3-e27f-42b0-9d41-9847bb064d53", [81.000566, 26.958665], "Medical drive",
+    "A long service shed under parallel corrugated roof ridges, tagged as a laundry in OpenStreetMap. Roller shutters face the drive.",
+    laundryLayout.yaw),
   place("opd", "OPD Building", "Outpatient Dept.", "Amenities", "hospital", "clinical",
     [77, 20], outpatientLayout.size, "d1185b45-fda1-479d-bb49-18e5de997f01", [81.000833, 26.957721], "North drive",
     "The outpatient building sits between Block F and the medical campus drive. The model uses the mapped footprint and an estimated covered entrance on the drive side."),
   place("hospital", "Integral Hospital · Block H", "Integral Hospital", "Amenities", "hospital", "clinical",
     [241, 16], hospitalLayout.size, "6d3217c1-0813-4f19-8f37-b3341ec96eaf", [81.002097, 26.958187], "Hospital approach",
-    "Stepped ward wings flank the glazed tower and red-trimmed external stairs. Blue hospital lettering spans the west roof. The east frontage includes signs for Emergency and the Blood Bank."),
+    "Stepped ward wings flank the glazed tower and red-trimmed external stairs. Red IIMS&R lettering spans the west roof. On the west, a low annex with an octagonal pavilion faces a red-brick forecourt, parking and a circular garden. The east frontage includes signs for Emergency and the Blood Bank."),
   place("parking", "University Parking", "Parking", "Access", "parking", "parking",
     [3, -89], [45, 19, 0.2], null, [81.00015, 26.95882774298993], "Medical drive",
     "The parking area sits just inside the northern part of campus near Gate 2."),
   place("gate", "Gate 1", "Gate 1", "Access", "gate", "gate",
-    [-202.5, -38], [16, 5, 6], null, [80.99804, 26.958337], "Main avenue",
-    "The western entrance opens from Kursi Road to the main academic avenue. Green university lettering spans the cream beam above the gateway."),
+    [-197.4, -32.3], [21, 6, 6.5], null, [80.99804, 26.958337], "Main avenue",
+    "The main entrance from Kursi Road. Raised green INTEGRAL UNIVERSITY letters span a white beam from a blue-banded pillar to the guard house, in line with the white-piered railing along the road.",
+    0.811),
   place("gate-2", "Gate 2", "Gate 2", "Access", "gate", "gate",
-    [-111.5, -124], [17, 5, 7], null, [80.998957, 26.959177], "Medical drive",
-    "The northwestern entrance leads to the medical drive, gym and university parking."),
+    [-107.86, -128.18], [21.5, 6, 6.6], null, [80.998957, 26.959177], "Medical drive",
+    "The hospital entrance from Kursi Road. Cream rusticated pillars carry a grey gantry lettered INTEGRAL INSTITUTE OF MEDICAL SCIENCES & RESEARCH, and an INTEGRAL HOSPITAL panel stands on the railed island between the two openings.",
+    0.84),
+  // Residential quarter east and north of the hospital. Names come from Overture
+  // Maps places; outlines are measured from satellite imagery. See SOURCES.md.
+  place("girls-hostel", "Girls Hostel", "Girls Hostel", "Residential", "hostel", "hostel",
+    girlsHostel.center, girlsHostel.size, null, [81.002862, 26.959654], "Hall road",
+    "A five-storey hostel of parallel wings closed by a long south range. Semicircular stair towers step down the courtyard faces. The university lists girls' hostels for more than 3,500 residents.",
+    girlsHostel.yaw),
+  place("girls-old-hostel", "Girls Old Hostel", "Girls Old Hostel", "Residential", "hostel", "hostel",
+    girlsOldHostel.center, girlsOldHostel.size, "a0e2ad9d-fdb9-43a7-a8c2-7bd5b24e6f07", [81.002584, 26.958487], "Hall road",
+    "An earlier three-storey courtyard hostel north of the hospital. The mapped outline gives its plan and an estimated 11.8 m height.",
+    girlsOldHostel.yaw),
+  place("barrel-hall", "Barrel-roof Hall", "Barrel Hall", "Amenities", "hall", "hall",
+    barrelHall.center, barrelHall.size, "c484a915-84d4-424b-9f90-e7e953ad7dd4", null, "Hall road",
+    "A long white membrane vault on a low colonnade, seen in satellite imagery beside the Girls Old Hostel. Its use is not documented in the sources consulted.",
+    barrelHall.yaw),
+  place("boys-hostel-south", "Boys Hostel · South Complex", "Boys Hostel (S)", "Residential", "hostel", "hostel",
+    boysHostelSouth.center, boysHostelSouth.size, null, null, "Hostel road",
+    "White courtyard wings with blue bands, round corner towers with small blue domes and a ribbed blue dome over the central hall. The university lists boys' hostels across several blocks.",
+    boysHostelSouth.yaw),
+  place("boys-hostel-north", "Boys Hostel · North Complex", "Boys Hostel (N)", "Residential", "hostel", "hostel",
+    boysHostelNorth.center, boysHostelNorth.size, null, null, "Hostel road",
+    "A second domed hostel complex beside the hostel road. Its northern wings are simplified from partial imagery.",
+    boysHostelNorth.yaw),
+  place("boys-hall-4", "Boys Hostel Hall 4", "Hall 4", "Residential", "hostel", "hostel",
+    boysHall4.center, boysHall4.size, null, [81.005373, 26.957837], "Hostel east lane",
+    "A plainer four-storey hostel block east of the domed complex, named from a public map listing.",
+    boysHall4.yaw),
+  place("gate-3", "East Gate", "East Gate", "Access", "gate", "gate",
+    [330.1, 10.5], [12, 4, 5], null, [81.0034059, 26.9579356], "East gate road",
+    "A mapped gate on the service road from the University Ground to the hostel road.",
+    -0.436),
 ];
 
 export const placeById = new Map(places.map(item => [item.id,item]));
@@ -98,6 +137,14 @@ export const paths = [
   lane('West walk','walk',3.2,[[-204.2,-38.8],[-156,-13],[-169,14],[-185,50],[-190,59],[-187.8,63.8]]),
   lane('Library walk','walk',3.4,[[-65.9,37.6],[-55,17],[-35,-18],[-20,-48],[-8.4,-57.9]]),
   lane('Medical footpath','walk',3,[[138.8,17.2],[140.5,14],[144.2,7.1]]),
+  // Overture and OpenStreetMap centerlines into the residential quarter. The
+  // Overture loop north of the Girls Hostel crosses the building in imagery and is omitted.
+  lane('Hostel road','drive',6,[[179.9,-67.8],[195,-59],[242,-37],[303,-7],[332.3,5.6],[341.7,9.2],[369.4,-35.6],[412,-83.3],[442,-121.337],[460.9,-145.3]]),
+  lane('East gate road','drive',5,[[292.7,90.8],[330.1,10.5],[332.3,5.6]]),
+  lane('Girls hostel road','drive',5,[[442,-121.337],[426,-130],[391,-142],[373,-153],[360,-165]]),
+  lane('Hall road','drive',5,[[195,-59],[212,-92],[250,-140],[255,-172]]),
+  // Imagery shows a track east of the domed complexes leading down to Hall 4.
+  lane('Hostel east lane','drive',4.5,[[460.9,-145.3],[540,-125],[562,-100],[575,-60],[545,10]]),
 ];
 
 // Entrances visible in the campus images supersede the box-edge estimates.
@@ -114,6 +161,9 @@ const entranceOffsets = {
   hospital: hospitalLayout.entrance,
   medical: medicalLayout.entrance,
   opd: outpatientLayout.entrance,
+  'admin-block': adminLayout.entrance,
+  'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
+  'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
 };
 function entranceFromOffset(place, [x,z]) {
   const c = Math.cos(place.rotation), s = Math.sin(place.rotation);
