@@ -6,7 +6,8 @@ import { roofFinish, solarRow } from './roof-details.js'
 
 const plaster = '#eeeae0'
 const white = '#f4f2eb'
-const blue = '#3e8cb5'
+// Royal blue trim, as repainted in the 2024 listing photograph and the reels.
+const blue = '#3871c2'
 const metal = '#bcbdb5'
 const windowGlass = ['#344a54', '#485e67', '#3c515b', '#51646a']
 
@@ -23,6 +24,17 @@ function fascia(face, width, base, depth, height) {
   face.box(0, base + height / 2, depth / 2, width, height, depth, white)
   face.box(0, base + 0.13, depth + 0.015, width, 0.09, 0.045, blue)
   face.box(0, base + height - 0.035, depth + 0.018, width, 0.07, 0.05, blue)
+}
+
+// A pointed arch over a window: a white panel with a pointed opening, a blue
+// tympanum filling its head and the window below the springing line. The
+// Justdial listing photograph and reel frames show this on both floors.
+function archedBay(b, x, bottom, top, z, width, tint) {
+  const h = top - bottom, spring = bottom + 0.62 * h
+  b.box(x, (spring + top) / 2, z - 0.12, width * 0.82, top - spring, 0.08, blue)
+  sash(b, x, (bottom + spring) / 2, z - 0.16, width * 0.78, spring - bottom - 0.06, 2, tint)
+  b.part('pointedOpening', x, (bottom + top) / 2, z, width, h, 0.16, white)
+  b.box(x, bottom - 0.05, z + 0.1, width * 0.86, 0.1, 0.32, white)
 }
 
 function condenser(b, x, y, z) {
@@ -195,12 +207,11 @@ function frontage(root) {
     for (const side of [-1, 1])
       face.box(px + side * (bay - pier) / 2, (top + bottom) / 2, -0.30, pier, top - bottom, 1.0, white)
     if (centre) {
-      // Opaque lower door panels frame dark glass on the balcony.
+      // Balcony doors under wider pointed arches.
       face.box(px, (top + bottom) / 2, -0.63, width, top - bottom, 0.13, '#d3d3ca')
-      sash(face, px, top - 1.11, -0.52, width - 0.21, 2.03, 1, windowGlass[(i + 3) % 4])
+      archedBay(face, px, bottom, top, -0.42, width + 0.14, windowGlass[(i + 3) % 4])
     } else {
-      sash(face, px, (top + bottom) / 2, -0.41, width + 0.02, top - bottom, 3, windowGlass[Math.abs(i) % 4])
-      face.box(px, bottom - 0.04, -0.02, width + 0.25, 0.10, 0.55, white)
+      archedBay(face, px, bottom, top, -0.3, width + 0.14, windowGlass[Math.abs(i) % 4])
     }
   }
   // Small setbacks articulate the end bays on both blue-and-white fascias.
@@ -212,8 +223,8 @@ function frontage(root) {
   // West glazed screen, central entrance doors and blue kick panels.
   sash(face, -21.35, 1.98, -0.26, 7.11, 3.48, 4, '#3e4b50')
   for (const px of [-16.6, -14.2, -11.8, -9.4, 8.1, 10.7, 13.1]) {
-    sash(face, px, 2.19, -1.41, 1.9, 2.77, 2)
-    face.box(px, 0.54, -1.35, 1.92, 0.70, 0.10, '#5a98b0')
+    archedBay(face, px, 0.95, 3.6, -1.3, 2.1, windowGlass[Math.round(px) & 3])
+    face.box(px, 0.5, -1.33, 2.1, 0.8, 0.10, blue)
   }
   for (const px of [-24.95, -17.85, -10.2, -7.9, -1.1, 6.0, 9.8, 14.5, 20.0, 24.98])
     face.box(px, balconyFloor / 2, -0.23, 0.35, balconyFloor, 0.49, white)
@@ -246,6 +257,23 @@ function frontage(root) {
     face.cylinder(px, 0.42, 0.20, 0.43, 0.48, 0.43, '#996c55')
     face.part('bush', px, 0.91, 0.20, 0.65, 0.85 + Math.abs(px % 0.45), 0.59, '#547447')
   }
+  // Flowering hedge bed between the apron and the avenue, open at both stairs,
+  // with the IUL letter sculpture before the central bays (listing photograph).
+  for (let i = 0; i < 26; i++) {
+    const px = (i + 0.5) * w / 26 - w / 2
+    if (entryDoors.some(door => Math.abs(px - door) < 2.4)) continue
+    face.box(px, 0.2, 4.15, w / 26, 0.2, 1.3, '#7a5f48')
+    face.part('bush', px, 0.62, 4.15, w / 26 + 0.15, 0.65, 1.15, '#4f7443')
+    for (const dx of [-0.5, 0.2, 0.6]) face.part('bush', px + dx, 0.98, 4.1 + dx * 0.4, 0.32, 0.18, 0.32, i % 3 ? '#b8323b' : '#d0485a')
+  }
+  const iul = face.at(-0.6, 3.15)
+  iul.box(-1.15, 1.05, 0, 0.42, 2.1, 0.42, '#2a2e33')
+  iul.cylinder(-1.15, 2.45, 0, 0.62, 0.62, 0.62, '#d2b45c')
+  for (const side of [-1, 1]) iul.box(side * 0.52, 1.05, 0, 0.34, 2.1, 0.42, '#2c5fbd')
+  iul.box(0, 0.17, 0, 1.38, 0.34, 0.42, '#2c5fbd')
+  iul.box(1.2, 1.05, 0, 0.34, 2.1, 0.42, '#2a2e33')
+  iul.box(1.52, 0.17, 0, 0.82, 0.34, 0.42, '#2a2e33')
+  iul.box(0, 0.08, 0, 3.6, 0.16, 0.9, '#d8d4c8')
   // Discrete paving slabs keep the threshold and two stair flights visible.
   face.box(0, 0.11, 1.59, w + 0.2, 0.18, 4.0, '#a79f91')
   const slabs = 28, slabWidth = w / slabs

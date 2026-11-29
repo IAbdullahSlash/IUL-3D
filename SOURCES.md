@@ -186,3 +186,14 @@ The university campus film (00:31) and a 2026 reel frame (Instagram, @integralun
 - A broad granite stair is divided into lanes by stainless-steel rails, with planter strips, potted plants on the landing and red-brick paving below.
 
 The model enlarges the star and canopy to the film's proportions and raises the doors onto a landing above a nine-riser stair. Canopy span and depth, step count and lane widths are estimated.
+
+### Academic Block B frontage
+
+A frontal photograph on the university's Justdial listing (2024) and reel frames (Instagram, @integralunilko_official and @integralitesx) show the lawn-side elevation after repainting:
+
+- Every window on both floors sits under a pointed arch whose head is filled in royal blue, with white piers between the bays.
+- The trim bands and lower-floor dado panels are royal blue.
+- The INTEGRAL UNIVERSITY and ACADEMIC BLOCK B boards are dark teal with white lettering.
+- An IUL letter sculpture stands in a flowering hedge bed in front of the central bays: a dark I with a gold sphere, a blue U and a dark L.
+
+An older reel frame shows the same elevation in teal with an ACADEMIC BLOCK I board, which supports the earlier note that Block I and Block B refer to the same building at different times. The model follows the current blue scheme. Arch proportions, hedge extent and sculpture size are estimated. [Justdial listing](https://www.justdial.com/Lucknow/Integral-University-Academic-Near-Dashauli-Block-1-Basha/0522PX522-X522-240210041203-P4Z5_BZDET)

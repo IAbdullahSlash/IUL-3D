@@ -142,7 +142,7 @@ export function addCampusSigns(world, places) {
     8.4,
     0.68,
     '#f8f8f1',
-    '#234668',
+    '#1f6d78',
   )
   board(
     'block-b',
@@ -153,7 +153,7 @@ export function addCampusSigns(world, places) {
     5.85,
     0.62,
     '#faf9f1',
-    '#264565',
+    '#1f6d78',
   )
   // Gate 1 carries raised dark-green block letters across the road face of its
   // beam (campus film, 0:01-0:03), not a painted board.
