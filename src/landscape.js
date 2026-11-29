@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
+import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import {randomSequence} from './model-kit.js'
 import { boundaryFence, columnarTree, frontageLine, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
@@ -334,7 +335,14 @@ export function landscape(k,scene,places,paths) {
   pavedBands(k,bayLine[0],bayLine[1],hospitalSideParking.width,.16)
   // Gate forecourts stay open toward the road, as in the gate photographs.
   const gateClear=(x,z,r)=>gates.some(g=>nearPlace(x,z,{...g,d:g.d+20},r+1))
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!gateClear(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  // The hospital's west forecourt and garden are modeled with the building.
+  const hospitalPlace=places.find(p=>p.id==='hospital')
+  const onForecourt=(x,z,r)=>{
+    if(!hospitalPlace)return false
+    const [u,v]=localPoint(x,z,hospitalPlace), f=hospitalForecourt, g=hospitalGarden
+    return (u>f.x0-r&&u<f.x1+r&&v>f.z0-r&&v<f.z1+r)||Math.hypot(u-g.x,v-g.z)<g.r+r
+  }
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){

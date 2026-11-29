@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
-import { hospitalAmbulanceBays } from './clinical-layouts.js';
+import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
 import { frontageLine, parkingBayLine } from './site-details.js';
 
 const GROUND = 0.24;
@@ -368,6 +368,10 @@ export function createActors(scene, { paths, places }) {
   const hospital = places.find(place => place.id === 'hospital');
   if (hospital) {
     for (const bay of hospitalAmbulanceBays) parkAtBuilding(hospital, bay, Math.PI / 2, ambulance());
+    // Reel aerials show the west forecourt bays nearly full.
+    hospitalParking.forEach(({ x, z, yaw }, i) => {
+      if (i % 6 !== 4) parkAtBuilding(hospital, [x, z], yaw, vehicle('car', i + 5));
+    });
   }
   // The official aerial of the Gate 1 frontage shows rows of motorbikes, cars and
   // autos parked between Kursi Road and the railing on both sides of the gate.

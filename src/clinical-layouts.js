@@ -49,3 +49,18 @@ export const outpatientLayout = {
   wing: {x: -6.0, z: -16.35, w: 60.8, d: 4.84, h: 16.26, levels: 4},
   core: {x: -26.2, z: 6.7, w: 8.0, d: 6.65, h: 22.4},
 }
+
+// West frontage of IIMS&R, from the official reel aerials (Instagram,
+// @integralunilko_official) and Esri World Imagery. A two-storey annex with a
+// rounded north end carries an octagonal pavilion. Its forecourt face has a 2x2
+// grid of brick pointed panels and a white gabled canopy. West of it lies a
+// red-brick forecourt with parking and a circular garden ringed by a striped curb.
+// Hospital-local metres.
+export const hospitalAnnex = { x: -58.5, z: -7, w: 15, d: 42, h: 8.6, capR: 7.5 }
+export const hospitalPavilion = { x: -58.5, z: -14, r: 6.4 }
+export const hospitalForecourt = { x0: -84, x1: -66.4, z0: -20, z1: 22 }
+export const hospitalGarden = { x: -78.5, z: 8.5, r: 7 }
+export const hospitalParking = [
+  ...Array.from({ length: 13 }, (_, i) => ({ x: -69.3, z: -17.5 + i * 2.75, yaw: -Math.PI / 2 })),
+  ...Array.from({ length: 6 }, (_, i) => ({ x: -79.5, z: -17.5 + i * 2.75, yaw: Math.PI / 2 })),
+]

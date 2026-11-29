@@ -1,5 +1,6 @@
 import {
-  hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
+  hospitalAnnex, hospitalConnectors, hospitalEast, hospitalForecourt, hospitalGarden, hospitalLayout,
+  hospitalPavilion, hospitalTower, hospitalWest,
   medicalLayout, outpatientLayout,
 } from './clinical-layouts.js'
 import { edges, entranceSteps, entryGlazing, roofEdge, roofSlab, waterTank, windowBay } from './block-details.js'
@@ -127,9 +128,11 @@ export function buildHospital(b) {
   const { entrance, porch, sign, emergency } = hospitalLayout
   steppedWard(b, hospitalWest, westColors)
   steppedWard(b, hospitalEast, eastColors)
-  // The round granite drum in the IIMS&R photograph replaces the low western link.
-  const [drum, ...links] = hospitalConnectors
-  graniteDrum(b.at(drum.x, drum.z), Math.max(drum.w, drum.d) * 0.62, 13.2, 3)
+  // The reel aerials show a low annex with an octagonal pavilion where the
+  // mapped western link stands. It faces a red-brick forecourt and a circular garden.
+  const [, ...links] = hospitalConnectors
+  westAnnex(b)
+  forecourt(b)
   for (const link of links) rectangularWard(b, link, linkColors)
   glazedCorner(b)
   hospitalStairs(b)
@@ -204,24 +207,6 @@ export function buildOutpatient(b) {
   coveredEntrance(porch, 15.2, 3.2, 3.74, '#9c7166', 0.23)
 }
 
-// A cylindrical, granite-clad block with recessed vertical glazing and maroon coping.
-function graniteDrum(b, r, h, levels) {
-  b.part('round', 0, 0.12, 0, r * 2 + 0.6, 0.24, r * 2 + 0.6, '#b7b1a3')
-  b.part('round', 0, h / 2, 0, r * 2, h, r * 2, '#a9aca4')
-  const piers = 14
-  for (let i = 0; i < piers; i++) {
-    const a = (i / piers) * Math.PI * 2
-    const face = b.at(Math.sin(a) * r, Math.cos(a) * r, a)
-    face.box(0, h / 2, 0.2, 1.9, h, 0.5, i % 2 ? '#bfbbb0' : '#9ea29a')
-    if (i % 2) for (let f = 0; f < levels; f++)
-      face.box(0, 1.3 + f * (h - 1) / levels, 0.48, 1.1, (h - 1) / levels * 0.55, 0.08, '#4d666c')
-  }
-  for (let f = 1; f < levels; f++) b.part('round', 0, f * h / levels, 0, r * 2 + 0.7, 0.3, r * 2 + 0.7, '#b9b5aa')
-  b.part('round', 0, h + 0.35, 0, r * 2 + 0.9, 0.7, r * 2 + 0.9, maroon)
-  b.part('round', 0, h + 0.72, 0, r * 2 - 0.5, 0.06, r * 2 - 0.5, '#a8a69c')
-  b.box(r * 0.3, h + 1.6, -r * 0.2, 3.2, 1.8, 2.6, '#d8d2c4')
-}
-
 // Tall pointed (ogee) portal framing the main hospital entrance, as photographed.
 function ogeePortal(b, w, h) {
   const depth = 1.4
@@ -240,4 +225,89 @@ function lozengePanel(b, h) {
   b.box(0, 3.4 + h / 2, 0.05, w + 0.36, h + 0.24, 0.06, '#e3d8c4')
   b.part('brick', 0, 3.4 + h / 2, 0.14, w, h, 0.16, '#a5523f')
   b.box(0, 3.4 + h + 0.02, 0.14, w * 0.71, w * 0.71, 0.16, '#a5523f', 0, 0, Math.PI / 4)
+}
+
+// Two-storey annex with a rounded north end, brick pointed panels and a white
+// gabled canopy on its forecourt face. An octagonal pavilion stands on its roof.
+function westAnnex(b) {
+  const { x, z, w, d, h, capR } = hospitalAnnex
+  const a = b.at(x, z)
+  const levels = 2, floor = (h - 0.24) / levels
+  for (let i = 0; i < levels; i++) floorTier(a, w, d, 0.24 + i * floor, floor, westColors, 3.6)
+  wardRoof(a, w, d, h, westColors.stripe, westColors.coping)
+  // Rounded north end in banded granite.
+  const cap = a.at(0, -d / 2)
+  cap.part('round', 0, h / 2 + 0.12, 0, capR * 2, h - 0.24, capR * 2, westColors.wall)
+  for (let i = 1; i <= levels; i++) cap.part('round', 0, 0.24 + i * floor - 0.3, 0, capR * 2 + 0.3, 0.55, capR * 2 + 0.3, westColors.stripe)
+  for (let j = 0; j < 10; j++) {
+    const t = Math.PI * (0.5 + j / 9)
+    for (let i = 0; i < levels; i++)
+      cap.box(Math.cos(t) * (capR + 0.04), 0.24 + i * floor + floor * 0.52, Math.sin(t) * (capR + 0.04), 0.1, floor * 0.48, 1.4, westColors.glass, -t + Math.PI / 2)
+  }
+  cap.part('round', 0, h + 0.3, 0, capR * 2 + 0.5, 0.6, capR * 2 + 0.5, maroon)
+  cap.part('round', 0, h + 0.62, 0, capR * 2 - 0.4, 0.05, capR * 2 - 0.4, '#a8a69c')
+  // Forecourt face: 2 x 2 brick pointed panels and the gabled entrance canopy.
+  const face = a.at(-w / 2, 0, -Math.PI / 2)
+  for (const px of [9, 13.2]) for (const y of [1.2, 4.9]) brickPanel(face.at(px, 0.02), y, 2.9)
+  const canopy = face.at(-1.5, 0)
+  entryGlazing(canopy.at(0, 0.06), 5.2, 0.28)
+  canopy.box(0, 0.12, 3.2, 10.2, 0.22, 6.6, '#b9ad9d')
+  for (const s of [-1, 1]) {
+    for (const zz of [1.2, 5.8]) canopy.box(s * 4.2, 1.85, zz, 0.32, 3.7, 0.32, '#f1efe8')
+    canopy.box(s * 2.35, 4.25, 3.4, 5.1, 0.28, 7.2, '#f4f2ec', 0, 0, -s * 0.42)
+    canopy.box(s * 2.35, 4.05, 3.4, 5.0, 0.12, 7.0, '#d9d6cc', 0, 0, -s * 0.42)
+  }
+  canopy.box(0, 5.3, 3.4, 0.36, 0.36, 7.4, '#f4f2ec')
+  pavilion(b.at(hospitalPavilion.x, hospitalPavilion.z), hospitalPavilion.r, h)
+}
+
+// Octagonal glazed pavilion under a wide pyramidal roof, as in the reel aerials.
+function pavilion(b, r, base) {
+  b.part('round', 0, base + 0.25, 0, r * 2 + 0.6, 0.5, r * 2 + 0.6, '#cfc6b3')
+  b.part('cylinder', 0, base + 2.0, 0, r * 2 - 0.6, 3.0, r * 2 - 0.6, '#5f7880')
+  for (let j = 0; j < 8; j++) {
+    const t = j * Math.PI / 4 + Math.PI / 8
+    b.box(Math.cos(t) * (r - 0.25), base + 2.0, Math.sin(t) * (r - 0.25), 0.35, 3.1, 0.35, '#efede6')
+  }
+  b.part('cylinder', 0, base + 3.65, 0, r * 2 + 0.2, 0.3, r * 2 + 0.2, '#e7e3d8')
+  b.part('cone', 0, base + 5.0, 0, r * 2 + 2.4, 2.6, r * 2 + 2.4, '#8d9796', Math.PI / 8)
+  b.part('cone', 0, base + 6.6, 0, 2.2, 1.0, 2.2, '#7b8584', Math.PI / 8)
+  b.cylinder(0, base + 7.3, 0, 0.12, 0.8, 0.12, '#c9b46a')
+}
+
+function brickPanel(b, y, h) {
+  const w = 2.3
+  b.box(0, y + h / 2, 0.05, w + 0.36, h + 0.24, 0.06, '#e3d8c4')
+  b.part('brick', 0, y + h / 2, 0.14, w, h, 0.16, '#a5523f')
+  b.box(0, y + h + 0.02, 0.14, w * 0.71, w * 0.71, 0.16, '#a5523f', 0, 0, Math.PI / 4)
+}
+
+// Red-brick forecourt with marked bays and the circular garden.
+function forecourt(b) {
+  const { x0, x1, z0, z1 } = hospitalForecourt
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0
+  b.box(cx, 0.1, cz, w, 0.16, d, '#a8604e')
+  for (let i = 0; i < Math.floor(d / 1.5); i++) b.box(cx, 0.185, z0 + 0.75 + i * 1.5, w - 0.3, 0.012, 0.7, '#b8705c')
+  for (let i = 0; i < 14; i++) b.box(-69.3 + 2.6, 0.2, -18.9 + i * 2.75, 0.1, 0.012, 4.6, '#efe9da', Math.PI / 2)
+  for (let i = 0; i < 7; i++) b.box(-79.5 - 2.6, 0.2, -18.9 + i * 2.75, 0.1, 0.012, 4.6, '#efe9da', Math.PI / 2)
+  // Lamp posts and parking signs along the bays.
+  for (const zz of [-12, 4, 18]) {
+    b.cylinder(-74.5, 2.6, zz, 0.16, 5.2, 0.16, '#6f7672')
+    b.box(-74.5, 5.25, zz, 0.6, 0.18, 0.3, '#59625e')
+  }
+  for (const zz of [-6, 10]) {
+    b.cylinder(-66.9, 1.1, zz, 0.07, 2.2, 0.07, '#565e5b')
+    b.box(-66.9, 2.2, zz, 0.06, 0.55, 0.55, '#2f5d9a')
+  }
+  const { x, z, r } = hospitalGarden
+  b.part('round', x, 0.32, z, r * 2, 0.34, r * 2, '#6f8d4f')
+  for (let j = 0; j < 36; j++) {
+    const t = j * Math.PI * 2 / 36
+    b.box(x + Math.cos(t) * (r + 0.1), 0.38, z + Math.sin(t) * (r + 0.1), 0.32, 0.4, r * 0.19, j % 2 ? '#eef0ea' : '#3f7fb8', -t)
+  }
+  for (const [dx, dz, s] of [[-2.6, -2, 5.4], [2.4, 2.4, 6.2], [-1.4, 3.4, 4.6], [2.8, -3.2, 4.8], [0, 0, 6.8]]) {
+    b.cylinder(x + dx, s * 0.25, z + dz, s * 0.1, s * 0.5, s * 0.1, '#7b6f58')
+    b.part('crown', x + dx, s * 0.72, z + dz, s * 0.95, s * 0.8, s * 0.95, '#4f7647')
+    b.part('crown', x + dx + s * 0.18, s * 0.86, z + dz - s * 0.1, s * 0.6, s * 0.5, s * 0.6, '#64895a')
+  }
 }

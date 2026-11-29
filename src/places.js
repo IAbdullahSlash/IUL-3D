@@ -77,7 +77,7 @@ export const places = [
     "The outpatient building sits between Block F and the medical campus drive. The model uses the mapped footprint and an estimated covered entrance on the drive side."),
   place("hospital", "Integral Hospital · Block H", "Integral Hospital", "Amenities", "hospital", "clinical",
     [241, 16], hospitalLayout.size, "6d3217c1-0813-4f19-8f37-b3341ec96eaf", [81.002097, 26.958187], "Hospital approach",
-    "Stepped ward wings flank the glazed tower and red-trimmed external stairs. Blue hospital lettering spans the west roof. The east frontage includes signs for Emergency and the Blood Bank."),
+    "Stepped ward wings flank the glazed tower and red-trimmed external stairs. Red IIMS&R lettering spans the west roof. On the west, a low annex with an octagonal pavilion faces a red-brick forecourt, parking and a circular garden. The east frontage includes signs for Emergency and the Blood Bank."),
   place("parking", "University Parking", "Parking", "Access", "parking", "parking",
     [3, -89], [45, 19, 0.2], null, [81.00015, 26.95882774298993], "Medical drive",
     "The parking area sits just inside the northern part of campus near Gate 2."),

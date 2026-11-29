@@ -7,7 +7,7 @@ import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
-import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
+import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
 export const facadeViews = {
@@ -58,6 +58,7 @@ export const facadeViews = {
     x: -0.4, z: 19.7, y: 12.2, yaw: -0.16, pitch: 0.25, width: 150, height: 62,
     roof: { x: 0, z: 1.8, y: 12.2, yaw: -0.37, pitch: 1.17, width: 165, height: 114 },
     emergency: { x: hospitalLayout.emergency.x - 7.2, z: 25.4, y: 8.8, yaw: 0.08, pitch: 0.24, width: 58, height: 34 },
+    forecourt: { x: hospitalAnnex.x - 12, z: 0, y: 6, yaw: -1.05, pitch: 0.42, width: 74, height: 52, keyRotation: -1.3 },
   },
   opd: {
     x: -7, z: outpatientLayout.front + 4.5, y: 9.55, yaw: Math.PI - 0.29,
@@ -212,7 +213,7 @@ export function addCampusSigns(world, places) {
     sign.z + 0.06,
     sign.w,
     1.25,
-    '#214788',
+    '#c7262d',
   )
   board(
     'hospital',
@@ -222,7 +223,7 @@ export function addCampusSigns(world, places) {
     sign.z + 0.06,
     23,
     0.93,
-    '#214788',
+    '#c7262d',
   )
   board('hospital', 'EMERGENCY', emergency.x, emergency.y, emergency.z, 7.7, 0.49, '#943f46', '#eee7dc')
   board('hospital', 'BLOOD BANK', emergency.bloodBankX, emergency.y, emergency.z, 7.45, 0.49, '#943f46', '#eee7dc')

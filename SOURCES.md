@@ -153,3 +153,15 @@ A campus member supplied two street-level photographs of Gate 2, the hospital en
 - Openings on both sides of the island, with black iron grille leaves, and red brick paving in front.
 
 The model places the main opening on the Medical drive where it crosses the railing line, aligns the gate with Kursi Road, opens the main leaves and closes the side opening. The pillar count beyond the island, the opening widths and the emblem artwork are estimated. The photographs are not distributed with the model.
+
+### Integral Hospital west frontage
+
+The official reel aerials of IIMS&R (Instagram, @integralunilko_official, reel `Dauw1HoIjbW`) show the hospital's west frontage at sunset and by day. Esri World Imagery shows the same layout from above.
+
+- The rooftop sign now has red letters on a grey frame. The 2012 Commons photographs show blue letters, so the model follows the newer reel.
+- A two-storey annex with a rounded north end stands in front of the stepped west wards. An octagonal glazed pavilion with a wide grey pyramidal roof sits on its roof. In the imagery this is a D-shaped outline with a round roof inside it. The annex replaces the granite drum modeled earlier.
+- The annex's forecourt face carries a 2 × 2 grid of brick pointed panels beside a white gabled entrance canopy on posts.
+- A red-brick forecourt with marked bays, lamp posts and parking signs lies west of the annex. A circular garden of trees, ringed by a blue-and-white striped curb, is cut into its western edge. Most bays are occupied in the reel.
+
+Bay count, canopy span, pavilion size and the annex's exact outline are estimated from the oblique aerials and imagery. The reel frames are kept in a local, git-excluded reference folder and are not distributed. The hospital's **West forecourt** inspection view frames this frontage.
+

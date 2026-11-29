@@ -23,7 +23,7 @@ Select **Academic Block B** to see the two lawn-side entrances, open the **Court
 
 Select **Academic Block D** to inspect the open stair towers, covered entrance and rooftop courtyard. [Façade preview](docs/block-d-detail.png) · [Roof preview](docs/block-d-roof.png)
 
-The mapped academic and medical blocks each have **Façade** and **Roof** views. Block E adds **Rear elevation**, Block F adds **Courtyard**, and Integral Hospital has an **Emergency frontage** view. [Block previews](docs/refined-blocks.webp) · [Library atrium section](docs/library-atrium.png)
+The mapped academic and medical blocks each have **Façade** and **Roof** views. Block E adds **Rear elevation**, Block F adds **Courtyard**, and Integral Hospital has **Emergency frontage** and **West forecourt** views. [Block previews](docs/refined-blocks.webp) · [Library atrium section](docs/library-atrium.png)
 
 ```sh
 npm test          # Check routes, model details and walking collisions

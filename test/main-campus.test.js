@@ -77,3 +77,30 @@ test('both gates sit on the railing line, aligned with Kursi Road', async () => 
   const miss = Math.abs((opening[0] - a[0]) * dz - (opening[1] - a[1]) * dx) / Math.hypot(dx, dz)
   assert.ok(miss < 0.8, `main opening ${miss.toFixed(2)} m off the drive`)
 })
+
+test('the hospital forecourt, garden and parking sit clear of drives and the building', async () => {
+  const { hospitalAnnex, hospitalForecourt: f, hospitalGarden: g, hospitalParking, hospitalWest } = await import('../src/clinical-layouts.js')
+  const { paths } = await import('../src/places.js')
+  const hospital = placeById.get('hospital')
+  // Forecourt lies west of the annex, and the garden overlaps its western edge only.
+  assert.ok(f.x1 <= hospitalAnnex.x - hospitalAnnex.w / 2 + 0.01)
+  assert.ok(hospitalAnnex.x + hospitalAnnex.w / 2 <= hospitalWest[0].x - hospitalWest[0].w / 2 + 0.1)
+  for (const bay of hospitalParking) {
+    assert.ok(bay.x > f.x0 + 2 && bay.x < f.x1 - 2 && bay.z > f.z0 && bay.z < f.z1, 'bay on the forecourt')
+    assert.ok(Math.hypot(bay.x - g.x, bay.z - g.z) > g.r + 2, 'bay clear of the garden')
+  }
+  const toWorld = ([u, v]) => [hospital.x + u * Math.cos(hospital.rotation) + v * Math.sin(hospital.rotation),
+    hospital.z - u * Math.sin(hospital.rotation) + v * Math.cos(hospital.rotation)]
+  const samples = []
+  for (let u = f.x0; u <= f.x1; u += 1) for (let v = f.z0; v <= f.z1; v += 1) samples.push(toWorld([u, v]))
+  for (const path of paths.filter(p => p.kind !== 'walk')) {
+    for (let i = 1; i < path.points.length; i++) {
+      const [a, b] = [path.points[i - 1], path.points[i]]
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz
+      for (const [x, z] of samples) {
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len))
+        assert.ok(Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) > path.width / 2, `forecourt clear of ${path.name}`)
+      }
+    }
+  }
+})
