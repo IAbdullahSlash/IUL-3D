@@ -54,3 +54,13 @@ The model includes Blocks A–F and N, with the Central Library in Block C, alon
 The reconstruction uses an Overture/OSM-derived map extract, campus destination coordinates, a labeled aerial, ground-level photos and two university-branded films. The displayed campus extent retains the gate frontage on Kursi Road. Building heights, room positions, site boundary and walking distances remain approximate. Directory entries link to the published source for the name or location. [Sources, photographs and licensing](SOURCES.md)
 
 The directory and walking graph live in [places.js](src/places.js). The [geographic extract](data/site-geometry.json) contains the surrounding outlines and road segments in WGS84 longitude and latitude. Local model axes point east (+X), up (+Y) and south (+Z).
+
+## Contributing
+
+Contributions are welcome. Open an issue to report a bug or suggest an improvement, or submit a pull request to update the code, campus model, or documentation. For changes to campus details, share the references you used. [Issues](https://github.com/IAbdullahSlash/IUL-3D/issues) · [Pull requests](https://github.com/IAbdullahSlash/IUL-3D/pulls)
+
+## License
+
+The project's original source code is available under the MIT License. [Full license text](LICENSE)
+
+Map data and third-party assets retain their respective licenses. [Sources and licensing](SOURCES.md)
