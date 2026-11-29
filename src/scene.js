@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {modelKit} from './model-kit.js'
 import {createBuildingView} from './building-view.js'
-import {academicBuilding,gate} from './architecture.js'
+import {academicBuilding,gate,gateTwoStations} from './architecture.js'
 import {landscape} from './landscape.js'
 import {createActors,createWalkAvatar} from './actors.js'
 import {places} from './places.js'
@@ -31,8 +31,9 @@ function walkEntry(place, points) {
     }
   }
   if (place.kind === 'gate') {
-    const s = Math.sin(place.rotation), c = Math.cos(place.rotation)
-    return { point: [place.x - 5.5 * s, place.z - 5.5 * c], yaw: Math.atan2(s, -c) }
+    const lane = place.id === 'gate-2' ? gateTwoStations().mainCenter : 0
+    const start = localPosition(place, lane, 0, -5.5)
+    return { point: [start.x, start.z], yaw: Math.PI - place.rotation }
   }
   if (place.kind === 'ground') {
     const dx = place.x - origin[0], dz = place.z - origin[1]
