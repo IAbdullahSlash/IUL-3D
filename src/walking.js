@@ -18,9 +18,9 @@ export function createWalkingView({
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
   const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
   const keys = new Set()
-  let space, avatar, position, input, drag, touch
+  let space, avatar, position, input, drag, touch, lockRequest
   let heading, pitch, zoom, armFraction, avatarHeading, stride
-  let side = 0, forward = 0, running = false, jump = false
+  let side = 0, forward = 0, running = false, jump = false, cameraSettling = false
 
   const locked = () => document.pointerLockElement === canvas
   const firstPerson = () => zoom < firstPersonZoom
@@ -38,22 +38,43 @@ export function createWalkingView({
   function setZoom(next) {
     const wasFirstPerson = firstPerson()
     zoom = MathUtils.clamp(next, 0, 7.2)
-    if (firstPerson() !== wasFirstPerson) report()
-    else invalidate()
+    if (firstPerson() === wasFirstPerson) {
+      invalidate()
+      return
+    }
+    armFraction = 1
+    report()
   }
 
   function resetJoystick() {
+    const id = touch?.id
     touch = null
     side = forward = 0
+    if (id !== undefined && joystick.hasPointerCapture(id)) joystick.releasePointerCapture(id)
     joystick?.style.setProperty('--stick-x', '0px')
     joystick?.style.setProperty('--stick-y', '0px')
   }
+  function resetDrag() {
+    const id = drag?.id
+    drag = null
+    if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+  }
   function resetInput() {
     keys.clear()
-    drag = null
+    resetDrag()
     jump = false
     resetJoystick()
   }
+  function pointerLockChanged() {
+    if (locked() && (!position || lockRequest !== input)) {
+      document.exitPointerLock()
+      return
+    }
+    if (!position) return
+    if (!locked()) resetInput()
+    report()
+  }
+  document.addEventListener('pointerlockchange', pointerLockChanged)
 
   function bindInput() {
     input = new AbortController()
@@ -73,12 +94,8 @@ export function createWalkingView({
     })
     on(window, 'keyup', (e) => keys.delete(e.code))
     on(window, 'blur', resetInput)
-    on(host, 'blur', resetInput)
+    on(host, 'blur', () => keys.clear())
     on(document, 'visibilitychange', resetInput)
-    on(document, 'pointerlockchange', () => {
-      if (!locked()) resetInput()
-      report()
-    })
 
     on(canvas, 'pointerdown', (e) => {
       if (e.button !== 0 || drag) return
@@ -101,11 +118,13 @@ export function createWalkingView({
       drag = null
       if (!click || e.pointerType !== 'mouse') return
       // Embedded browsers can deny pointer lock. Drag-look remains available.
+      lockRequest = input
       try {
-        canvas.requestPointerLock?.()?.then(() => {
-          if (!position && locked()) document.exitPointerLock()
-        }).catch(() => {})
+        canvas.requestPointerLock?.()?.catch(() => {})
       } catch {}
+    })
+    on(canvas, 'pointercancel', (e) => {
+      if (drag?.id === e.pointerId) resetDrag()
     })
     on(canvas, 'lostpointercapture', (e) => {
       if (drag?.id === e.pointerId) drag = null
@@ -148,9 +167,12 @@ export function createWalkingView({
     on(joystick, 'pointermove', (e) => {
       if (touch?.id === e.pointerId) steer(e)
     })
-    on(joystick, 'lostpointercapture', (e) => {
+    const finishSteering = (e) => {
       if (touch?.id === e.pointerId) resetJoystick()
-    })
+    }
+    on(joystick, 'pointerup', finishSteering)
+    on(joystick, 'pointercancel', finishSteering)
+    on(joystick, 'lostpointercapture', finishSteering)
   }
 
   function toggleView() {
@@ -162,12 +184,15 @@ export function createWalkingView({
     const flat = Math.cos(pitch)
     eye.set(position.x, position.y + eyeHeight, position.z)
     camera.position.copy(eye)
+    cameraSettling = false
     let showAvatar = false
     if (!firstPerson()) {
       const shoulder = 0.57
-      arm.set(-s * flat * zoom + c * shoulder, 0.56 - Math.sin(pitch) * zoom, c * flat * zoom + s * shoulder)
+      arm.set(-s * flat * zoom + c * shoulder, Math.max(-0.35, 0.56 - Math.sin(pitch) * zoom),
+        c * flat * zoom + s * shoulder)
       let safe = 1
-      const count = Math.ceil(arm.length() / 0.18)
+      const distance = arm.length()
+      const count = Math.ceil(distance / 0.18)
       for (let i = 1; i <= count; i++) {
         probe.copy(eye).addScaledVector(arm, i / count)
         if (!space.clear(probe.x, probe.y - 0.12, probe.z, 0.16, 0.24)) {
@@ -176,8 +201,9 @@ export function createWalkingView({
         }
       }
       armFraction = Math.min(safe, MathUtils.damp(armFraction, safe, 9, dt))
+      cameraSettling = (safe - armFraction) * distance > 0.01
       camera.position.addScaledVector(arm, armFraction)
-      showAvatar = zoom * armFraction >= 0.95
+      showAvatar = distance * armFraction >= 0.95
     }
     probe.set(s * flat, Math.sin(pitch), -c * flat).add(camera.position)
     camera.lookAt(probe)
@@ -188,7 +214,9 @@ export function createWalkingView({
     camera,
     get active() { return !!position },
     get locked() { return locked() },
-    get moving() { return keys.size > 0 || !!(side || forward) || jump || !position?.grounded || stride?.amount > 0.01 },
+    get moving() {
+      return keys.size > 0 || !!(side || forward) || jump || !position?.grounded || stride?.amount > 0.01 || cameraSettling
+    },
     resize(width, height) {
       camera.aspect = width / height
       camera.fov = camera.aspect < 0.8 ? 68 : 59
@@ -257,6 +285,7 @@ export function createWalkingView({
     },
     dispose() {
       this.stop()
+      document.removeEventListener('pointerlockchange', pointerLockChanged)
       avatar?.dispose()
     },
   }

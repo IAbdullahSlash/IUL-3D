@@ -150,7 +150,7 @@ function parking(k,p) {
 // the Commons photographs: cream plaster, blue floor bands and black water tanks.
 // Buildings elsewhere in the cutaway are neighbouring houses and stay plainer.
 function contextBuildings(k,scene,places,roads,isCampus=()=>false) {
-  const raw=[], polygons=[], rnd=randomSequence(2026)
+  const raw=[], polygons=[], solidFootprints=[], rnd=randomSequence(2026)
   for(const b of campusFootprints) {
     const ring=b.ring
     if(b.id===gateShelterFootprint){tiledShelter(k,ring);polygons.push(ring);continue}
@@ -174,7 +174,7 @@ function contextBuildings(k,scene,places,roads,isCampus=()=>false) {
       colors.push(c.r,c.g,c.b)
     }
     geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
-    raw.push(geo);polygons.push(ring)
+    raw.push(geo);polygons.push(ring);solidFootprints.push(ring)
     k.layer('context')
     for(let j=0;j<ring.length;j++){
       const a=ring[j],end=ring[(j+1)%ring.length],len=Math.hypot(end[0]-a[0],end[1]-a[1])
@@ -215,7 +215,7 @@ function contextBuildings(k,scene,places,roads,isCampus=()=>false) {
     mesh.userData.layer='context';scene.add(mesh)
     raw.forEach(g=>g.dispose())
   }
-  return {polygons,dispose(){if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose()}}}
+  return {polygons,solidFootprints,dispose(){if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose()}}}
 }
 function insidePolygon(x,z,polygon){
   let inside=false
@@ -310,17 +310,22 @@ export function landscape(k,scene,places,paths) {
       // The Main avenue keeps banded red and grey pavers; walks use grey fan-pattern pavers.
       if(promenade)pavedBands(k,a,b,p.width,top)
       else if(!road)fanPavers(k,a,b,p.width,top)
+      const crossesPath=(x,z)=>modeled.some(s=>(s.a!==a||s.b!==b)&&s.kind!=='external'
+        &&pointLineDist(x,z,s.a,s.b)<s.half+.45)
       // The reels show black lanterns and a low iron railing along the park-side walk.
       const parkWalk=p.name==='Ground perimeter'
       if(parkWalk&&len>8){
         const off=p.width/2+.7, sx=-dz*off, sz=dx*off
-        ironRailing(k,[a[0]+sx,a[1]+sz],[b[0]+sx,b[1]+sz])
-        for(let t=6;t<len-3;t+=14)lantern(k,a[0]+dx*t-sx,a[1]+dz*t-sz)
+        ironRailing(k,[a[0]+sx,a[1]+sz],[b[0]+sx,b[1]+sz],crossesPath)
+        for(let t=6;t<len-3;t+=14){
+          const x=a[0]+dx*t-sx,z=a[1]+dz*t-sz
+          if(!crossesPath(x,z))lantern(k,x,z)
+        }
         k.layer('terrain')
       }
       if(len>17&&!parkWalk)for(let t=11;t<len-4;t+=22){
         const xx=a[0]+dx*t-dz*(p.width/2+.94),zz=a[1]+dz*t+dx*(p.width/2+.94)
-        if(places.some(pl=>nearPlace(xx,zz,pl,0)))continue
+        if(crossesPath(xx,zz)||places.some(pl=>nearPlace(xx,zz,pl,0)))continue
         if(road)twinLamp(k,xx,zz,Math.atan2(dx,dz));else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
       }
     }
@@ -404,7 +409,7 @@ export function landscape(k,scene,places,paths) {
     k.transformPlace?.(null)
   }
   return {
-    footprints: ctxBuildings.polygons,
+    footprints: ctxBuildings.solidFootprints,
     dispose(){ctxBuildings.dispose();geometry.dispose();material.dispose();scene.remove(base)},
   }
 }

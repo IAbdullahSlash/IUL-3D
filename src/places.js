@@ -135,14 +135,15 @@ export const paths = [
   lane("Ground perimeter", "walk", 4, [[140.5, 14.0], [170.3, 29.1], [197.2, 42.7], [292.7, 90.8], [243.2, 192.2], [213.6, 253.5], [56.0, 173.5], [85.7, 112.4]]),
   lane("Hospital approach", "drive", 5, [[149.1, -2.0], [194.4, 21.2], [195.5, 29.1], [197.2, 42.7]]),
   lane('West walk','walk',3.2,[[-204.2,-38.8],[-156,-13],[-169,14],[-185,50],[-190,59],[-187.8,63.8]]),
-  lane('Library walk','walk',3.4,[[-65.9,37.6],[-55,17],[-35,-18],[-20,-48],[-8.4,-57.9]]),
+  // The walk runs between the library and Block B's east wing.
+  lane('Library walk','walk',3.4,[[-65.9,37.6],[-47,12],[-41,6],[-31,-7],[-11,-48],[-8.4,-57.9]]),
   lane('Medical footpath','walk',3,[[138.8,17.2],[140.5,14],[144.2,7.1]]),
   // Overture and OpenStreetMap centerlines into the residential quarter. The
   // Overture loop north of the Girls Hostel crosses the building in imagery and is omitted.
   lane('Hostel road','drive',6,[[179.9,-67.8],[195,-59],[242,-37],[303,-7],[332.3,5.6],[341.7,9.2],[369.4,-35.6],[412,-83.3],[442,-121.337],[460.9,-145.3]]),
   lane('East gate road','drive',5,[[292.7,90.8],[330.1,10.5],[332.3,5.6]]),
   lane('Girls hostel road','drive',5,[[442,-121.337],[426,-130],[391,-142],[373,-153],[360,-165]]),
-  lane('Hall road','drive',5,[[195,-59],[212,-92],[250,-140],[255,-172]]),
+  lane('Hall road','drive',5,[[195,-59],[203,-58],[205,-60],[205,-77],[212,-92],[250,-140],[255,-172]]),
   // Imagery shows a track east of the domed complexes leading down to Hall 4.
   lane('Hostel east lane','drive',4.5,[[460.9,-145.3],[540,-125],[562,-100],[575,-60],[545,10]]),
 ];
@@ -162,6 +163,8 @@ const entranceOffsets = {
   medical: medicalLayout.entrance,
   opd: outpatientLayout.entrance,
   'admin-block': adminLayout.entrance,
+  gym: [0, 6.35],
+  'barrel-hall': [barrelHall.size[0] / 2 + 1, 4],
   'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
   'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
 };

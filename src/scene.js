@@ -39,6 +39,10 @@ function walkEntry(place, points) {
     const dx = place.x - origin[0], dz = place.z - origin[1]
     return { point: [origin[0] + 0.25 * dx, origin[1] + 0.25 * dz], yaw: Math.atan2(dx, -dz) }
   }
+  const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`)
+  const front = approach?.points[0] ?? origin
+  const dx = front[0] - origin[0], dz = front[1] - origin[1]
+  const length = Math.hypot(dx, dz)
   const facade = facadeViews[place.id]
   if (facade || place.id === 'architecture') {
     const building = byId.get(place.id === 'architecture' ? 'block-e' : (facade.building ?? place.id))
@@ -48,12 +52,9 @@ function walkEntry(place, points) {
     const alongSide = Math.abs(x) > Math.abs(z)
     const nx = alongSide ? c * Math.sign(x) : s * Math.sign(z)
     const nz = alongSide ? -s * Math.sign(x) : c * Math.sign(z)
-    return { point: [origin[0] + 10 * nx, origin[1] + 10 * nz], yaw: Math.atan2(-nx, nz) }
+    const offset = length ? THREE.MathUtils.clamp(length, 6, 10) : 10
+    return { point: [origin[0] + offset * nx, origin[1] + offset * nz], yaw: Math.atan2(-nx, nz) }
   }
-  const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`)
-  const front = approach?.points[0] ?? origin
-  const dx = front[0] - origin[0], dz = front[1] - origin[1]
-  const length = Math.hypot(dx, dz)
   const t = length ? Math.min(1, 8 / length) : 0
   const point = [origin[0] + dx * t, origin[1] + dz * t]
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
@@ -192,7 +193,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
     if(walking.active){
-      if(!dirty && (t-previous<1000/30-1 || (reducedMotion.matches && !walking.moving)))return
+      if(!dirty && reducedMotion.matches && !walking.moving){previous=t;return}
+      if(!dirty && t-previous<1000/30-1)return
       const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.12)
       walking.update(dt)
       if(!reducedMotion.matches)actors.update(dt)
