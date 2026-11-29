@@ -7,17 +7,25 @@ import { entranceSteps, roofSlab, waterTank } from './block-details.js'
 // pointed arched windows, stepped bays, and a curved two-storey glazed entrance
 // under a canopy facing the lawn, with a pavilion on the roof. Building-local
 // metres: +x faces the lawn and z runs along the long frontage.
+//
+// The 2026 reels (Instagram, @integralunilko_official and @integralitesx) and
+// the 2016 admissions film show the current look: an all-white symmetrical
+// front with round-headed windows, a central bay that rises to an attic storey,
+// and a wide curved canopy over a two-storey white screen and stage facing the
+// lawn, used as the convocation backdrop. The 2011 green trim is now muted.
 export const adminLayout = {
   size: [20, 48, 18.7], floors: 4, floorHeight: 3.85,
-  portico: { z: 0, r: 6.4 },
+  portico: { z: 0, r: 7 },
+  centre: { w: 16, proud: 1.0 },
+  canopy: { span: 16, depth: 4.2 },
   bays: [-20, 20],
   entrance: [16.9, 0],
 }
 
 const white = '#f5f4ee'
 const shade = '#e6e5de'
-const green = '#4f8b3b'
-const lime = '#6fb24a'
+const green = '#8aa898'
+const lime = '#5f9a55'
 const glass = '#4d6870'
 
 function archedWindow(b, x, y, z, yaw, w = 1.3, h = 2.3) {
@@ -26,7 +34,7 @@ function archedWindow(b, x, y, z, yaw, w = 1.3, h = 2.3) {
   let [px, pz] = out(0.02)
   b.box(px, y - 0.15, pz, w - 0.2, h - 0.35, 0.08, glass, yaw)
   ;[px, pz] = out(0.08)
-  b.part('pointedOpening', px, y, pz, w + 0.2, h, 0.12, green, yaw)
+  b.part('segmentOpening', px, y, pz, w + 0.2, h, 0.12, green, yaw)
   ;[px, pz] = out(0.18)
   b.box(px, y - h / 2 - 0.05, pz, w + 0.45, 0.1, 0.32, white, yaw)
 }
@@ -37,7 +45,7 @@ export function buildAdminBlock(b, layout = adminLayout) {
   const top = floors * fh + 0.3
   b.box(0, 0.15, 0, w + 0.9, 0.3, d + 0.9, '#c8c3b5')
   b.box(0, top / 2 + 0.15, 0, w, top, d, white)
-  for (let f = 1; f <= floors; f++) b.box(0, 0.3 + f * fh - 0.1, 0, w + 0.2, 0.2, d + 0.2, green)
+  for (let f = 1; f <= floors; f++) b.box(0, 0.3 + f * fh - 0.1, 0, w + 0.2, 0.2, d + 0.2, '#dcded8')
 
   // Long elevations: paired arched windows between shallow piers.
   for (const side of [-1, 1]) {
@@ -45,7 +53,7 @@ export function buildAdminBlock(b, layout = adminLayout) {
     const count = Math.round(d / 3.2)
     for (let i = 0; i < count; i++) {
       const z = -d / 2 + (i + 0.5) * d / count
-      if (side > 0 && Math.abs(z - portico.z) < portico.r + 0.4) continue
+      if (side > 0 && Math.abs(z - portico.z) < layout.centre.w / 2 + 0.2) continue
       for (let f = 0; f < floors; f++) {
         const y = 0.3 + f * fh + 1.85
         archedWindow(b, side * w / 2, y, z, yaw)
@@ -72,23 +80,59 @@ export function buildAdminBlock(b, layout = adminLayout) {
     b.box(w / 2 + 1.1, top + 1.55, z, 2.5, 0.12, 6.7, green)
   }
 
-  // Curved two-storey glazed entrance under a canopy, with a balcony above.
-  const { r, z: pz } = portico
-  const lower = 2 * fh
-  b.part('round', w / 2, 0.55, pz, r * 2 + 0.2, 0.5, r * 2 + 0.2, lime)
-  b.part('round', w / 2, 0.3 + lower / 2, pz, r * 2 - 0.3, lower - 0.4, r * 2 - 0.3, glass)
-  for (let j = 0; j <= 10; j++) {
-    const a = -Math.PI / 2 + j * Math.PI / 10
-    const x = w / 2 + Math.cos(a) * (r - 0.1), z = pz + Math.sin(a) * (r - 0.1)
-    b.box(x, 0.3 + lower / 2, z, 0.12, lower - 0.4, 0.12, '#dfe3df')
+  // Central bay: projects from the lawn front and rises to an attic storey.
+  const { centre, canopy } = layout
+  const cx = w / 2 + centre.proud / 2, face = w / 2 + centre.proud
+  b.box(cx, top / 2 + 0.15, 0, centre.proud + 0.02, top, centre.w, white)
+  for (const side of [-1, 1]) {
+    b.box(face + 0.1, top / 2 + 0.15, side * (centre.w / 2 - 0.4), 0.3, top, 0.8, shade)
+    for (let f = 2; f < floors; f++) archedWindow(b, face, 0.3 + f * fh + 1.85, side * 4.6, Math.PI / 2, 1.6, 2.5)
   }
-  b.part('round', w / 2, 0.3 + fh, pz, r * 2 - 0.1, 0.18, r * 2 - 0.1, '#dfe3df')
-  b.part('round', w / 2, 0.3 + lower + 0.18, pz, r * 2 + 1.6, 0.36, r * 2 + 1.6, white)
-  b.part('round', w / 2, 0.3 + lower + 0.42, pz, r * 2 + 1.7, 0.14, r * 2 + 1.7, green)
-  b.part('round', w / 2, 0.3 + lower + 0.95, pz, r * 2 + 0.9, 1.05, r * 2 + 0.9, white)
-  b.part('round', w / 2, 0.3 + lower + 1.5, pz, r * 2 + 1.0, 0.08, r * 2 + 1.0, green)
-  for (const side of [-1, 1]) b.cylinder(w / 2 + r * 0.66, 0.3 + lower / 2, pz + side * r * 0.72, 0.55, lower, 0.55, white)
-  entranceSteps(b.at(w / 2 + r + 0.15, pz, Math.PI / 2), 7.6, 0.45, 3)
+  for (let f = 2; f < floors; f++) for (const z of [-1.6, 1.6]) archedWindow(b, face, 0.3 + f * fh + 1.85, z, Math.PI / 2, 1.5, 2.5)
+  const attic = b.at(w / 2 - 2.5, 0)
+  attic.box(0, top + 1.8, 0, 7, 3.3, centre.w - 2, white)
+  for (let i = 0; i < 5; i++) archedWindow(attic, 3.5, top + 1.75, (i - 2) * 2.6, Math.PI / 2, 1.4, 2.1)
+  attic.box(0, top + 3.6, 0, 7.4, 0.3, centre.w - 1.6, shade)
+  attic.box(2.6, top + 4.3, 0, 1.6, 1.1, 5.2, white)
+  attic.part('round', 2.6, top + 4.95, 0, 1.6, 0.4, 5.2, white)
+  for (const side of [-1, 1]) {
+    // Slender round-topped turrets flank the attic, as in the 2011 photograph.
+    const t = b.at(face - 0.6, side * (centre.w / 2 - 0.6))
+    t.cylinder(0, top + 2.4, 0, 1.0, 4.6, 1.0, white)
+    t.part('dome', 0, top + 4.7, 0, 1.15, 0.9, 1.15, white)
+    t.cylinder(0, top + 5.55, 0, 0.08, 0.6, 0.08, '#b9a35c')
+  }
+
+  // Wide curved canopy over a two-storey white screen and the stage.
+  const lower = 2 * fh, cy = 0.3 + lower
+  const screen = b.at(face, 0, Math.PI / 2)
+  screen.box(0, 0.3 + lower / 2, 0.05, canopy.span - 2.4, lower - 0.3, 0.12, '#eceee8')
+  for (let i = 0; i <= 22; i++) screen.box((i / 22 - 0.5) * (canopy.span - 2.6), 0.3 + lower / 2, 0.14, 0.09, lower - 0.4, 0.08, '#d4d7d1')
+  for (let j = 1; j < 6; j++) screen.box(0, 0.3 + j * lower / 6, 0.16, canopy.span - 2.6, 0.06, 0.06, '#d4d7d1')
+  screen.box(0, 0.75, 0.2, canopy.span - 2.4, 0.9, 0.1, lime)
+  const R = (canopy.span * canopy.span / 4 + canopy.depth * canopy.depth) / (2 * canopy.depth)
+  const segs = 20
+  for (let i = 0; i < segs; i++) {
+    const z0 = -canopy.span / 2 + i * canopy.span / segs, z1 = z0 + canopy.span / segs, zm = (z0 + z1) / 2
+    const reach = Math.sqrt(Math.max(0, R * R - zm * zm)) - (R - canopy.depth)
+    b.box(face + reach / 2, cy + 0.2, zm, reach, 0.4, z1 - z0 + 0.02, white)
+    const edge = Math.atan2(zm, Math.sqrt(Math.max(1, R * R - zm * zm)))
+    b.box(face + reach, cy + 0.2, zm, 0.12, 0.44, (z1 - z0) / Math.cos(edge) + 0.04, green, -edge)
+  }
+  for (const side of [-1, 1]) b.cylinder(face + canopy.depth * 0.75, cy / 2, side * canopy.span * 0.36, 0.5, cy, 0.5, white)
+  // Raised stage with steps down to the lawn.
+  const stage = b.at(face + 2, 0)
+  stage.box(0, 0.45, 0, 4, 0.9, canopy.span - 1.6, '#cfc9bb')
+  stage.box(2.0, 0.85, 0, 0.12, 0.1, canopy.span - 1.6, lime)
+  entranceSteps(b.at(face + 4, 0, Math.PI / 2), 9, 0.9, 3)
+  // Red-brick apron along the front with potted plants.
+  b.box(w / 2 + 3.2, 0.08, 0, 4.6, 0.12, d + 2, '#a8604e')
+  for (let i = 0; i < 16; i++) {
+    const z = -d / 2 + 1.5 + i * (d - 3) / 15
+    if (Math.abs(z) < canopy.span / 2 + 0.5) continue
+    b.cylinder(w / 2 + 1.4, 0.38, z, 0.6, 0.6, 0.6, '#b4704f')
+    b.part('crown', w / 2 + 1.4, 1.0, z, 0.9, 0.9, 0.9, '#5d8a4e')
+  }
 
   // Parapet, roof and the pavilion above the entrance.
   for (const side of [-1, 1]) {
@@ -98,11 +142,6 @@ export function buildAdminBlock(b, layout = adminLayout) {
     b.box(0, top + 1.08, side * d / 2, w + 0.42, 0.08, 0.42, green)
   }
   roofSlab(b, w - 0.4, d - 0.4, top + 0.15)
-  const pav = b.at(w / 2 - 3.2, pz)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pav.box(sx * 2.2, top + 1.6, sz * 2.8, 0.45, 2.9, 0.45, white)
-  pav.box(0, top + 3.15, 0, 5.6, 0.32, 7, white)
-  pav.part('round', 2.4, top + 3.15, 0, 2.6, 0.34, 7, white)
-  pav.box(0, top + 3.36, 0, 5.8, 0.1, 7.2, green)
   b.box(-w / 4, top + 1.45, d / 4, 4, 2.6, 4.6, shade)
   waterTank(b.at(-w / 4, -d / 4), top + 0.15, 1.5)
   waterTank(b.at(-w / 4 + 2, -d / 4), top + 0.15, 1.5)

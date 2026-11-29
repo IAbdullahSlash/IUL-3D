@@ -357,7 +357,14 @@ export function landscape(k,scene,places,paths) {
     const [u,v]=localPoint(x,z,hospitalPlace), f=hospitalForecourt, g=hospitalGarden
     return (u>f.x0-r&&u<f.x1+r&&v>f.z0-r&&v<f.z1+r)||Math.hypot(u-g.x,v-g.z)<g.r+r
   }
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  // The reels show open lawn before the Administration Block's stage and canopy.
+  const adminPlace=places.find(p=>p.id==='admin-block')
+  const beforeAdmin=(x,z,r)=>{
+    if(!adminPlace)return false
+    const [u,v]=localPoint(x,z,adminPlace)
+    return u>adminPlace.w/2-1&&u<adminPlace.w/2+26+r&&Math.abs(v)<adminPlace.d/2+r
+  }
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){

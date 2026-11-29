@@ -207,3 +207,14 @@ The 2026 reels (Instagram, @integralitesx and @integralunilko_official) show the
 - The park-side walk along University Ground has black ornamental lanterns on posts and a low black iron railing.
 
 The model adds hedges along the academic-core drives, the fan-pattern pavers on walks, and the lanterns and railing on the Ground perimeter walk. Hedge run lengths, lantern spacing and the paver pattern scale are estimated.
+
+### Administration Block, current appearance
+
+Reel aerials and eye-level frames from 2026 (Instagram, @integralunilko_official and @integralitesx), the 2016 admissions film and the 2011 Commons photograph show the lawn front:
+
+- The building is all white and symmetrical, with round-headed windows. The green trim of 2011 is no longer prominent, so the model mutes it to a pale grey-green.
+- A central bay projects slightly and rises to an attic storey with arched openings, flanked by slender round-topped turrets.
+- A wide, shallow curved canopy spans a two-storey white screen above a raised stage. It serves as the convocation backdrop in the 2026 graduation reels.
+- A red-brick apron with potted plants runs along the front, and the lawn before it is open apart from palms.
+
+These replace the earlier round glazed portico and rooftop pavilion. Canopy span, attic size and stage depth are estimated.
