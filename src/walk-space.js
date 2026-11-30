@@ -162,7 +162,10 @@ export function walkSpaceFromScene(outline, meshes, context, blockB) {
       const hasFooting = hw >= 0.12 && hd >= 0.12
       const surface = level && hasFooting && layer !== 'trees' && shape !== 'bush'
       // Painted lines and shallow paving seams are flush with the walking surface.
-      if ((layer === 'terrain' && !surface) || (level && !hasFooting && top < 0.35 && top - base < 0.04)) continue
+      // Step nosings and other low trim strips (no footing, a few cm tall, below
+      // knee height) sit on walkable treads and must not block a step up.
+      const lowTrim = level && !hasFooting && top - base < 0.08 && base < groundLevel + 0.9
+      if ((layer === 'terrain' && !surface) || (level && !hasFooting && top < 0.35 && top - base < 0.04) || lowTrim) continue
       boxes.push({ x: e[12], z: e[14], c, s, hw, hd, base, top, surface, mesh })
     }
   }

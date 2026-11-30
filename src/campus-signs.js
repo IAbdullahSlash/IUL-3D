@@ -7,7 +7,7 @@ import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDPortico, blockDYaw } from './block-d-layout.js'
 import { adminLayout } from './admin-block.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
-import { libraryLayout } from './library-layout.js'
+import { libraryLayout, libraryVaults } from './library-layout.js'
 import { sportsBoard, trussHall } from './site-details.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
@@ -287,19 +287,14 @@ export function addCampusSigns(world, places) {
     0,
     'library',
   )
-  // A 2026 reel frame shows an EXAMINATION CELL board over the grille door in
-  // the side bay of the auditorium portal nearest the library's front tower.
-  board(
-    'library',
-    'INTEGRAL UNIVERSITY · EXAMINATION CELL',
-    libraryLayout.auditorium.x + 5.3,
-    5.62,
-    libraryLayout.auditorium.z - 0.02,
-    3.9,
-    0.42,
-    '#f6f6f0',
-    '#1d3a5f',
-  )
+  // A 2024 campus tour (YouTube Gr7n__xX_Xs, 21:09) shows the EXAMINATION CELL
+  // board over its own doorway at the foot of the west front stair tower.
+  {
+    const tower = libraryVaults.find(t => t.x < 0 && t.z > 0)
+    const z = tower.z + tower.d / 2 + 0.12
+    board('library', 'INTEGRAL UNIVERSITY EXAMINATION CELL', tower.x, 3.78, z, 3.4, 0.36, '#ffffff', '#1d3a5f')
+    board('library', 'SIXTH FLOOR', tower.x, 3.48, z, 1.6, 0.2, '#ffffff', '#1d3a5f')
+  }
   const { sign, emergency } = hospitalLayout
   board(
     'hospital',
