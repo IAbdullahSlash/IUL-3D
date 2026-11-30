@@ -137,12 +137,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   const walkBackground=new THREE.Color('#d6e6e9')
   const walkFog=new THREE.Fog(walkBackground,115,385)
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   const walking=createWalkingView({
     canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,
     createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
-    createAvatar:()=>createWalkAvatar(world),
+    createAvatar:()=>createWalkAvatar(world),reducedMotion,
   })
-  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   reducedMotion.addEventListener('change',markDirty)
   const center=new THREE.Vector3()
   const pose=(target,yaw,pitch,zoom,near=camera.near)=>{
@@ -240,11 +240,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       }
       if(!dirty && t-previous<1000/30-1)return
       const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
-      walking.update(dt)
+      walking.update(dt,actors.obstaclesNear(walking.pose))
       const walkPose=walking.pose
       if(!walking.paused){
         onWalkPosition(walkPose,t)
-        if(!reducedMotion.matches)actors.update(Math.min(dt,.12))
+        if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
       }
       updateWalkSigns(walkPose)
       syncCover(walking.interior)
@@ -549,6 +549,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       if(key==='students'||key==='traffic'){actors.setLayer(key,enabled);return}
       if(key==='routes'){routeEnabled=enabled;if(route)route.visible=enabled;return}
       kit.meshes.filter(m=>m.userData.layer===key).forEach(m=>{m.visible=enabled})
+      walking.clearAccessibleEdges()
       renderer.shadowMap.needsUpdate=true
     },
     project(id){

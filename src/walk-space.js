@@ -1,6 +1,7 @@
 import { Matrix4 } from 'three'
 import { terraceArc, terraceBands } from './block-b-layout.js'
 import { siteGroundY as groundLevel } from './campus-site.js'
+import { footprintOffset } from './walk-traffic.js'
 
 export const footRadius = 0.28
 const bodyHeight = 1.69
@@ -36,10 +37,28 @@ function hitsSolid(box, x, z, radius) {
   return u * u + v * v <= radius * radius
 }
 
+function allowedSlide(dx, dz, contacts) {
+  const fits = (x, z) => contacts.every(([nx, nz]) => x * nx + z * nz >= -epsilon * .05)
+  if (fits(dx, dz)) return [dx, dz]
+  let best = [0, 0], bestAmount = 0
+  for (const [nx, nz] of contacts) {
+    const inward = dx * nx + dz * nz
+    const x = dx - inward * nx, z = dz - inward * nz
+    const amount = dx * x + dz * z
+    if (amount > bestAmount && fits(x, z)) {
+      best = [x, z]
+      bestAmount = amount
+    }
+  }
+  return best
+}
+
 function contactNormal(solid, x, z) {
   if (solid.nx !== undefined) return [solid.nx, solid.nz]
   let nx = x - solid.x, nz = z - solid.z
-  if (solid.ring) {
+  if (solid.radius !== undefined) {
+    [nx, nz] = footprintOffset(solid, x, z)
+  } else if (solid.ring) {
     let nearest = Infinity
     for (let i = 0; i < solid.ring.length; i++) {
       const [ax, az] = solid.ring[i], [bx, bz] = solid.ring[(i + 1) % solid.ring.length]
@@ -141,12 +160,26 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     return null
   }
 
-  function slide(position, dx, dz) {
+  function actorContact(actors, from, x, y, z) {
+    for (const solid of actors) {
+      if (solid.top <= y + epsilon || solid.base >= y + bodyHeight) continue
+      const threshold = solid.radius + footRadius
+      const distance = Math.hypot(...footprintOffset(solid, x, z))
+      if (distance >= threshold) continue
+      // A spawn or tight encounter may overlap briefly. Always allow separation.
+      const before = Math.hypot(...footprintOffset(solid, from.x, from.z))
+      if (before < threshold && distance > before) continue
+      return solid
+    }
+  }
+
+  function slide(position, dx, dz, actors) {
     const reach = position.y + (position.grounded ? stepHeight : epsilon)
-    for (let i = 0; i < 3 && (dx || dz); i++) {
+    const contacts = []
+    for (let i = 0; i < 4 && Math.hypot(dx, dz) > 1e-6; i++) {
       const { x, y, z } = position
       const targetY = Math.max(y, floorAt(x + dx, z + dz, reach, true))
-      let hit = obstructionAt(x + dx, targetY, z + dz, footRadius, bodyHeight)
+      let hit = obstructionAt(x + dx, targetY, z + dz, footRadius, bodyHeight) || actorContact(actors, position, x + dx, targetY, z + dz)
       if (!hit) {
         position.x += dx
         position.z += dz
@@ -159,7 +192,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
       for (let j = 0; j < 8; j++) {
         const t = (safe + blocked) / 2, px = x + dx * t, pz = z + dz * t
         const py = Math.max(y, floorAt(px, pz, reach, true))
-        const contact = obstructionAt(px, py, pz, footRadius, bodyHeight)
+        const contact = obstructionAt(px, py, pz, footRadius, bodyHeight) || actorContact(actors, position, px, py, pz)
         if (contact) {
           blocked = t
           hit = contact
@@ -173,19 +206,19 @@ export function createWalkSpace(outline, boxes, footprints = []) {
       position.y = safeY
       const normal = contactNormal(hit, position.x, position.z)
       if (!normal) return
-      const [nx, nz] = normal, inward = dx * nx + dz * nz
-      if (inward >= 0) return
-      dx = (dx - inward * nx) * (1 - safe)
-      dz = (dz - inward * nz) * (1 - safe)
+      contacts.push(normal)
+      const [slideX, slideZ] = allowedSlide(dx * (1 - safe), dz * (1 - safe), contacts)
+      dx = slideX
+      dz = slideZ
     }
   }
 
-  function advance(position, dx, dz, dt, hop) {
+  function advance(position, dx, dz, dt, hop, actors = []) {
     if (hop && position.grounded) {
       position.velocity = 4
       position.grounded = false
     }
-    if (dx || dz) slide(position, dx, dz)
+    if (dx || dz) slide(position, dx, dz, actors)
 
     const floor = floorAt(position.x, position.z, position.y + epsilon)
     if (!position.grounded || position.y > floor + epsilon) {
@@ -197,7 +230,20 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     if (position.grounded) position.velocity = 0
   }
-  return { spawn, clear, advance }
+  function isStepFree(a, b, startHeight) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const count = Math.max(1, Math.ceil(length / .22))
+    let height = startHeight ?? spawn(a, 0)?.y
+    if (height === undefined) return false
+    for (let i = 1; i <= count; i++) {
+      const x = a[0] + (b[0] - a[0]) * i / count, z = a[1] + (b[1] - a[1]) * i / count
+      const next = floorAt(x, z, height + .115, true)
+      if (Math.abs(next - height) > .115 || !clear(x, next, z)) return false
+      height = next
+    }
+    return true
+  }
+  return { spawn, clear, advance, isStepFree }
 }
 
 const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])

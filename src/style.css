@@ -1525,3 +1525,25 @@ dialog::backdrop {
 #walk-jump-status:empty {
   display: none;
 }
+
+.walk-option,
+.walk-settings-body > .walk-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 5px 9px;
+  margin: 12px 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.walk-option input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #247e65;
+}
+.walk-option small {
+  grid-column: 2;
+  color: #51685e;
+  font-weight: 400;
+}

@@ -1,6 +1,7 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { walkDelta } from './walk-space.js'
 import { walkInteriorAt, walkingSpeed } from './walk-travel.js'
+import { easeWalkHeight, walkBob } from './walk-motion.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
@@ -12,14 +13,16 @@ const moveKeys = new Set([
 ])
 
 export function createWalkingView({
-  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, invalidate,
+  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, invalidate, reducedMotion,
 }) {
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
   const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
   const keys = new Set()
+  const accessibleEdges = new Map()
   let space, avatar, position, input, drag, touch, lockRequest
   let heading, pitch, zoom, armFraction, avatarHeading, stride, lastSafe
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
+  let invert = false, comfort = false, visualHeight = 0
   let motionX = 0, motionZ = 0, jogTime = 0
   let paused = false, cycling = false, interior = null
   let side = 0, forward = 0, running = false, jump = false, cameraSettling = false
@@ -34,7 +37,7 @@ export function createWalkingView({
   function look(dx, dy, scale) {
     const gain = scale * sensitivity
     heading += dx * gain
-    pitch = MathUtils.clamp(pitch - dy * gain, -lookLimit, interior ? 1.48 : lookLimit)
+    pitch = MathUtils.clamp(pitch - dy * gain * (invert ? -1 : 1), -lookLimit, interior ? 1.48 : lookLimit)
     invalidate()
   }
 
@@ -215,7 +218,10 @@ export function createWalkingView({
     const s = Math.sin(heading), c = Math.cos(heading)
     const flat = Math.cos(pitch)
     const riding = cycling && !interior
-    eye.set(position.x, position.y + (riding ? 1.7 : eyeHeight), position.z)
+    const steady = comfort || reducedMotion.matches
+    visualHeight = easeWalkHeight(visualHeight, position.y, dt, position.grounded, reducedMotion.matches)
+    const bob = steady || riding || paused ? 0 : walkBob(stride.phase, stride.amount)
+    eye.set(position.x, visualHeight + (riding ? 1.7 : eyeHeight) + bob, position.z)
     camera.position.copy(eye)
     cameraSettling = false
     let showAvatar = false
@@ -241,7 +247,12 @@ export function createWalkingView({
     }
     probe.set(s * flat, Math.sin(pitch), -c * flat).add(camera.position)
     camera.lookAt(probe)
-    avatar.update(position, avatarHeading, stride, showAvatar, riding)
+    avatar.update({ ...position, y: visualHeight }, avatarHeading, stride, showAvatar, riding)
+  }
+
+  function applyFov() {
+    camera.fov = (camera.aspect < .8 ? 68 : 59) - (comfort ? 12 : 0)
+    camera.updateProjectionMatrix()
   }
 
   function findSpawn(point, searchRadius) {
@@ -256,6 +267,7 @@ export function createWalkingView({
       bindInput()
     }
     position = { ...start }
+    visualHeight = start.y
     lastSafe = { ...start }
     motionX = motionZ = jogTime = 0
     heading = yaw
@@ -280,8 +292,29 @@ export function createWalkingView({
     },
     get active() { return !!position },
     get locked() { return locked() },
-    get pose() { return position ? { ...position, heading } : null },
+    get pose() {
+      return position ? { ...position, heading, radius: cycling && !interior ? .41 : .28 } : null
+    },
+    actorCanStand({ x, z, yaw, radius, halfLength }) {
+      const dx = halfLength * Math.sin(yaw), dz = halfLength * Math.cos(yaw)
+      return [-1, 0, 1].every(side => {
+        const point = [x + dx * side, z + dz * side]
+        const floor = space.spawn(point, 0)
+        return floor && Math.abs(floor.y - .24) < .28 && space.clear(floor.x, floor.y, floor.z, radius, 1.75)
+      })
+    },
+    isStepFree(a, b, usePlayerHeight = false) {
+      space ??= createSpace()
+      return space.isStepFree(a, b, usePlayerHeight ? position?.y : undefined)
+    },
     groundHeight(point) { return space?.spawn(point, 0)?.y },
+    stepFreeEdge(a, b) {
+      space ??= createSpace()
+      const key = [a.join(','), b.join(',')].sort().join('/')
+      if (!accessibleEdges.has(key)) accessibleEdges.set(key, space.isStepFree(a, b) && space.isStepFree(b, a))
+      return accessibleEdges.get(key)
+    },
+    clearAccessibleEdges() { accessibleEdges.clear() },
     canReach([x, z], from) {
       if (!position) return false
       const ground = space.spawn([x, z], 0)
@@ -301,24 +334,28 @@ export function createWalkingView({
       if (!target || !space.clear(target.x, target.y, target.z)) return false
       releaseInput()
       position = { ...target }
+      visualHeight = target.y
       syncInterior()
       updateCamera(0)
       invalidate()
       return true
     },
-    configure({ lookSpeed, distance, walkPace }) {
+    configure({ lookSpeed, distance, walkPace, invertLook, comfortView }) {
       sensitivity = lookSpeed
+      invert = invertLook
+      comfort = comfortView
+      applyFov()
+      invalidate()
       cameraDistance = distance
       pace = walkPace
       if (position && !firstPerson()) setZoom(distance)
     },
     get moving() {
-      return keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling
+      return keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
     },
     resize(width, height) {
       camera.aspect = width / height
-      camera.fov = camera.aspect < 0.8 ? 68 : 59
-      camera.updateProjectionMatrix()
+      applyFov()
     },
     start(point, yaw, searchRadius) {
       const start = findSpawn(point, searchRadius)
@@ -346,7 +383,7 @@ export function createWalkingView({
       jump = true
       invalidate()
     },
-    update(dt) {
+    update(dt, obstacles) {
       if (paused) { updateCamera(dt); return }
       let f = forward, s = side
       if (keys.has('KeyW') || keys.has('ArrowUp')) f++
@@ -369,7 +406,7 @@ export function createWalkingView({
         const response = f || s ? 24 : 34
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
-        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0)
+        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles)
       }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)

@@ -260,7 +260,16 @@ export function projectOntoSegment(point, a, b) {
   return { point: [a[0] + t * dx, a[1] + t * dz], t };
 }
 
-function shortestRoute(starts, finish) {
+// Known staircase entrances end at the apron in the route graph. They still
+// require stairs to reach the doorway even if the approach itself is flat.
+const stairEntrances = new Set(['library', 'auditorium', 'block-b', 'block-d', 'block-e', 'block-f',
+  'block-n', 'architecture', 'admin-block', 'hospital', 'girls-hostel']);
+
+export function hasStairEntrance(id) {
+  return stairEntrances.has(id);
+}
+
+function shortestRoute(starts, finish, { stairsFree = false, stepFreeEdge } = {}) {
   const unvisited = new Set(graph.keys()), distances = new Map(starts), previous = new Map();
   while (unvisited.size) {
     let nearest, best = Infinity;
@@ -271,6 +280,7 @@ function shortestRoute(starts, finish) {
     if (!nearest || nearest === finish) break;
     unvisited.delete(nearest);
     for (const edge of graph.get(nearest)) {
+      if (stairsFree && !stepFreeEdge?.(pointFor(nearest), pointFor(edge.to))) continue;
       const cost = best + edge.distance;
       if (cost < (distances.get(edge.to) ?? Infinity)) {
         distances.set(edge.to,cost);
@@ -291,12 +301,12 @@ function shortestRoute(starts, finish) {
 }
 
 /** The shortest pedestrian path between two modeled entrances. */
-export function getRoute(fromId, toId) {
+export function getRoute(fromId, toId, options) {
   const from = placeById.get(fromId), to = placeById.get(toId);
-  if (!from || !to) return null;
+  if (!from || !to || (options?.stairsFree && [fromId, toId].some(hasStairEntrance))) return null;
   const start = key(from.entrance), finish = key(to.entrance);
   if (start === finish) return {points:[from.entrance],distance:0,steps:[`You are at ${to.name}.`]};
-  const route = shortestRoute([[start, 0]], finish);
+  const route = shortestRoute([[start, 0]], finish, options);
   if (!route) return null;
   const points = route.nodes.map(pointFor);
   const instructions = [];
@@ -310,9 +320,9 @@ export function getRoute(fromId, toId) {
 }
 
 /** Connect to a reachable point along a pedestrian edge, in either direction. */
-export function getRouteFromPoint(origin, toId, canReach, maxDistance = 72) {
+export function getRouteFromPoint(origin, toId, canReach, maxDistance = 72, options) {
   const to = placeById.get(toId);
-  if (!to || !origin.every(Number.isFinite)) return null;
+  if (!to || !origin.every(Number.isFinite) || (options?.stairsFree && hasStairEntrance(toId))) return null;
   const nearby = routeEdges.map(edge => {
     const { point, t } = projectOntoSegment(origin, edge.a, edge.b);
     return { edge, point, t, gap: dist(origin, point) };
@@ -325,9 +335,12 @@ export function getRouteFromPoint(origin, toId, canReach, maxDistance = 72) {
       const suffix = edge.distance * fraction;
       const sample = Math.min(1, 2 / (suffix || 1));
       const next = [point[0] + (endpoint[0] - point[0]) * sample, point[1] + (endpoint[1] - point[1]) * sample];
-      if (suffix < 0.08 || canReach(next, point)) starts.push([node, gap + suffix]);
+      const connected = suffix < 0.08 || (options?.stairsFree
+        ? options.stepFreeEdge?.(point, endpoint)
+        : canReach(next, point));
+      if (connected) starts.push([node, gap + suffix]);
     }
-    const route = shortestRoute(starts, key(to.entrance));
+    const route = shortestRoute(starts, key(to.entrance), options);
     if (!route) continue;
     const points = [origin, point, ...route.nodes.map(pointFor)].filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.04);
     return { points, distance: Math.round(route.distance) };

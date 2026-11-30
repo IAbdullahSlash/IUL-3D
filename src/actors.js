@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { blockDParkedBikes } from './block-d-layout.js';
 import { frontageLine } from './site-details.js';
+import { actorFootprint, steerPastWalker } from './walk-traffic.js';
 
 const GROUND = 0.24;
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
@@ -60,11 +61,11 @@ function batchActors(scene, actors) {
   let initial = true;
   return {
     group,
-    update(time) {
+    update(time, place = actor => actor.locate(time)) {
       if (!group.visible) return;
       for (const actor of actors) {
         if (actor.parked && !initial) continue;
-        actor.locate(time);
+        place(actor);
         base.makeRotationY(actor.yaw);
         base.setPosition(actor.x, (actor.y ?? GROUND) + actor.bob, actor.z);
         for (const part of actor.parts) {
@@ -269,7 +270,7 @@ function track(points) {
 
 function mobile(parts, lane, start, speed, offset, walker, seed) {
   return {
-    parts, x: 0, z: 0, yaw: 0, swing: 0, bob: 0,
+    parts, x: 0, z: 0, yaw: 0, swing: 0, bob: 0, delay: 0,
     locate(time) {
       const inset = walker ? 0 : Math.min(6, lane.length * 0.12);
       const straight = lane.length - inset * 2;
@@ -315,7 +316,7 @@ export function createActors(scene, { paths, places }) {
       const side = k % 2 ? 1 : -1;
       const offset = side * (roadway ? path.width * 0.5 - 0.38 : Math.min(path.width * 0.22, 0.65));
       const phase = ((i + 0.34 + (k % 5) * 0.09) / count + (k % 2) * 0.5) % 1;
-      pedestrians.push(mobile(student(k), lane, phase, 0.95 + 0.09 * (k % 5), offset, true, k));
+      pedestrians.push(Object.assign(mobile(student(k), lane, phase, 0.95 + 0.09 * (k % 5), offset, true, k), { radius: .3, halfLength: 0 }));
     }
     if (!roadway || lane.length < 34) continue;
     const trafficCount = Math.min(10, Math.max(1, Math.round(lane.length / (external ? 33 : 74))));
@@ -323,7 +324,9 @@ export function createActors(scene, { paths, places }) {
       const k = vehicles.length;
       const type = i % 7 === 0 ? 'bus' : k % 4 === 1 ? 'auto' : 'car';
       const parts = external ? vehicle(type, k) : motorbike(k, true);
-      vehicles.push(mobile(parts, lane, (i + 0.26) / trafficCount, external ? 6.8 : 2.8, path.width * 0.215, false, k));
+      const actor = mobile(parts, lane, (i + 0.26) / trafficCount, external ? 6.8 : 2.8, path.width * 0.215, false, k);
+      if (!external) Object.assign(actor, { radius: .33, halfLength: .75 });
+      vehicles.push(actor);
     }
     if (external && lane.length > 90 && path.width >= 10) {
       for (const [i, fraction] of [0.19, 0.74].entries()) {
@@ -338,7 +341,7 @@ export function createActors(scene, { paths, places }) {
     const c = Math.cos(place.rotation), s = Math.sin(place.rotation);
     const actor = stopped(parts, place.x + c * x + s * z,
       place.z - s * x + c * z, place.rotation + localYaw);
-    actor.placeId = place.id;
+    Object.assign(actor, { placeId: place.id, radius: .33, halfLength: .75 });
     vehicles.push(actor);
   }
   const blockD = places.find(place => place.id === 'block-d');
@@ -366,7 +369,7 @@ export function createActors(scene, { paths, places }) {
           vehicles.push(stopped(vehicle(pick === 4 ? 'car' : 'auto', k), x, z, yaw));
           t += 5.2;
         } else {
-          vehicles.push(stopped(motorbike(k), x, z, yaw + Math.PI / 2 - 0.35));
+          vehicles.push(Object.assign(stopped(motorbike(k), x, z, yaw + Math.PI / 2 - 0.35), { radius: .33, halfLength: .75 }));
           t += 0.95;
         }
       }
@@ -379,12 +382,34 @@ export function createActors(scene, { paths, places }) {
   let time = 0;
   students.update(time);
   traffic.update(time);
+  const collidableBikes = vehicles.filter(actor => actor.radius);
+  const nearbyActors = (collection, pose) => collection
+    .filter(actor => Math.abs(actor.x - pose.x) < 6 && Math.abs(actor.z - pose.z) < 6)
+    .map(actor => ({ ...actorFootprint(actor), base: GROUND, top: GROUND + 1.8 }));
   return {
     buildingMeshes: traffic.group.children.filter(mesh => mesh.userData.owners),
-    update(deltaSeconds) {
-      time += Math.max(0, Math.min(0.12, deltaSeconds));
-      students.update(time);
-      traffic.update(time);
+    obstaclesNear(pose) {
+      if (!pose) return [];
+      return [
+        ...(students.group.visible ? nearbyActors(pedestrians, pose) : []),
+        ...(traffic.group.visible ? nearbyActors(collidableBikes, pose) : []),
+      ];
+    },
+    update(deltaSeconds, walker, canStand) {
+      const dt = Math.max(0, Math.min(0.12, deltaSeconds));
+      time += dt;
+      const place = actor => {
+        if (!walker || !actor.radius || walker.y > GROUND + 1.8) {
+          actor.sideShift = 0;
+          actor.locate(time - (actor.delay ?? 0));
+          return;
+        }
+        const previous = { x: actor.x, z: actor.z, yaw: actor.yaw, swing: 0, bob: 0 };
+        actor.locate(time - actor.delay);
+        if (!steerPastWalker(actor, previous, walker, dt, canStand)) actor.delay += dt;
+      };
+      students.update(time, place);
+      traffic.update(time, place);
     },
     setLayer(key, enabled) {
       if (key === 'students') students.group.visible = enabled;

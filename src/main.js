@@ -7,7 +7,7 @@ import './style.css'
 import { icon } from './icons.js'
 import { buildingProfiles, universityUnits } from './campus-directory.js'
 import { facadeViews } from './campus-signs.js'
-import { places, getRoute, getRouteFromPoint } from './places.js'
+import { places, getRoute, getRouteFromPoint, hasStairEntrance } from './places.js'
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
@@ -114,6 +114,8 @@ const state = {
   from: byId('gate')?.id || places[0].id,
   to: byId('block-a')?.id || places[1].id,
   route: null,
+  stairsFree: false,
+  routeError: '',
   drawer: false,
 }
 let scene,
@@ -186,6 +188,7 @@ $('#app').innerHTML = `<header class="topbar">
     <div class="modal-head"><h2 id="walk-route-title">Walk a route</h2><button class="icon-btn" data-action="close-walk-route" aria-label="Close route picker">${icon('x')}</button></div>
     <div class="route-field"><label for="walk-from">Starting point</label><select id="walk-from"><option value="here">Current position</option>${selectOptions('')}</select></div>
     <div class="route-field"><label for="walk-to">Destination</label><select id="walk-to"><option value="">Choose a destination</option>${selectOptions('')}</select></div>
+    <label class="walk-option"><input id="walk-stairs-free" type="checkbox"> Stairs-free route</label>
     <p id="walk-route-status" role="status"></p>
     <button class="secondary" data-action="walk-tour">${icon('footprints', 16)} First day on campus tour</button>
     <p class="walk-modal-note">Central Library, Central Canteen, then Block D</p>
@@ -216,6 +219,8 @@ $('#app').innerHTML = `<header class="topbar">
     <div class="modal-head"><h2 id="walk-settings-title">Walk settings</h2><button class="icon-btn" data-action="close-walk-settings" aria-label="Close walk settings">${icon('x')}</button></div>
     <label>Look sensitivity <input id="walk-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1"></label>
     <label>Third-person camera distance <input id="walk-camera-distance" type="range" min="2.5" max="7.2" step="0.1" value="4.9"></label>
+    <label class="walk-option"><input id="walk-invert-look" type="checkbox"> Invert vertical look</label>
+    <label class="walk-option"><input id="walk-comfort" type="checkbox"> Comfort view <small>Narrower field of view and steady camera</small></label>
     <label>Movement speed <select id="walk-pace"><option value="0.75">Leisurely</option><option value="1" selected>Standard</option><option value="1.2">Brisk</option></select></label>
   </div>
 </dialog>
@@ -382,10 +387,11 @@ function selectOptions(selected) {
 function planner() {
   const r = state.route
   const disabled = state.from === state.to ? 'disabled' : ''
-  return `${titleBar('CAMPUS WAYFINDING', 'Directions', 'Phase 1 · Walking routes')}<div class="planner scroll"><div class="route-field"><label for="from">Starting point</label><select id="from">${selectOptions(state.from)}</select></div><button class="swap" data-action="swap">${icon('arrow-up-down', 14)} Swap places</button><div class="route-field"><label for="to">Destination</label><select id="to">${selectOptions(state.to)}</select></div><button class="primary" data-action="show-route" ${disabled}>${icon('route', 18)} Show walking route ${icon('arrow-right', 16)}</button>
+  return `${titleBar('CAMPUS WAYFINDING', 'Directions', 'Phase 1 · Walking routes')}<div class="planner scroll"><div class="route-field"><label for="from">Starting point</label><select id="from">${selectOptions(state.from)}</select></div><button class="swap" data-action="swap">${icon('arrow-up-down', 14)} Swap places</button><div class="route-field"><label for="to">Destination</label><select id="to">${selectOptions(state.to)}</select></div>${fallback ? '' : `<label class="walk-option"><input id="planner-stairs-free" type="checkbox" ${state.stairsFree ? 'checked' : ''}> Stairs-free route</label>`}<button class="primary" data-action="show-route" ${disabled}>${icon('route', 18)} Show walking route ${icon('arrow-right', 16)}</button>
   ${fallback ? '' : `<button class="secondary" data-action="walk-route" ${disabled}>${icon('footprints', 16)} Walk this route</button>`}
   ${state.from === state.to ? '<p class="route-note">Choose two different places.</p>' : ''}
-  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>Approximate route through campus</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
+  ${state.routeError ? `<p class="route-note" role="status">${esc(state.routeError)}</p>` : ''}
+  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>${r.stairsFree ? 'Stairs-free route in the campus model' : 'Approximate route through campus'}</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
 }
 function sidebar() {
   $('#sidebar').innerHTML =
@@ -438,6 +444,7 @@ function pick(id) {
 }
 function clearRoute() {
   state.route = null
+  state.routeError = ''
   scene?.setRoute(null)
 }
 function setView(view) {
@@ -594,15 +601,26 @@ function chooseWalkRoute() {
   scene.walking.releaseInput()
   $('#walk-from').value = 'here'
   $('#walk-to').value = ''
+  $('#walk-stairs-free').checked = state.stairsFree
   $('#walk-route-status').textContent = ''
   walkRoutePicker.showModal()
   $('#walk-to').focus()
 }
+function stairsFreeOptions(stairsFree = state.stairsFree) {
+  return stairsFree ? { stairsFree: true, stepFreeEdge: scene.walking.stepFreeEdge } : undefined
+}
+function routeFailure(stairsFree, to) {
+  if (!stairsFree) return 'No walking route connects those places.'
+  if (hasStairEntrance(to)) return 'This modeled entrance has stairs. Choose another destination or turn off stairs-free routing.'
+  return 'No stairs-free route found in the campus model.'
+}
 function startWalkingRoute(from, to) {
   if (from === 'here') return routeFromHere(to)
-  const route = getRoute(from, to)
+  const route = getRoute(from, to, stairsFreeOptions())
   if (!route) {
-    showWalkMessage('No walking route connects those places.')
+    const message = routeFailure(state.stairsFree, to)
+    if (state.page === 'route' && !walkRoutePicker.open) { state.routeError = message; sidebar() }
+    else showWalkMessage(message)
     return
   }
   if (route.points.length < 2) {
@@ -612,7 +630,8 @@ function startWalkingRoute(from, to) {
   if (!startWalking({ placeId: from, points: route.points }, `To ${byId(to).shortName}`)) return
   state.from = from
   state.to = to
-  state.route = route
+  state.route = { ...route, stairsFree: state.stairsFree }
+  state.routeError = ''
   installWalkGuidance(route, to)
   if (state.page === 'route') {
     const restoreRouteButton = returnFocus?.dataset.action === 'walk-route'
@@ -629,8 +648,8 @@ function clearWalkGuidance(restoreMap) {
   scene.setWalkDestination(null)
   scene.setRoute(restoreMap && state.route ? state.route.points : null)
 }
-function installWalkGuidance(route, to, safe = scene.walking.pose) {
-  walkNav = { to, route, guidance: buildGuidance(route.points), progress: 0, safe }
+function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = state.stairsFree) {
+  walkNav = { to, route, stairsFree, guidance: buildGuidance(route.points), progress: 0, safe }
   $('#walk-origin').textContent = `To ${byId(to).shortName}`
   $('#walk-guidance-panel').hidden = false
   scene.setWalkTurn(null)
@@ -638,24 +657,27 @@ function installWalkGuidance(route, to, safe = scene.walking.pose) {
   scene.setRoute(route.points.length > 1 ? route.points : null)
   refreshWalkHud(scene.walking.pose, performance.now(), true)
 }
-function currentPositionRoute(to, pose) {
+function currentPositionRoute(to, pose, stairsFree = state.stairsFree) {
   const destination = byId(to)
-  if (!pose || !destination) return null
+  if (!pose || !destination || (stairsFree && hasStairEntrance(to))) return null
   const point = [pose.x, pose.z]
   const [x, z] = destination.entrance
-  if (Math.hypot(x - pose.x, z - pose.z) <= 2.5 && scene.walking.canReach(destination.entrance))
+  const canReach = (target, from) => stairsFree
+    ? scene.walking.isStepFree(from ?? point, target, !from)
+    : scene.walking.canReach(target, from)
+  if (Math.hypot(x - pose.x, z - pose.z) <= 2.5 && canReach(destination.entrance))
     return { points: [point, destination.entrance], distance: Math.round(Math.hypot(x - pose.x, z - pose.z)) }
-  return getRouteFromPoint(point, to, (target, from) => scene.walking.canReach(target, from))
+  return getRouteFromPoint(point, to, canReach, undefined, stairsFreeOptions(stairsFree))
 }
-function routeFromHere(to, tour = null) {
-  const route = currentPositionRoute(to, scene.walking.pose)
+function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
+  const route = currentPositionRoute(to, scene.walking.pose, stairsFree)
   if (!route) {
-    showWalkMessage('Move closer to a campus path, then try again.')
+    showWalkMessage(stairsFree ? routeFailure(true, to) : 'Move closer to a campus path, then try again.')
     return false
   }
   activeTour = tour
   if (walkRoutePicker.open) walkRoutePicker.close()
-  installWalkGuidance(route, to)
+  installWalkGuidance(route, to, undefined, stairsFree)
   $('#viewport').focus({ preventScroll: true })
   return true
 }
@@ -674,9 +696,9 @@ function refreshWalkHud(pose, time, force = false) {
   if (location.gap > 7) {
     nav.offSince ??= time
     if (time - nav.offSince > 900 && time >= (nav.retryAt ?? 0)) {
-      const route = currentPositionRoute(nav.to, pose)
+      const route = currentPositionRoute(nav.to, pose, nav.stairsFree)
       if (route) {
-        installWalkGuidance(route, nav.to, nav.safe)
+        installWalkGuidance(route, nav.to, nav.safe, nav.stairsFree)
         showWalkMessage('Route updated from your position.')
         return
       }
@@ -685,7 +707,9 @@ function refreshWalkHud(pose, time, force = false) {
   } else nav.offSince = null
 
   const { remaining, arrived, turn } = guidanceCue(nav.guidance, location, point)
-  if (arrived && location.gap <= 4 && scene.walking.canReach(nav.guidance.finish)) nav.arrived = true
+  if (arrived && location.gap <= 4 && (nav.stairsFree
+    ? scene.walking.isStepFree(point, nav.guidance.finish, true)
+    : scene.walking.canReach(nav.guidance.finish))) nav.arrived = true
   const untilTurn = turn ? Math.max(0, turn.station - location.station) : 0
   const name = byId(nav.to).shortName
   const complete = nav.arrived && activeTour?.index === firstDayTour.length - 1
@@ -704,7 +728,7 @@ function refreshWalkHud(pose, time, force = false) {
   $('#walk-instruction').textContent = cue
   $('#walk-remaining').textContent = nav.arrived
     ? (complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : '')
-    : `${Math.max(1, Math.round(remaining))} m remaining${activeTour ? ` · Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''}`
+    : `${Math.max(1, Math.round(remaining))} m remaining${nav.stairsFree ? ' · Stairs-free' : ''}${activeTour ? ` · Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''}`
   $('#walk-arrival-details').hidden = !nav.arrived
   $('#walk-next-stop').hidden = !nav.arrived || !activeTour || complete
   const arrow = !nav.arrived && location.gap <= 7 && untilTurn < 26 ? turn : null
@@ -736,6 +760,8 @@ function updateWalkSettings() {
     lookSpeed: Number($('#walk-sensitivity').value),
     distance: Number($('#walk-camera-distance').value),
     walkPace: Number($('#walk-pace').value),
+    invertLook: $('#walk-invert-look').checked,
+    comfortView: $('#walk-comfort').checked,
   })
 }
 function pauseWalk() {
@@ -756,7 +782,7 @@ function jumpWalking() {
   if (!id || walkJumping) return
   const name = byId(id).shortName
   const destination = walkNav?.to
-  const tour = activeTour
+  const tour = activeTour, stairsFree = walkNav?.stairsFree
   walkJumping = true
   $('#walk-hud').inert = true
   $('#walk-message').textContent = `Traveling to ${name}…`
@@ -771,7 +797,7 @@ function jumpWalking() {
     clearWalkGuidance(false)
     $('#walk-origin').textContent = name
     $('#viewport').focus({ preventScroll: true })
-    if (destination) routeFromHere(destination, tour)
+    if (destination) routeFromHere(destination, tour, stairsFree)
     refreshWalkHud(scene.walking.pose, performance.now(), true)
     $('#announcer').textContent = `Now at ${name}.`
   })) {
@@ -956,7 +982,7 @@ document.addEventListener('click', (ev) => {
       break
     case 'next-walk-stop': {
       const index = (activeTour?.index ?? -1) + 1
-      if (walkNav?.arrived && index < firstDayTour.length) routeFromHere(firstDayTour[index], { index })
+      if (walkNav?.arrived && index < firstDayTour.length) routeFromHere(firstDayTour[index], { index }, walkNav.stairsFree)
       break
     }
     case 'clear-walk-guidance':
@@ -1065,7 +1091,10 @@ document.addEventListener('click', (ev) => {
       makeLabels()
       break
     case 'show-route':
-      state.route = getRoute(state.from, state.to)
+      const route = getRoute(state.from, state.to, stairsFreeOptions())
+      state.route = route && { ...route, stairsFree: state.stairsFree }
+      state.routeError = route ? '' : routeFailure(state.stairsFree, state.to)
+      if (!route) scene?.setRoute(null)
       if (state.route && window.matchMedia('(max-width:700px)').matches)
         closeDrawer()
       if (state.route) {
@@ -1079,6 +1108,14 @@ document.addEventListener('click', (ev) => {
   }
 })
 document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'walk-stairs-free' || ev.target.id === 'planner-stairs-free') state.stairsFree = ev.target.checked
+  if (ev.target.id === 'planner-stairs-free') {
+    clearRoute()
+    sidebar()
+    $('#planner-stairs-free')?.focus({ preventScroll: true })
+    makeLabels()
+    return
+  }
   if (ev.target.id === 'walk-jump-destination') $('[data-action="jump-walk"]').disabled = !ev.target.value
   if (walkRoutePicker.open && walkRoutePicker.contains(ev.target)) {
     const from = $('#walk-from').value, to = $('#walk-to').value
