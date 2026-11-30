@@ -109,7 +109,7 @@ function glassFront(k,x,z,w,d,h) {
 // CENTRAL CANTEEN board over open glass doors and red-tiled steps flanked by
 // potted conifers. Canteen-local +x faces Block D; the door side is interpreted.
 // The door sits north of the 9 m annex (footprint 63a72316) at the south-east corner.
-export const canteenLayout = { eaves: 4.15, rise: 1.85, door: -6, dado: 1.0 }
+export const canteenLayout = { eaves: 4.15, rise: 1.85, door: -6, dado: 1.0, fingerPost: [1.7, -29.9] }
 
 function canteen(k,p) {
   const {x,z,w,d}=p, L=canteenLayout
@@ -163,6 +163,16 @@ function canteen(k,p) {
   // Red interlocking pavers along the entrance side.
   box(ex+3.2,.13,0,4.2,.04,d+2,'#b05a4a')
   for(let i=0;i<Math.round(d/1.2);i++)box(ex+3.2,.155,-d/2+i*1.2,4.2,.01,.06,'#994b3e')
+  // A lamp post north of the canteen carries navy CANTEEN and WORKSHOP finger
+  // signs above yellow and red banners, as in a 2026 reel. Its spot is interpreted.
+  const [fx,fz]=canteenLayout.fingerPost
+  k.cylinder(x+fx,.25,z+fz,.45,.5,.45,'#a8a69a')
+  k.cylinder(x+fx,3.0,z+fz,.16,6,.16,'#6f7672')
+  box(fx,6.05,fz,.9,.12,.12,'#6f7672')
+  box(fx,4.05,fz+.75,.06,.36,1.5,'#26386e')
+  box(fx-.75,3.6,fz,1.5,.36,.06,'#26386e')
+  box(fx,2.35,fz+.3,.04,1.5,.55,'#e8b92e')
+  box(fx,2.35,fz-.3,.04,1.5,.55,'#c9363a')
 }
 
 export function academicBuilding(k,p,index) {
