@@ -103,6 +103,78 @@ function glassFront(k,x,z,w,d,h) {
   k.box(x,h+1.01,z+d/2+.3,width+.78,.34,1.8,trim)
 }
 
+// Central Canteen from 2026 campus reels (@integral_university_): a single-storey
+// pavilion with a white dado, green-tinted glazing in aluminium frames, a blue
+// ribbed fascia under a curved blue metal roof, and a navy INTEGRAL UNIVERSITY
+// CENTRAL CANTEEN board over open glass doors and red-tiled steps flanked by
+// potted conifers. Canteen-local +x faces Block D; the door side is interpreted.
+// The door sits north of the 9 m annex (footprint 63a72316) at the south-east corner.
+export const canteenLayout = { eaves: 4.15, rise: 1.85, door: -6, dado: 1.0, fingerPost: [1.7, -29.9] }
+
+function canteen(k,p) {
+  const {x,z,w,d}=p, L=canteenLayout
+  const box=(lx,y,lz,bw,bh,bd,c,yaw=0)=>k.box(x+lx,y,z+lz,bw,bh,bd,c,yaw)
+  const white='#eeefea', alu='#c9cfcd', glassUp='#72ab98', glassLow='#adc3bd', blue='#3b7dbf'
+  box(0,.06,0,w+3,.12,d+3,'#c4beb1')
+  box(0,L.eaves/2,0,w-.6,L.eaves,d-.6,'#d9dcd6')
+  // Perimeter: dado, glass bays and fascia on all four sides.
+  const faces=[[w/2,0,Math.PI/2,d],[-w/2,0,-Math.PI/2,d],[0,d/2,0,w],[0,-d/2,Math.PI,w]]
+  for(const [fx,fz,yaw,span] of faces){
+    const c=Math.cos(yaw), s=Math.sin(yaw)
+    const at=(u,y,v,bw,bh,bd,col)=>box(fx+c*u+s*v,y,fz-s*u+c*v,bw,bh,bd,col,yaw)
+    at(0,L.dado/2,-.02,span,L.dado,.24,white)
+    at(0,L.dado+.03,.08,span+.05,.06,.1,'#9ea5a3')
+    const bays=Math.max(2,Math.round(span/2.25)), bay=span/bays
+    for(let i=0;i<bays;i++){
+      const u=-span/2+(i+.5)*bay
+      if(yaw===Math.PI/2&&Math.abs(-u-L.door)<bay*.9)continue
+      at(u,2.5,-.12,bay-.1,1.4,.05,glassUp)
+      at(u,1.45,-.12,bay-.1,.75,.05,glassLow)
+    }
+    for(let i=0;i<=bays;i++)at(-span/2+i*bay,(L.dado+3.3)/2,-.04,.09,3.3-L.dado,.1,alu)
+    for(const y of [1.86,3.25])at(0,y,-.04,span,.07,.1,alu)
+    // Blue ribbed fascia.
+    at(0,(3.3+L.eaves)/2,.02,span+.3,L.eaves-3.3,.12,blue)
+    const ribs=Math.round(span/.45)
+    for(let i=0;i<=ribs;i++)at(-span/2-.15+i*(span+.3)/ribs,(3.3+L.eaves)/2,.1,.06,L.eaves-3.3,.05,'#2f6aa6')
+  }
+  // Curved blue metal roof across the short span, with seams down the length.
+  k.part('vault',x,L.eaves,z,w+.5,L.rise*2,d+.5,blue)
+  const seams=Math.round(d/2.4)
+  for(let i=0;i<=seams;i++)k.part('vault',x,L.eaves+.04,z-d/2-.2+i*(d+.4)/seams,w+.62,L.rise*2+.1,.1,'#5b95cc')
+  // Entrance on the +x side: navy board, open glass doors, red steps and potted conifers.
+  const ex=w/2, ez=L.door
+  box(ex+.08,3.0,ez,.08,1.05,2.6,'#1e2e5c',0)
+  box(ex-.05,1.6,ez,.06,2.2,2.4,'#384a4e')
+  for(const sd of [-1,1]){
+    box(ex+.5,1.55,ez+sd*1.55,.9,2.1,.05,glassLow,sd*0.35)
+    box(ex+.5,1.55,ez+sd*1.55,.95,2.15,.02,alu,sd*0.35)
+  }
+  for(let i=0;i<3;i++){
+    const h=L.dado-.2-i*.28
+    if(h<=0)continue
+    box(ex+.45+i*.45,h/2,ez,.5,h,3.6,'#b4473d')
+    box(ex+.66+i*.45,h,ez,.08,.03,3.62,'#f2f1ea')
+  }
+  for(const sd of [-1,1]){
+    k.cylinder(x+ex+.9,.35,z+ez+sd*2.6,.75,.7,.75,'#c0392b')
+    k.part('cone',x+ex+.9,1.55,z+ez+sd*2.6,.95,2.2,.95,'#35663f')
+  }
+  // Red interlocking pavers along the entrance side.
+  box(ex+3.2,.13,0,4.2,.04,d+2,'#b05a4a')
+  for(let i=0;i<Math.round(d/1.2);i++)box(ex+3.2,.155,-d/2+i*1.2,4.2,.01,.06,'#994b3e')
+  // A lamp post north of the canteen carries navy CANTEEN and WORKSHOP finger
+  // signs above yellow and red banners, as in a 2026 reel. Its spot is interpreted.
+  const [fx,fz]=canteenLayout.fingerPost
+  k.cylinder(x+fx,.25,z+fz,.45,.5,.45,'#a8a69a')
+  k.cylinder(x+fx,3.0,z+fz,.16,6,.16,'#6f7672')
+  box(fx,6.05,fz,.9,.12,.12,'#6f7672')
+  box(fx,4.05,fz+.75,.06,.36,1.5,'#26386e')
+  box(fx-.75,3.6,fz,1.5,.36,.06,'#26386e')
+  box(fx,2.35,fz+.3,.04,1.5,.55,'#e8b92e')
+  box(fx,2.35,fz-.3,.04,1.5,.55,'#c9363a')
+}
+
 export function academicBuilding(k,p,index) {
   const {x,z,w,d,h}=p
   const rnd=randomSequence(913+index*1237), v=index%5
@@ -126,11 +198,7 @@ export function academicBuilding(k,p,index) {
   }
   k.box(x,.01,z,w+3,.24,d+3,'#c9c0aa')
   if(p.id==='cafeteria'){
-    style.body='#d4d4bc';style.floors=1
-    wing(k,x,z,w,d,h*.68,style,rnd)
-    k.part('vault',x,h*.70,z,w+1,w*.38,d+1.4,'#78b1c5')
-    for(let i=0;i<6;i++)k.part('vault',x,h*.70+.07,z-d*.46+i*d*.18,w+1.1,w*.382,.12,'#9abccb')
-    for(const s of [-1,1])k.box(x+s*w*.49,h*.47,z,.32,.26,d,'#739d99')
+    canteen(k,p)
     k.owner(null);return
   }
   const shape=/courtyard|quadrangle/.test(text)?'court':/u-shape|u-wing/.test(text)?'u':/l-shape|l-wing/.test(text)?'l':null
@@ -179,6 +247,11 @@ export function gate(k,p) {
   }
   if (p.id === 'gate-2') {
     gateTwo(k,p)
+    k.owner(null)
+    return
+  }
+  if (p.id === 'gate-3') {
+    gateThree(k,p)
     k.owner(null)
     return
   }
@@ -380,6 +453,88 @@ function railing(box,cx,width,bottom,top,iron,gilt){
   for(let i=0;i<9;i++){
     const a=(i/8-.5)*Math.PI*.8
     box(cx+Math.sin(a)*width*.42,top+.1+Math.cos(a)*.18,0,width*.1,.04,.04,iron,0,0,-a*.4)
+  }
+}
+
+// Gate 3 from 2026 campus reels (@integral_university_, @integraltalkss): peach
+// pillars carry a pale beam with raised green INTEGRAL UNIVERSITY letters, two
+// slatted steel leaves in a brown frame with a gold lattice band and a gold
+// monogram square meet in the middle, and a peach gatehouse with a salmon arched
+// hood stands on the right as seen from the hostel road. Gate-local metres:
+// +x runs along the frontage, -z faces the hostel road.
+export const gateThreeLayout = { opening: 7.2, pillar: 0.95, beamBottom: 3.55, beamHeight: 1.05, beamDepth: 0.5, beamZ: -0.32, house: [4.4, 3.4, 4.6] }
+
+function gateThree(k,p) {
+  const {x,z}=p, L=gateThreeLayout
+  const box=(lx,y,lz,w,h,d,c,yaw=0,pitch=0,roll=0)=>k.box(x+lx,y,z+lz,w,h,d,c,yaw,pitch,roll)
+  const peach='#ebd3bd', salmon='#d79f8a', cap='#f3e3d2', frame='#5b3a32', slat='#efeee8', gold='#c9a34b'
+  const half=L.opening/2, px=half+L.pillar/2, top=L.beamBottom+L.beamHeight
+  // Worn concrete apron through the opening.
+  box(0,.1,0,L.opening+2,.12,7,'#bdb6aa')
+  // Pillars with salmon bands and stepped caps.
+  for(const s of [-1,1]){
+    const cx=s*px
+    box(cx,top/2,0,L.pillar,top,L.pillar,peach)
+    box(cx,.35,0,L.pillar+.18,.7,L.pillar+.18,salmon)
+    box(cx,top+.12,0,L.pillar+.2,.24,L.pillar+.2,cap)
+    box(cx,top+.34,0,L.pillar-.1,.2,L.pillar-.1,salmon)
+  }
+  // Beam: pale panel, dark lower edge and a round emblem at the left end.
+  // The beam sits proud of the pillar faces on the road side.
+  const bz=L.beamZ
+  box(0,L.beamBottom+L.beamHeight/2,bz,L.opening+L.pillar*2+.3,L.beamHeight,L.beamDepth,'#e3e5df')
+  box(0,L.beamBottom+.05,bz,L.opening+L.pillar*2+.34,.1,L.beamDepth+.04,'#2f4a3d')
+  box(0,top+.04,bz,L.opening+L.pillar*2+.34,.08,L.beamDepth+.04,'#2f4a3d')
+  k.cylinder(x+px+.05,L.beamBottom+L.beamHeight/2,z+bz-L.beamDepth/2-.03,.72,.06,.72,'#f4f4ef',0,Math.PI/2)
+  // Two closed leaves: slats above and below a gold lattice band.
+  for(const s of [-1,1]){
+    const cx=s*half/2, w=half-.08, h=2.75, lz=.05
+    for(const fx of [-w/2,w/2])box(cx+fx,h/2,lz,.09,h,.09,frame)
+    for(const fy of [.08,h])box(cx,fy,lz,w,.09,.09,frame)
+    for(const fy of [1.18,1.82])box(cx,fy,lz,w,.07,.08,frame)
+    for(let i=0;i<5;i++){
+      box(cx,.28+i*.18,lz,w-.1,.09,.04,slat)
+      box(cx,1.98+i*.15,lz,w-.1,.08,.04,slat)
+    }
+    box(cx,1.5,lz+.01,w-.1,.56,.02,'#3d3430')
+    for(let i=0;i<7;i++){
+      const lx=cx-w/2+(i+.5)*w/7
+      box(lx,1.5,lz+.03,.04,.62,.02,gold,0,0,.7)
+      box(lx,1.5,lz+.03,.04,.62,.02,gold,0,0,-.7)
+    }
+  }
+  // Gold monogram square across the meeting stiles.
+  box(0,1.5,-.02,.9,.9,.05,gold)
+  box(0,1.5,-.05,.62,.62,.03,'#3d3430')
+  box(0,1.5,-.07,.08,.5,.02,gold)
+  // Gatehouse on the -x side with a pedestrian doorway under a salmon arched hood.
+  const [hw,hh,hd]=L.house, hx=-(px+L.pillar/2+hw/2)
+  box(hx,hh/2,hd/2-.5,hw,hh,hd,peach)
+  box(hx,hh+.15,hd/2-.5,hw+.3,.3,hd+.3,cap)
+  box(hx,hh+.5,hd/2-.5,hw+.1,.4,hd+.1,peach)
+  box(hx,hh+.74,hd/2-.5,hw+.2,.08,hd+.2,salmon)
+  box(hx,.3,hd/2-.5,hw+.1,.6,hd+.1,salmon)
+  const door=hx+hw*.18
+  box(door,1.15,-.52,1.5,2.3,.06,'#5d4a40')
+  k.part('pointedOpening',x+door,1.5,z-.56,2.1,3.0,.2,salmon)
+  box(door,2.95,-.75,2.3,.14,.5,cap)
+  // Window bay with an arched head facing the road.
+  box(hx-hw*.28,1.75,-.52,1.0,1.1,.06,'#6f8a8c')
+  k.part('segmentOpening',x+hx-hw*.28,1.85,z-.56,1.4,1.5,.12,cap)
+  // Flag on the roof.
+  k.cylinder(x+hx+hw*.3,hh+2.2,z+hd/2-.5,.06,3.6,.06,'#d8d8d2')
+  box(hx+hw*.3+.55,hh+3.55,hd/2-.5,1.0,.22,.03,'#e6893a')
+  box(hx+hw*.3+.55,hh+3.33,hd/2-.5,1.0,.22,.03,'#f4f4ef')
+  box(hx+hw*.3+.55,hh+3.11,hd/2-.5,1.0,.22,.03,'#3f8d4a')
+  // Low peach wing wall stepping down on the far side, with potted plants.
+  const wx=px+L.pillar/2
+  box(wx+2.2,1.1,0,4.4,2.2,.35,peach)
+  box(wx+2.2,2.25,0,4.5,.12,.45,cap)
+  box(wx+5.2,.7,0,1.6,1.4,.35,peach)
+  box(wx+5.2,1.45,0,1.7,.12,.45,cap)
+  for(const ox of [.8,2.2,3.6]){
+    k.cylinder(x+wx+ox,.3,z-.6,.55,.6,.55,'#b0563a')
+    k.part('crown',x+wx+ox,.95,z-.6,.8,.85,.8,'#5f8f4d')
   }
 }
 

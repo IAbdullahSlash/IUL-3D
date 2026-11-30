@@ -2,11 +2,13 @@ import * as THREE from 'three'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
 import { Font } from 'three/addons/loaders/FontLoader.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
-import { gateOneLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
+import { canteenLayout, gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
-import { blockDFront, blockDYaw } from './block-d-layout.js'
+import { blockDFront, blockDPortico, blockDYaw } from './block-d-layout.js'
+import { adminLayout } from './admin-block.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
+import { trussHall } from './site-details.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
@@ -194,6 +196,53 @@ export function addCampusSigns(world, places) {
     raisedLetters('gate-2', 'INTEGRAL', islandCenter, 2.86, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
     raisedLetters('gate-2', 'HOSPITAL', islandCenter, 2.2, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
   }
+  {
+    // Gate 3 (2026 campus reels): raised green letters across the pale beam,
+    // clear of the round emblem at the left end.
+    const { opening, pillar, beamBottom, beamHeight, beamDepth, beamZ } = gateThreeLayout
+    raisedLetters('gate-3', 'INTEGRAL UNIVERSITY', -0.45, beamBottom + beamHeight / 2,
+      beamZ - beamDepth / 2, opening + pillar * 2 - 2.2, beamHeight * 0.7, '#1f8a4c', Math.PI, 0.16)
+  }
+  {
+    // Truss hall on University Ground (2026 reels): blue letters on white bands.
+    const { x, z, length, span, eave } = trussHall
+    const blue = '#2f3f93'
+    raisedLetters('ground', 'INTEGRAL UNIVERSITY', x, eave - 0.5, z - span / 2 - 0.38, 23, 0.7, blue, Math.PI, 0.06)
+    raisedLetters('ground', 'INTEGRAL UNIVERSITY', x + length / 2 + 0.31, eave + 0.35, z, 13.5, 0.72, blue, Math.PI / 2, 0.06)
+    raisedLetters('ground', 'INTEGRAL UNIVERSITY', x - length / 2 - 0.31, eave + 0.35, z, 13.5, 0.72, blue, -Math.PI / 2, 0.06)
+  }
+  {
+    // Block D (2026 reels): INTEGRAL UNIVERSITY / ACADEMIC BLOCK D in white on
+    // navy over the portico door. Court-frame z maps to place-local -x.
+    const z = blockDFront - blockDPortico.margin + 0.2
+    board('block-d', 'INTEGRAL UNIVERSITY', -z, 3.99, 0, 4.0, 0.33, '#ffffff', '#1f3463', blockDYaw)
+    board('block-d', 'ACADEMIC BLOCK D', -z, 3.62, 0, 4.0, 0.3, '#ffffff', '#1f3463', blockDYaw)
+  }
+  {
+    // Administration Block (2026 reels): maroon lettering on the cream bands of
+    // the curved entrance canopy facing the lawn.
+    const { size: [w], centre, canopy, floorHeight } = adminLayout
+    const face = w / 2 + centre.proud, cy = 0.3 + 2 * floorHeight
+    board('admin-block', 'INTEGRAL UNIVERSITY', face + canopy.depth + 0.1, cy + 0.2, 0, 7.2, 0.44, '#8e2f36', '#f2ead6', Math.PI / 2)
+    board('admin-block', 'ADMINISTRATIVE BLOCK', face + canopy.depth + 0.06, cy - 0.32, 0, 7.6, 0.5, '#8e2f36', '#f2ead6', Math.PI / 2)
+  }
+  {
+    // Finger signs on the lamp post north of the canteen.
+    const [fx, fz] = canteenLayout.fingerPost
+    for (const s of [-1, 1]) {
+      board('cafeteria', 'CANTEEN ▸', fx + s * 0.04, 4.05, fz + 0.75, 1.4, 0.3, '#ffffff', '#26386e', s * Math.PI / 2)
+      board('cafeteria', 'WORKSHOP', fx - 0.75, 3.6, fz + s * 0.04, 1.4, 0.3, '#ffffff', '#26386e', s > 0 ? 0 : Math.PI)
+    }
+  }
+  {
+    // Central Canteen board (2026 campus reels): white letters on navy over the door.
+    const cafe = byId.get('cafeteria')
+    if (cafe) {
+      const bx = cafe.w / 2 + 0.13
+      board('cafeteria', 'INTEGRAL UNIVERSITY', bx, 3.24, canteenLayout.door, 2.3, 0.42, '#ffffff', '#1e2e5c', Math.PI / 2)
+      board('cafeteria', 'CENTRAL CANTEEN', bx, 2.78, canteenLayout.door, 2.3, 0.36, '#ffffff', '#1e2e5c', Math.PI / 2)
+    }
+  }
   board(
     'auditorium',
     'CENTRAL AUDITORIUM',
@@ -206,6 +255,19 @@ export function addCampusSigns(world, places) {
     '#8e3f38',
     0,
     'library',
+  )
+  // A 2026 reel frame shows an EXAMINATION CELL board over the grille door in
+  // the side bay of the auditorium portal nearest the library's front tower.
+  board(
+    'library',
+    'INTEGRAL UNIVERSITY · EXAMINATION CELL',
+    libraryLayout.auditorium.x + 5.3,
+    5.62,
+    libraryLayout.auditorium.z - 0.02,
+    3.9,
+    0.42,
+    '#f6f6f0',
+    '#1d3a5f',
   )
   const { sign, emergency } = hospitalLayout
   board(

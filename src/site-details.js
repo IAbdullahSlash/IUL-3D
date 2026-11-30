@@ -33,7 +33,7 @@ export function stripedCurbs(k, segments, blocked = () => false) {
         const x = s.a[0] + ux * t - uz * side * off, z = s.a[1] + uz * t + ux * side * off
         if (segments.some(o => o !== s && o.kind !== 'context' && pointLineDist(x, z, o.a, o.b) < o.half + 0.25)) continue
         if (blocked(x, z)) continue
-        k.box(x, s.top + 0.12, z, 0.3, 0.3, block - 0.04, i % 2 ? curbWhite : curbBlue, yaw)
+        k.box(x, s.top + 0.17, z, 0.34, 0.4, block - 0.04, i % 2 ? curbWhite : curbBlue, yaw)
       }
     }
   }
@@ -49,6 +49,23 @@ export function pavedBands(k, a, b, width, top) {
     const run = Math.min(pitch, len - t)
     k.box(a[0] + ux * (t + run / 2), top + 0.006, a[1] + uz * (t + run / 2), width - 0.1, 0.014, run, '#b4685c', yaw)
   }
+}
+
+/**
+ * Brick-paved avenue as in the 2026 campus reels: small mauve-grey bricks laid
+ * across the avenue, read here as fine joint lines, with a darker soldier
+ * course along each edge against the striped kerb.
+ */
+export function brickPavers(k, a, b, width, top) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+  if (len < 1) return
+  const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz)
+  for (const side of [-1, 1]) {
+    const off = side * (width / 2 - 0.18)
+    k.box(a[0] + ux * len / 2 - uz * off, top + 0.004, a[1] + uz * len / 2 + ux * off, 0.32, 0.01, len, '#8c7772', yaw)
+  }
+  for (let t = 0.25; t < len - 0.1; t += 0.5)
+    k.box(a[0] + ux * t, top + 0.005, a[1] + uz * t, width - 0.7, 0.008, 0.035, '#9a8680', yaw)
 }
 
 /** Twin-arm sodium street light, arms perpendicular to the road it serves. */
@@ -105,20 +122,38 @@ function basketballCourt(k, x, z) {
   k.part('round', x, y + 0.006, z, 3.6, 0.012, 3.6, '#e4c35d')
   for (const end of [-1, 1]) {
     const ex = x + end * 11.2
-    // Painted keys read as yellow D-shapes in the aerial.
+    // Painted keys read as yellow D-shapes in the aerial; the reel close-up and
+    // night aerial show a blue-violet panel inside each key.
     k.box(ex + end * 0.4, y + 0.008, z, 5.8, 0.014, 4.9, '#e4c35d')
     k.part('round', ex - end * 2.5, y + 0.007, z, 3.6, 0.014, 3.6, '#e4c35d')
+    k.box(ex + end * 0.9, y + 0.011, z, 4.2, 0.014, 3.1, '#5161a8')
+    k.part('round', ex - end * 2.2, y + 0.01, z, 2.2, 0.014, 2.2, '#5161a8')
     const post = x + end * 14.9
     k.cylinder(post, 1.6, z, 0.18, 3.2, 0.18, '#3d4950')
     k.box(post - end * 0.6, 3.05, z, 1.2, 0.12, 0.12, '#3d4950')
     k.box(x + end * 13.85, 3.3, z, 0.06, 1.05, 1.8, '#f3f3ee')
     k.part('round', x + end * 13.5, 3.05, z, 0.46, 0.04, 0.46, '#d0582f')
   }
+  // Black chain-link enclosure, as in the reel close-up of the court.
+  for (const [w, d] of [[32, 0], [0, 19]]) for (const side of [-1, 1]) {
+    const n = Math.round((w || d) / 3.2)
+    for (let i = 0; i <= n; i++) {
+      const px = w ? x - w / 2 + i * w / n : x + side * 16
+      const pz = d ? z - d / 2 + i * d / n : z + side * 9.5
+      k.cylinder(px, 1.7, pz, 0.08, 3.4, 0.08, '#2c3230')
+    }
+    for (const h of [0.1, 1.7, 3.35]) {
+      if (w) k.box(x, h, z + side * 9.5, w, 0.05, 0.05, '#3a413e')
+      else k.box(x + side * 16, h, z, 0.05, 0.05, d, '#3a413e')
+    }
+  }
 }
 
 function tennisPair(k, x, z) {
   const y = 0.22
-  k.box(x, y - 0.05, z, 33, 0.1, 34, '#b5574a')
+  // The night aerial shows two blue courts on a pale surround; the reel
+  // close-up shows a green chain-link fence on a red kerb.
+  k.box(x, y - 0.05, z, 33, 0.1, 34, '#5c9478')
   for (const row of [-1, 1]) {
     const cz = z + row * 8.4
     k.box(x, y, cz, 23.8, 0.02, 11, '#355f98')
@@ -129,19 +164,105 @@ function tennisPair(k, x, z) {
     k.box(x, 0.68, cz, 0.04, 0.88, 11.9, '#3a4044')
     k.box(x, 1.13, cz, 0.06, 0.06, 11.9, '#f3f2ea')
   }
-  // Chain-link enclosure posts around the pair.
   for (const [w, d] of [[33, 0], [0, 34]]) for (const side of [-1, 1]) {
-    const n = Math.round((w || d) / 4.2)
+    const n = Math.round((w || d) / 3.4)
     for (let i = 0; i <= n; i++) {
       const px = w ? x - w / 2 + i * w / n : x + side * 16.5
       const pz = d ? z - d / 2 + i * d / n : z + side * 17
-      k.cylinder(px, 1.8, pz, 0.08, 3.6, 0.08, '#56605c')
+      k.cylinder(px, 1.9, pz, 0.08, 3.8, 0.08, '#3f7a4d')
     }
-    for (const y of [0.9, 2.2, 3.55]) {
-      if (w) k.box(x, y, z + side * 17, w, 0.05, 0.05, '#7d8984')
-      else k.box(x + side * 16.5, y, z, 0.05, 0.05, d, '#7d8984')
+    if (w) k.box(x, 0.32, z + side * 17, w + 0.3, 0.3, 0.22, '#c0563f')
+    else k.box(x + side * 16.5, 0.32, z, 0.22, 0.3, d + 0.3, '#c0563f')
+    for (const h of [0.5, 2.2, 3.75]) {
+      if (w) k.box(x, h, z + side * 17, w, 0.05, 0.05, '#4b8a5a')
+      else k.box(x + side * 16.5, h, z, 0.05, 0.05, d, '#4b8a5a')
     }
   }
+}
+
+/**
+ * Floodlight mast: a slender pole carrying a square bank of lamps turned
+ * toward `tx, tz`, as in the reel views across University Ground.
+ */
+function floodlightMast(k, x, z, tx, tz) {
+  const yaw = Math.atan2(tx - x, tz - z), c = Math.cos(yaw), s = Math.sin(yaw)
+  const grey = '#8b918d', top = 21
+  k.cylinder(x, 0.4, z, 0.9, 0.8, 0.9, '#b4b2a6')
+  k.cylinder(x, top / 2, z, 0.34, top, 0.34, grey)
+  // Service platform with a rail just under the lamp bank.
+  k.box(x, top - 0.2, z, 3.6, 0.12, 1.4, '#6d7470', yaw)
+  k.box(x + s * 0.7, top + 0.35, z + c * 0.7, 3.6, 0.05, 0.05, grey, yaw)
+  const hx = x + s * 0.25, hz = z + c * 0.25
+  k.box(hx, top + 1.9, hz, 3.5, 3.0, 0.16, '#4f5653', yaw, 0.28)
+  for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) {
+    const u = (q - 1.5) * 0.82, v = (r - 1.5) * 0.7
+    const lx = hx + c * u + s * (0.14 + v * 0.276), lz = hz - s * u + c * (0.14 + v * 0.276)
+    k.box(lx, top + 1.9 + v * 0.96, lz, 0.62, 0.52, 0.12, '#efe9cd', yaw, 0.28)
+  }
+}
+
+/**
+ * Open-sided steel truss hall in the strip outside the south-west edge of
+ * University Ground, between the field and the residential road, from 2026
+ * campus reels (convocation, festival and Friday-prayer footage) and the user's
+ * placement. Black lattice trusses on slender columns carry a low gabled roof
+ * over pink pavers; white bands with blue INTEGRAL UNIVERSITY letters hang on
+ * the gables and the field-side eave. Ground-local metres, length along x.
+ */
+export const trussHall = { x: 14, z: 94, length: 120, span: 22, eave: 7, rise: 2.6, bay: 6 }
+
+/** True when ground-local (u, v) lies within the hall footprint plus margin r. */
+export function inTrussHall(u, v, r = 0) {
+  const { x, z, length, span } = trussHall
+  return Math.abs(u - x) < length / 2 + 1.5 + r && Math.abs(v - z) < span / 2 + 1.5 + r
+}
+
+function steelTrussHall(k, at) {
+  const { x, z, length, span, eave, rise, bay } = trussHall
+  const half = span / 2, steel = '#2c3034', sheet = '#dcdfdb'
+  const [cx, cz] = at(x, z)
+  k.layer('terrain')
+  // Pinkish pavers under the hall and a forecourt at the west gable.
+  // The pavers sit above the perimeter walk and service road that pass beneath.
+  k.box(cx, 0.2, cz, length + 4, 0.06, span + 3, '#c08b80')
+  for (let i = 0; i < Math.round((length + 4) / 1.6); i++)
+    k.box(cx - (length + 4) / 2 + i * 1.6, 0.235, cz, 0.05, 0.012, span + 3, '#a8766c')
+  k.layer('buildings')
+  const n = Math.round(length / bay), pitch = Math.atan2(rise, half), rafter = Math.hypot(rise, half)
+  for (let i = 0; i <= n; i++) {
+    const px = cx - length / 2 + i * bay
+    for (const sd of [-1, 1]) {
+      k.box(px, 0.3, cz + sd * half, 0.8, 0.6, 0.8, '#b9b6ad')
+      k.box(px, eave / 2, cz + sd * half, 0.36, eave, 0.36, steel)
+      // Sloping top chords meet at the ridge.
+      k.box(px, eave + rise / 2, cz + sd * half / 2, 0.18, 0.28, rafter, steel, 0, sd * pitch)
+    }
+    // Bottom chord with verticals and diagonals of the lattice.
+    const bottom = eave - 1.1
+    k.box(px, bottom, cz, 0.14, 0.16, span, steel)
+    const panels = 6
+    for (let j = 0; j <= panels * 2; j++) {
+      const t = j / (panels * 2), zz = cz - half + t * span
+      const top = eave + rise * (1 - Math.abs(zz - cz) / half)
+      k.box(px, (bottom + top) / 2, zz, 0.08, top - bottom, 0.08, steel)
+      if (j < panels * 2) {
+        const z2 = zz + span / (panels * 2), top2 = eave + rise * (1 - Math.abs(z2 - cz) / half)
+        const up = j < panels ? top2 : top, low = bottom
+        const len = Math.hypot(span / (panels * 2), up - low)
+        k.box(px, (up + low) / 2, (zz + z2) / 2, 0.06, 0.06, len, steel, 0, (j < panels ? -1 : 1) * Math.atan2(up - low, span / (panels * 2)))
+      }
+    }
+  }
+  // Eave beams, ridge and roof sheets.
+  for (const sd of [-1, 1]) {
+    k.box(cx, eave, cz + sd * half, length + 0.6, 0.45, 0.3, steel)
+    k.box(cx, eave + rise / 2 + 0.2, cz + sd * half / 2, length + 1.4, 0.08, rafter + 0.8, sheet, 0, sd * pitch)
+    for (let i = 1; i < 5; i++) k.box(cx, eave + rise * i / 5 + 0.15, cz + sd * half * (1 - i / 5), length + 0.6, 0.14, 0.12, steel)
+  }
+  k.box(cx, eave + rise + 0.2, cz, length + 1.4, 0.18, 0.4, '#b8bcb8')
+  // White sign bands: both gables and the field-side eave.
+  for (const sd of [-1, 1]) k.box(cx + sd * (length / 2 + 0.25), eave + 0.35, cz, 0.12, 1.15, 15, '#f5f6f2')
+  k.box(cx, eave - 0.5, cz - half - 0.32, 26, 1.05, 0.12, '#f5f6f2')
 }
 
 /** Courts, goals and the cricket strip on University Ground, in its local frame. */
@@ -153,11 +274,15 @@ export function groundSports(k, p) {
   k.box(ax, 0.115, az, 26, 0.03, 40, '#b8ab83')
   k.box(bx, 0.112, bz, 22, 0.03, 18, '#bfb18a')
   basketballCourt(k, ...at(55, 6))
+  steelTrussHall(k, at)
   tennisPair(k, ...at(59, 50))
   k.layer('furniture')
   goal(k, ...at(-6, -52), 0)
   goal(k, ...at(-6, 20), Math.PI)
   volleyballNet(k, ...at(-44, -58), 0)
+  // Masts stand at the corners of the ground and beside the courts, as in the
+  // night aerial; their exact positions are interpreted.
+  for (const [lx, lz] of [[-78, -79], [78, -79], [-78, 79], [79, 79], [79, 28]]) floodlightMast(k, ...at(lx, lz), p.x, p.z)
 }
 
 /**
@@ -264,13 +389,17 @@ export function fanPavers(k, a, b, width, top) {
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
   if (len < 2) return
   const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz)
-  const cols = Math.max(1, Math.floor(width / 1.2))
-  for (let t = 0.6; t < len - 0.3; t += 1.2) {
+  // Grey scallop (fan) pavers as in the reels: one arc per cell, opening along the walk.
+  const cell = 1.2, cols = Math.max(1, Math.floor(width / cell)), r = 0.52
+  for (let t = cell / 2; t < len - 0.3; t += cell) {
     for (let c = 0; c < cols; c++) {
       const off = (c + 0.5 - cols / 2) * width / cols
-      const x = a[0] + ux * t - uz * off, z = a[1] + uz * t + ux * off
-      for (const [r, tone] of [[0.55, '#8f9796'], [0.32, '#9ba2a0']])
-        k.box(x, top + 0.006, z, r * 2 * 0.9, 0.01, 0.07, tone, yaw + Math.PI / 2)
+      const cx = a[0] + ux * (t - r * 0.5) - uz * off, cz = a[1] + uz * (t - r * 0.5) + ux * off
+      for (const ang of [-0.9, 0, 0.9]) {
+        const along = Math.cos(ang) * r, across = Math.sin(ang) * r
+        k.box(cx + ux * along - uz * across, top + 0.006, cz + uz * along + ux * across,
+          0.05, 0.01, 0.48, '#8d9593', yaw + Math.PI / 2 + ang)
+      }
     }
   }
 }
@@ -315,4 +444,30 @@ export function ironRailing(k, a, b) {
   const yaw = Math.atan2(dx, dz)
   for (const y of [0.25, 0.95]) k.box((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, 0.04, 0.04, len, '#2b2f2d', yaw)
   for (let t = 0; t <= len; t += 2.5) k.box(a[0] + dx * t / len, 0.55, a[1] + dz * t / len, 0.07, 1.1, 0.07, '#2b2f2d', yaw)
+}
+
+/**
+ * Canopy gazebo with a steel frame, a two-tier grey-blue roof and facing
+ * benches round a table, as in the reel along the lawn beside Block E.
+ */
+export function gazebo(k, x, z, yaw = 0) {
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const at = (u, v, y) => [x + c * u + s * v, y, z - s * u + c * v]
+  const steel = '#3b4248', slate = '#4c6377'
+  k.layer('furniture')
+  for (const u of [-1.55, 1.55]) for (const v of [-1.55, 1.55]) k.cylinder(...at(u, v, 1.18), 0.08, 2.36, 0.08, steel)
+  for (const side of [-1, 1]) {
+    k.box(...at(0, side * 1.55, 2.34), 3.2, 0.08, 0.06, steel, yaw)
+    k.box(...at(side * 1.55, 0, 2.34), 0.06, 0.08, 3.2, steel, yaw)
+  }
+  k.part('cone', x, 2.95, z, 4.9, 1.2, 4.9, '#71818c', yaw + Math.PI / 8)
+  k.cylinder(x, 3.58, z, 0.5, 0.2, 0.5, steel)
+  k.part('cone', x, 3.88, z, 1.5, 0.5, 1.5, '#677885', yaw + Math.PI / 8)
+  k.box(x, 0.74, z, 1.3, 0.05, 0.8, '#5a6a72', yaw)
+  k.box(x, 0.37, z, 0.12, 0.72, 0.12, steel, yaw)
+  for (const side of [-1, 1]) {
+    k.box(...at(0, side * 0.95, 0.45), 1.7, 0.06, 0.42, slate, yaw)
+    k.box(...at(0, side * 1.22, 0.8), 1.7, 0.66, 0.05, slate, yaw)
+    for (const u of [-0.8, 0.8]) k.box(...at(u, side * 1.0, 0.4), 0.05, 0.8, 0.5, steel, yaw)
+  }
 }

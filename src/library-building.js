@@ -275,13 +275,15 @@ function auditoriumPortal(b) {
   for (let i = 0; i < 5; i++) b.box(0, 0.115, 1.5 + run + 0.4 + i * 0.8, 17.8, 0.012, 0.36, '#b8705c')
 }
 
+// A 2026 drone reel (Instagram, @integralunilko_official) shows the ribbon
+// windows filled with close-set maroon-brown louvres behind white fins.
 function recessedBand(b, width, y, height, gap) {
   const count = Math.max(2, Math.round(width / gap))
   const pitch = width / count
-  b.box(0, y, -0.69, width, height, 0.12, '#6d6d67')
+  b.box(0, y, -0.69, width, height, 0.12, '#5e4644')
   for (let i = 0; i < count; i++) {
     const x = (i + 0.5 - count / 2) * pitch
-    const color = ['#777971', '#9c9a8e', '#7c8181', '#676e72'][i % 4]
+    const color = ['#8a5f5b', '#9a7068', '#83605d', '#93675f'][i % 4]
     b.box(x, y, -0.616, pitch - 0.18, height - 0.085, 0.054, color)
     b.box(x, y - height * 0.26, -0.58, pitch - 0.14, 0.042, 0.051, '#c0b5a7')
     b.box(x + pitch * 0.14, y, -0.58, 0.046, height, 0.063, '#c7bdb2')
