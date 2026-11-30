@@ -207,6 +207,19 @@ export function addCampusSigns(world, places) {
     0,
     'library',
   )
+  // A 2026 reel frame shows an EXAMINATION CELL board over the grille door in
+  // the side bay of the auditorium portal nearest the library's front tower.
+  board(
+    'library',
+    'INTEGRAL UNIVERSITY · EXAMINATION CELL',
+    libraryLayout.auditorium.x + 5.3,
+    5.62,
+    libraryLayout.auditorium.z - 0.02,
+    3.9,
+    0.42,
+    '#f6f6f0',
+    '#1d3a5f',
+  )
   const { sign, emergency } = hospitalLayout
   board(
     'hospital',

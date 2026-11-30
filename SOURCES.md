@@ -62,7 +62,7 @@ The roof includes a rectangular open court with glazed galleries, freestanding s
 
 | Block | Features shown in the available images |
 | --- | --- |
-| E | The field-side façade has two pointed stair towers and sheltered balconies. The rear view from Block D shows diamond panels along the rails, dark openings at the gallery ends, a central open court and raised solar racks. [Field panorama](https://github.com/Sambhavpratapsingh/Integral_Clone/blob/5f4eedeabf89f6fae1979013ed722b1a6b19e1b8/integral/img/bottom-slide.jpg) · [TEDx aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) |
+| E | The field-side façade has two pointed stair towers and sheltered balconies. Campus reels (@integralitesx `DgH8a7atp_A`) add a curved canopy with a blue edge on four round columns over the entrance steps, a steel grille door under a navy E board at the foot of the right-hand tower, and a red-paved forecourt with potted palms behind a blue-and-white striped kerb; canopy depth and forecourt size are estimated. The rear view from Block D shows diamond panels along the rails, dark openings at the gallery ends, a central open court and raised solar racks. [Field panorama](https://github.com/Sambhavpratapsingh/Integral_Clone/blob/5f4eedeabf89f6fae1979013ed722b1a6b19e1b8/integral/img/bottom-slide.jpg) · [TEDx aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) |
 | F | Repeated rectangular railing panels and pale-blue windows wrap the wing. An open rooftop courtyard sits between low pitched service roofs, tilted racks and dark water tanks. [TEDx aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) · [Campus film](https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.mp4) |
 | N | The lavender block behind the library has arched window heads, stronger vertical piers at taller end towers and a slotted parapet. The model estimates its height from the photographs. Its geographic footprint match and entrance remain provisional. [TEDx aerial](https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780/src/assets/IUL-Drone.png) |
 
@@ -198,7 +198,7 @@ The university campus film (00:31) and a 2026 reel frame (Instagram, @integralun
 - The side bays have silver collapsible grilles under a white ledge.
 - A broad granite stair is divided into lanes by stainless-steel rails, with planter strips, potted plants on the landing and red-brick paving below.
 
-The model enlarges the star and canopy to the film's proportions and raises the doors onto a landing above a nine-riser stair. Canopy span and depth, step count and lane widths are estimated.
+The model enlarges the star and canopy to the film's proportions and raises the doors onto a landing above a nine-riser stair. Canopy span and depth, step count and lane widths are estimated. A 2026 reel frame (@integralunilko_official `Dbsj4UUzryN`) shows an INTEGRAL UNIVERSITY EXAMINATION CELL board over the grille door of the side bay nearest the library's front tower; the model places it above that bay's ledge.
 
 ### Academic Block B frontage
 

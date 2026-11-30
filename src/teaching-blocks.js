@@ -245,13 +245,32 @@ export function buildBlockE(b) {
     } else {
       entryGlazing(windowWall, 4.45, 0.43)
       for (const x of [-6.49, -4.1, 4.1, 6.49]) windowBay(windowWall, x, 2.05, 1.67, 1.42)
-      for (const x of [-7.7, -2.4, 2.4, 7.7])
-        bFront.cylinder(x, 2.18, -0.83, 0.42, 3.65, 0.42, white)
+      // Campus reels show a curved canopy with a blue edge carried on four
+      // round columns over the entrance steps, below the stacked galleries.
+      for (const x of [-6.4, -2.2, 2.2, 6.4])
+        bFront.cylinder(x, pitch / 2, 0.15, 0.46, pitch, 0.46, white)
+      bFront.part('round', 0, pitch + 0.2, -2.35, span + 0.4, 0.44, 7.6, white)
+      bFront.part('round', 0, pitch + 0.27, -2.35, span + 0.56, 0.14, 7.76, trim)
       entranceSteps(bFront.at(0, 0.17), 16.7, 0.43, 3)
     }
   }
   roofEdge(bFront, span, deck)
-  bFront.box(0, 0.109, 1.75, 28.9, 0.19, 4.88, '#c4a999')
+  // Red-paved forecourt edged with a blue-and-white striped kerb and potted palms.
+  bFront.box(0, 0.109, 4.2, 30, 0.19, 9.8, '#b8644f')
+  for (let i = 0; i < 20; i++)
+    bFront.box(-14.25 + i * 1.5, 0.27, 9.1, 1.5, 0.22, 0.32, i % 2 ? '#3f74b0' : '#eeeee8')
+  for (const x of [-9.5, -4.6, 4.6, 9.5]) {
+    bFront.cylinder(x, 0.5, 2.6, 0.62, 0.62, 0.62, '#a8462f')
+    bFront.part('crown', x, 1.25, 2.6, 1.1, 1.1, 1.1, '#5e8f4c')
+  }
+  // The right-hand tower opens at its foot through a steel grille under an E board.
+  const foot = court.at(tower.x, tower.z + tower.d / 2 + 0.36)
+  foot.box(0, 1.4, 0.02, 3.3, 2.8, 0.06, '#3a4246')
+  for (let i = 0; i <= 12; i++) foot.box(-1.6 + i * 0.267, 1.4, 0.08, 0.05, 2.75, 0.04, '#c9cfcc')
+  for (const y of [0.3, 1.4, 2.5]) foot.box(0, y, 0.1, 3.3, 0.06, 0.04, '#c9cfcc')
+  foot.box(-1.9, 3.35, 0.06, 0.8, 0.85, 0.06, '#1f3a5c')
+  foot.box(-2.02, 3.35, 0.1, 0.12, 0.6, 0.02, '#f4f4ef')
+  for (const y of [3.07, 3.35, 3.63]) foot.box(-1.84, y, 0.1, y === 3.35 ? 0.28 : 0.36, 0.1, 0.02, '#f4f4ef')
   for (const [x, z, w, d] of blockERoofRooms) roofRoom(court.at(x, z), w, d, deck, { height: 3.34 })
   for (const [x, z, span] of blockEArrays) solarRow(court.at(x, z), span, deck, 5, 2.21, 0.29)
 }
