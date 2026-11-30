@@ -390,7 +390,7 @@ export function landscape(k,scene,places,paths) {
   const ctxBuildings=contextBuildings(k,scene,places,modeled,isCampus)
   // Clipped hedges line the drives behind their curbs in the reels.
   const gatesNear=places.filter(p=>p.kind==='gate')
-  clippedHedges(k,coreSegments,(x,z)=>!inCampus(x,z)||hallAt(x,z,.5)||buildingPlaces.some(p=>nearPlace(x,z,p,1))
+  clippedHedges(k,coreSegments,(x,z)=>!inCampus(x,z)||hallAt(x,z,1.5)||buildingPlaces.some(p=>nearPlace(x,z,p,1))
     ||gatesNear.some(g=>Math.hypot(x-g.x,z-g.z)<16)
     ||namedFootprints.some(poly=>insidePolygon(x,z,poly))||ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)))
   // Railing and footpath on the campus side of Kursi Road, Gate 2 to the south approach.
