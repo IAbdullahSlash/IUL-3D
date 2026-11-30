@@ -831,6 +831,18 @@ dialog::backdrop {
   line-height: 1.6;
   color: #5e6d60;
 }
+#walk-route-picker h2 {
+  margin: 0;
+}
+#walk-route-picker .route-field + .route-field {
+  margin-top: 14px;
+}
+#walk-route-status {
+  margin: 0;
+}
+#walk-route-status:not(:empty) {
+  margin-top: 12px;
+}
 .source-links {
   display: grid;
   margin-top: 18px;
@@ -1190,6 +1202,15 @@ dialog::backdrop {
   justify-content: space-between;
   align-items: start;
   gap: 8px;
+}
+.walk-location {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.walk-location .walk-origin {
+  max-width: 100%;
 }
 .walk-origin,
 .walk-buttons button,

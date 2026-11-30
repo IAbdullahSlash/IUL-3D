@@ -437,13 +437,27 @@ export function lantern(k, x, z) {
 }
 
 /** Low black iron railing between two points. */
-export function ironRailing(k, a, b) {
+export function ironRailing(k, a, b, crossesPath) {
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
   if (len < 1) return
   k.layer('furniture')
   const yaw = Math.atan2(dx, dz)
-  for (const y of [0.25, 0.95]) k.box((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, 0.04, 0.04, len, '#2b2f2d', yaw)
-  for (let t = 0; t <= len; t += 2.5) k.box(a[0] + dx * t / len, 0.55, a[1] + dz * t / len, 0.07, 1.1, 0.07, '#2b2f2d', yaw)
+  const bays = Math.ceil(len / 2.5)
+  const span = len / bays, ux = dx / bays, uz = dz / bays
+  const color = '#2b2f2d'
+  let previousBay = false
+  for (let i = 0; i < bays; i++) {
+    const x = a[0] + ux * i, z = a[1] + uz * i
+    const mx = x + ux / 2, mz = z + uz / 2
+    if (crossesPath(x, z) || crossesPath(mx, mz) || crossesPath(x + ux, z + uz)) {
+      previousBay = false
+      continue
+    }
+    for (const y of [0.25, 0.95]) k.box(mx, y, mz, 0.04, 0.04, span, color, yaw)
+    if (!previousBay) k.box(x, 0.55, z, 0.07, 1.1, 0.07, color, yaw)
+    k.box(x + ux, 0.55, z + uz, 0.07, 1.1, 0.07, color, yaw)
+    previousBay = true
+  }
 }
 
 /**

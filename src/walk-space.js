@@ -8,28 +8,60 @@ const stepHeight = 0.42
 const epsilon = 0.001
 const cellSize = 7
 
-function nearEdge(x, z, ax, az, bx, bz, radius) {
-  const dx = bx - ax, dz = bz - az
+function edgeFraction(x, z, ax, az, dx, dz) {
   const length = dx * dx + dz * dz
-  const q = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length)) : 0
-  return (x - ax - q * dx) ** 2 + (z - az - q * dz) ** 2 < radius * radius
+  return length ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length)) : 0
 }
 
 function hitsRing(ring, x, z, radius) {
   let inside = false
   for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length]
-    if (radius && nearEdge(x, z, ax, az, bx, bz, radius)) return true
+    if (radius) {
+      const dx = bx - ax, dz = bz - az
+      const t = edgeFraction(x, z, ax, az, dx, dz)
+      if ((x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2 < radius * radius) return true
+    }
     if ((az > z) !== (bz > z) && x < ax + (bx - ax) * (z - az) / (bz - az)) inside = !inside
   }
   return inside
 }
 
-function hitsBox(box, x, z, radius) {
+function hitsSolid(box, x, z, radius) {
+  if (box.ring) return hitsRing(box.ring, x, z, radius)
   const dx = x - box.x, dz = z - box.z
+  if (box.circular) return dx * dx + dz * dz <= (box.hw + radius) ** 2
   const u = Math.max(0, Math.abs(box.c * dx - box.s * dz) - box.hw)
   const v = Math.max(0, Math.abs(box.s * dx + box.c * dz) - box.hd)
   return u * u + v * v <= radius * radius
+}
+
+function contactNormal(solid, x, z) {
+  if (solid.nx !== undefined) return [solid.nx, solid.nz]
+  let nx = x - solid.x, nz = z - solid.z
+  if (solid.ring) {
+    let nearest = Infinity
+    for (let i = 0; i < solid.ring.length; i++) {
+      const [ax, az] = solid.ring[i], [bx, bz] = solid.ring[(i + 1) % solid.ring.length]
+      const dx = bx - ax, dz = bz - az
+      const t = edgeFraction(x, z, ax, az, dx, dz)
+      const u = x - ax - dx * t, v = z - az - dz * t
+      const distance = u * u + v * v
+      if (distance < nearest) {
+        nearest = distance
+        nx = u
+        nz = v
+      }
+    }
+  } else if (!solid.circular) {
+    const { c, s, hw, hd } = solid
+    const u = c * nx - s * nz, v = s * nx + c * nz
+    const du = u - Math.max(-hw, Math.min(hw, u)), dv = v - Math.max(-hd, Math.min(hd, v))
+    nx = c * du + s * dv
+    nz = -s * du + c * dv
+  }
+  const length = Math.hypot(nx, nz)
+  return length > 0 ? [nx / length, nz / length] : null
 }
 
 // Only geometry near the walker is queried every frame. The margin covers
@@ -51,9 +83,11 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     const dz = Math.abs(box.s) * box.hw + Math.abs(box.c) * box.hd
     add(box, box.x - dx, box.z - dz, box.x + dx, box.z + dz)
   }
-  for (const ring of footprints) {
+  for (const footprint of footprints) {
+    const solid = Array.isArray(footprint) ? { ring: footprint, base: groundLevel, top: Infinity } : footprint
+    const { ring } = solid
     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
-    add({ ring, base: groundLevel, top: Infinity },
+    add(solid,
       Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs))
   }
   const signedArea = outline.reduce((area, [x, z], i) => {
@@ -65,32 +99,33 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     const length = Math.hypot(bx - x, bz - z)
     return { x, z, nx: (z - bz) / length, nz: (bx - x) / length }
   })
-  const inside = (x, z, radius) =>
-    boundary.every(edge => (x - edge.x) * edge.nx + (z - edge.z) * edge.nz >= radius)
   const near = (x, z) => cells.get(key(x, z)) ?? []
 
-  function floorAt(x, z, ceiling) {
+  function floorAt(x, z, ceiling, stepsOnly = false) {
     let height = groundLevel
     for (const solid of near(x, z)) {
-      if (solid.surface && solid.mesh?.visible !== false && solid.top > height &&
-        solid.top <= ceiling && hitsBox(solid, x, z, 0.07)) height = solid.top
+      if ((!stepsOnly || solid.surface) && solid.mesh?.visible !== false && solid.top > height &&
+        solid.top <= ceiling && hitsSolid(solid, x, z, footRadius)) height = solid.top
     }
     return height
   }
 
-  function clear(x, y, z, radius = footRadius, height = bodyHeight, stepCeiling = y) {
-    if (!inside(x, z, radius) || y < groundLevel - epsilon) return false
+  function obstructionAt(x, y, z, radius, height) {
+    const edge = boundary.find(edge => (x - edge.x) * edge.nx + (z - edge.z) * edge.nz < radius)
+    if (edge) return edge
     for (const solid of near(x, z)) {
       if (solid.mesh?.visible === false || solid.top <= y + epsilon || solid.base >= y + height) continue
-      if (solid.surface && solid.top <= stepCeiling) continue
-      if (solid.ring ? hitsRing(solid.ring, x, z, radius) : hitsBox(solid, x, z, radius)) return false
+      if (hitsSolid(solid, x, z, radius)) return solid
     }
-    return true
+  }
+
+  function clear(x, y, z, radius = footRadius, height = bodyHeight) {
+    return y >= groundLevel - epsilon && !obstructionAt(x, y, z, radius, height)
   }
 
   function spawn([x, z], maxRadius = 6) {
     const check = (px, pz) => {
-      const y = floorAt(px, pz, 0.85)
+      const y = floorAt(px, pz, 0.85, true)
       return clear(px, y, pz) ? { x: px, y, z: pz, grounded: true, velocity: 0 } : null
     }
     const start = check(x, z)
@@ -106,24 +141,51 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     return null
   }
 
+  function slide(position, dx, dz) {
+    const reach = position.y + (position.grounded ? stepHeight : epsilon)
+    for (let i = 0; i < 3 && (dx || dz); i++) {
+      const { x, y, z } = position
+      const targetY = Math.max(y, floorAt(x + dx, z + dz, reach, true))
+      let hit = obstructionAt(x + dx, targetY, z + dz, footRadius, bodyHeight)
+      if (!hit) {
+        position.x += dx
+        position.z += dz
+        position.y = targetY
+        return
+      }
+
+      // Move up to contact before projecting the remaining motion onto the obstacle.
+      let safe = 0, blocked = 1, safeY = y
+      for (let j = 0; j < 8; j++) {
+        const t = (safe + blocked) / 2, px = x + dx * t, pz = z + dz * t
+        const py = Math.max(y, floorAt(px, pz, reach, true))
+        const contact = obstructionAt(px, py, pz, footRadius, bodyHeight)
+        if (contact) {
+          blocked = t
+          hit = contact
+        } else {
+          safe = t
+          safeY = py
+        }
+      }
+      position.x += dx * safe
+      position.z += dz * safe
+      position.y = safeY
+      const normal = contactNormal(hit, position.x, position.z)
+      if (!normal) return
+      const [nx, nz] = normal, inward = dx * nx + dz * nz
+      if (inward >= 0) return
+      dx = (dx - inward * nx) * (1 - safe)
+      dz = (dz - inward * nz) * (1 - safe)
+    }
+  }
+
   function advance(position, dx, dz, dt, hop) {
     if (hop && position.grounded) {
       position.velocity = 4
       position.grounded = false
     }
-    const reach = position.y + (position.grounded ? stepHeight : epsilon)
-    const move = (x, z) => {
-      const y = Math.max(position.y, floorAt(x, z, reach))
-      if (!clear(x, y, z, footRadius, bodyHeight, reach)) return false
-      position.x = x
-      position.y = y
-      position.z = z
-      return true
-    }
-    if ((dx || dz) && !move(position.x + dx, position.z + dz)) {
-      if (dx) move(position.x + dx, position.z)
-      if (dz) move(position.x, position.z + dz)
-    }
+    if (dx || dz) slide(position, dx, dz)
 
     const floor = floorAt(position.x, position.z, position.y + epsilon)
     if (!position.grounded || position.y > floor + epsilon) {
@@ -153,7 +215,7 @@ export function walkSpaceFromScene(outline, meshes, context, blockB) {
       const e = matrix.elements
       const extY = (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) / 2
       const base = e[13] - extY, top = e[13] + extY
-      if (base > 7.5 || top <= groundLevel + 0.02) continue
+      if (top <= groundLevel + 0.02) continue
       const yaw = Math.atan2(e[8], e[10])
       const c = Math.cos(yaw), s = Math.sin(yaw)
       const hw = [0, 4, 8].reduce((sum, n) => sum + Math.abs(c * e[n] - s * e[n + 2]), 0) / 2
@@ -161,18 +223,21 @@ export function walkSpaceFromScene(outline, meshes, context, blockB) {
       const level = Math.abs(e[1]) + Math.abs(e[9]) < 0.06
       const hasFooting = hw >= 0.12 && hd >= 0.12
       const surface = level && hasFooting && layer !== 'trees' && shape !== 'bush'
-      // Painted lines and shallow paving seams are flush with the walking surface.
+      // Paving patterns and painted markings share the underlying slab's height.
       if ((layer === 'terrain' && (!surface || top - base < 0.02)) ||
-        (level && !hasFooting && top < 0.35 && top - base < 0.04)) continue
-      boxes.push({ x: e[12], z: e[14], c, s, hw, hd, base, top, surface, mesh })
+        (level && !hasFooting && top < 0.45 && top - base < 0.04)) continue
+      const circular = level && (shape === 'cylinder' || shape === 'round') && Math.abs(hw - hd) < 0.001
+      boxes.push({ x: e[12], z: e[14], c, s, hw, hd, base, top, surface, circular, mesh })
     }
   }
   // Block B's curved terrace is an extruded outline, unlike the slab boxes.
   const c = Math.cos(blockB.rotation), s = Math.sin(blockB.rotation)
-  const { outer, inner, sweeps } = terraceBands[0]
-  const terrace = [...terraceArc(outer, sweeps[0]), ...terraceArc(inner, sweeps[0]).reverse()]
-    .map(([x, z]) => [blockB.x + c * x + s * z, blockB.z - s * x + c * z])
-  return createWalkSpace(outline, boxes, [...context, terrace])
+  const terrace = terraceBands.flatMap(({ outer, inner, sweeps, bottom, top }) => sweeps.map(sweep => ({
+    ring: [...terraceArc(outer, sweep), ...terraceArc(inner, sweep).reverse()]
+      .map(([x, z]) => [blockB.x + c * x + s * z, blockB.z - s * x + c * z]),
+    base: bottom, top, surface: true,
+  })))
+  return createWalkSpace(outline, boxes, [...context, ...terrace])
 }
 
 export function walkDelta(yaw, forward, side, distance) {

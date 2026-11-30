@@ -53,7 +53,8 @@ function walkEntry(place, points) {
     const alongSide = Math.abs(x) > Math.abs(z)
     const nx = alongSide ? c * Math.sign(x) : s * Math.sign(z)
     const nz = alongSide ? -s * Math.sign(x) : c * Math.sign(z)
-    return { point: [origin[0] + 10 * nx, origin[1] + 10 * nz], yaw: Math.atan2(-nx, nz) }
+    const offset = length ? THREE.MathUtils.clamp(length, 6, 10) : 10
+    return { point: [origin[0] + offset * nx, origin[1] + offset * nz], yaw: Math.atan2(-nx, nz) }
   }
   const t = length ? Math.min(1, 8 / length) : 0
   const point = [origin[0] + dx * t, origin[1] + dz * t]
@@ -193,10 +194,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
     if(walking.active){
-      if(!dirty && (t-previous<1000/30-1 || (reducedMotion.matches && !walking.moving)))return
-      const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.12)
+      if(!dirty && reducedMotion.matches && !walking.moving){previous=t;return}
+      if(!dirty && t-previous<1000/30-1)return
+      const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
       walking.update(dt)
-      if(!reducedMotion.matches)actors.update(dt)
+      if(!reducedMotion.matches)actors.update(Math.min(dt,.12))
       previous=t;dirty=false
       renderer.render(world,walking.camera)
       return
@@ -303,7 +305,6 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     model:world,
     walking,
     startWalk({placeId='gate', point, yaw, points}={}){
-      if(walking.active)return false
       cancelGroundPick()
       const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
       if(!walking.start(start.point,start.yaw,point?2.5:9))return false
