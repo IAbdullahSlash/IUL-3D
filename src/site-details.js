@@ -102,6 +102,7 @@ export function twinLamp(k, x, z, yaw = 0) {
     k.box(x + ox * 0.75, 8.78, z + oz * 0.75, 1.5, 0.09, 0.09, pole, yaw, 0, side * 0.18)
     k.box(x + ox * 1.55, 8.86, z + oz * 1.55, 0.72, 0.2, 0.34, '#5d6762', yaw)
     k.box(x + ox * 1.55, 8.74, z + oz * 1.55, 0.6, 0.06, 0.26, '#efe5bf', yaw)
+    k.light?.(x + ox * 1.55, 8.67, z + oz * 1.55, 'street')
   }
 }
 
@@ -212,6 +213,7 @@ function floodlightMast(k, x, z, tx, tz) {
   const grey = '#8b918d', top = 21
   k.cylinder(x, 0.4, z, 0.9, 0.8, 0.9, '#b4b2a6')
   k.cylinder(x, top / 2, z, 0.34, top, 0.34, grey)
+  k.light?.(x + s * 9, top + 1.9, z + c * 9, 'flood')
   // Service platform with a rail just under the lamp bank.
   k.box(x, top - 0.2, z, 3.6, 0.12, 1.4, '#6d7470', yaw)
   k.box(x + s * 0.7, top + 0.35, z + c * 0.7, 3.6, 0.05, 0.05, grey, yaw)
@@ -220,7 +222,9 @@ function floodlightMast(k, x, z, tx, tz) {
   for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) {
     const u = (q - 1.5) * 0.82, v = (r - 1.5) * 0.7
     const lx = hx + c * u + s * (0.14 + v * 0.276), lz = hz - s * u + c * (0.14 + v * 0.276)
-    k.box(lx, top + 1.9 + v * 0.96, lz, 0.62, 0.52, 0.12, '#efe9cd', yaw, 0.28)
+    const ly = top + 1.9 + v * 0.96
+    k.box(lx, ly, lz, 0.62, 0.52, 0.12, '#efe9cd', yaw, 0.28)
+    k.light?.(lx + s * .1, ly, lz + c * .1, 'floodLens')
   }
 }
 
@@ -486,6 +490,7 @@ export function lantern(k, x, z) {
   k.cylinder(x, 0.3, z, 0.42, 0.6, 0.42, '#2f3331')
   k.cylinder(x, 1.9, z, 0.13, 3.0, 0.13, '#2f3331')
   k.box(x, 3.45, z, 0.42, 0.55, 0.42, '#e8dfb8')
+  k.light?.(x, 3.16, z, 'lantern')
   k.part('cone', x, 3.85, z, 0.62, 0.3, 0.62, '#2f3331', Math.PI / 4)
   k.cylinder(x, 4.05, z, 0.05, 0.2, 0.05, '#2f3331')
 }

@@ -285,6 +285,7 @@ export function createWalkingView({
     camera,findSpawn,placeWalker,
     get interior() { return interior },
     get paused() { return paused },
+    get riding() { return cycling && !interior },
     setPaused(value) {
       paused = value
       if (paused) releaseInput()

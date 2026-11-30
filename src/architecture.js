@@ -185,6 +185,8 @@ function canteen(k,p) {
   k.cylinder(x+fx,.25,z+fz,.45,.5,.45,'#a8a69a')
   k.cylinder(x+fx,3.0,z+fz,.16,6,.16,'#6f7672')
   box(fx,6.05,fz,.9,.12,.12,'#6f7672')
+  k.light?.(x+fx+.35,5.96,z+fz,'street')
+  k.light?.(x+L.northDoor.x,3.29,z-d/2+.35,'building')
   box(fx,4.05,fz+.75,.06,.36,1.5,'#26386e')
   box(fx-.75,3.6,fz,1.5,.36,.06,'#26386e')
   box(fx,2.35,fz+.3,.04,1.5,.55,'#e8b92e')
@@ -446,6 +448,7 @@ function twinLampAt(k,x,z,yaw){
   for(const side of [-1,1]){
     k.box(x+c*side*.75,8.78,z-s*side*.75,1.5,.09,.09,'#7c837d',yaw,0,side*.18)
     k.box(x+c*side*1.55,8.86,z-s*side*1.55,.72,.2,.34,'#5d6762',yaw)
+    k.light?.(x+c*side*1.55,8.67,z-s*side*1.55,'street')
   }
 }
 

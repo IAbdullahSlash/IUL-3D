@@ -430,6 +430,10 @@ export function buildLibrary(b, p, kit) {
   const { w, d, deck, bodyDepth, bodyZ, auditorium, skylight, entrance } = libraryLayout
   const body = b.at(0, bodyZ)
   atrium(body, w - 1.47, bodyDepth - 1.47, deck, kit)
+  const galleryEdge = (bodyDepth - 1.47) / 4 - 1
+  for (const side of [-1, 1]) for (const x of [-4.37, 0, 4.37])
+    kit.light?.(p.x + x, deck / 5 - .09, p.z + bodyZ + side * galleryEdge, 'building')
+  kit.light?.(p.x + entrance[0], 3.44, p.z + d / 2 + .73, 'building')
   for (const [i, [face, span]] of edges(body, w, bodyDepth).entries()) {
     if (i === 0) continue
     libraryElevation(face, span, deck)

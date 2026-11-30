@@ -172,6 +172,7 @@ export function modelKit(scene, onTextureLoad) {
   const batches = new Map()
   const meshes = []
   const ownerMeshes = []
+  const lightFixtures = []
   let placeTransform = null
   let owner = null
   let layer = 'terrain'
@@ -191,6 +192,15 @@ export function modelKit(scene, onTextureLoad) {
     transform.scale.set(w, h, d)
     transform.updateMatrix()
     batches.get(key).instances.push([transform.matrix.clone(), color, owner])
+  }
+  function light(x, y, z, kind) {
+    if (placeTransform) {
+      const p = placeTransform, dx = x - p.x, dz = z - p.z
+      const c = Math.cos(p.rotation), s = Math.sin(p.rotation)
+      x = p.x + c * dx + s * dz
+      z = p.z - s * dx + c * dz
+    }
+    lightFixtures.push({ x, y, z, kind })
   }
   const box = (...args) => part('box', ...args)
   const cylinder = (...args) => part('cylinder', ...args)
@@ -234,7 +244,7 @@ export function modelKit(scene, onTextureLoad) {
     panelMaterial.dispose(); panelMap.dispose(); leafMaterial.dispose()
     concreteMaterial.dispose(); concreteMap.dispose()
   }
-  return {box,part,cylinder,strip,oval,finish,meshes,ownerMeshes,dispose,
+  return {box,part,cylinder,strip,oval,finish,meshes,ownerMeshes,light,lightFixtures,dispose,
     transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value}}
 }
 

@@ -12,6 +12,8 @@ import {walkSpaceFromScene} from './walk-space.js'
 import {createWalkingView} from './walking.js'
 import {createWalkSignposts} from './walk-signposts.js'
 import {walkedFraction} from './walk-guidance.js'
+import {createWalkAtmosphere} from './walk-atmosphere.js'
+import {createWalkAudio} from './walk-audio.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -123,7 +125,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let view='3d', selected=null, modeZoom=1, frame=0, previous=0, width=1,height=1
   let mapWidth=0,mapHeight=0
   let movement=null,route=null,routeEnabled=true,buildingView=null
-  const mapBackground=world.background, mapFog=world.fog
+  const atmosphere=createWalkAtmosphere({world,renderer,sun,hemi,siteCenter,siteRadius,
+    fixtures:kit.lightFixtures,invalidate:markDirty})
+  const walkAudio=createWalkAudio(paths,byId.get('cafeteria'))
   const walkSigns=createWalkSignposts(world,places)
   let walkDestination=null, walkFlight=null, activeCover=null
   const walkCovers=kit.meshes.filter(mesh=>mesh.userData.walkCover)
@@ -135,8 +139,6 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     for(const mesh of walkCovers)mesh.layers.set(key && mesh.userData.walkCover===key ? 1 : 0)
     dirty=true
   }
-  const walkBackground=new THREE.Color('#d6e6e9')
-  const walkFog=new THREE.Fog(walkBackground,115,385)
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   const walking=createWalkingView({
     canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,
@@ -144,6 +146,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     createAvatar:()=>createWalkAvatar(world),reducedMotion,
   })
   reducedMotion.addEventListener('change',markDirty)
+  const onVisibility=()=>{if(document.hidden)walkAudio.silence();else markDirty()}
+  document.addEventListener('visibilitychange',onVisibility)
   const center=new THREE.Vector3()
   const pose=(target,yaw,pitch,zoom,near=camera.near)=>{
     controls.target.copy(target)
@@ -228,6 +232,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           flyCamera.position.y+=flight.height*arc
           flyLook.lerpVectors(flight.lookFrom,flight.lookTo,smooth)
           flyCamera.lookAt(flyLook)
+          atmosphere.update(flyCamera.position,true)
           renderer.render(world,flyCamera)
           previous=t
           return
@@ -235,6 +240,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       }
       if(!dirty && reducedMotion.matches && !walking.moving){
         if(!walking.paused)onWalkPosition(walking.pose,t)
+        if(walking.paused)walkAudio.silence()
+        else walkAudio.update(walking.pose,walking.interior,walking.riding)
         previous=t
         return
       }
@@ -244,8 +251,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       const walkPose=walking.pose
       if(!walking.paused){
         onWalkPosition(walkPose,t)
+        walkAudio.update(walkPose,walking.interior,walking.riding)
         if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
       }
+      if(walking.paused)walkAudio.silence()
+      atmosphere.update(walkPose)
       updateWalkSigns(walkPose)
       syncCover(walking.interior)
       previous=t;dirty=false
@@ -422,6 +432,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const {point,yaw}=walkEntry(place)
     const spawn=walking.findSpawn(point,9)
     if(!spawn)return false
+    walkAudio.silence()
     const {x,y,z}=spawn
     const camera=walking.camera
     const from=camera.position.clone()
@@ -456,18 +467,21 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   return {
     model:world,
     walking,jumpWalk,
+    setWalkHour(hour){atmosphere.setHour(hour,walking.pose)},
+    setWalkSound(enabled){return walkAudio.setEnabled(enabled)},
     setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points}={}){
       cancelGroundPick()
       const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
       if(!walking.start(start.point,start.yaw,point?2.5:9))return false
+      walkAudio.silence()
       if(movement){
         const {target,yaw,pitch,zoom,near}=movement
         movement=null
         pose(target,yaw,pitch,zoom,near)
       }
       controls.enabled=false
-      world.background=walkBackground;world.fog=walkFog
+      atmosphere.start(walking.pose)
       groundRoute(true)
       syncCover(walking.interior)
       updateWalkSigns(walking.pose)
@@ -481,7 +495,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       walkSigns.hide()
       setWalkTurn(null)
       controls.enabled=true
-      world.background=mapBackground;world.fog=mapFog
+      walkAudio.silence()
+      atmosphere.stop()
       groundRoute(false)
       report()
     },
@@ -563,6 +578,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       cancelAnimationFrame(frame);ro.disconnect()
       cancelGroundPick()
       reducedMotion.removeEventListener('change',markDirty)
+      document.removeEventListener('visibilitychange',onVisibility)
+      walkAudio.dispose();atmosphere.dispose()
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
       renderer.domElement.removeEventListener('dblclick',walkAt)

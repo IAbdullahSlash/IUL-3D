@@ -41,6 +41,8 @@ Use **Return to path** to recover your last position on the route. **Settings** 
 
 **Jump to…** takes you to another campus entrance with a short fly-over. With reduced motion enabled, the jump is immediate. Inside the library, auditorium, and OPD, the camera moves closer and overhead covers are hidden where they would obscure the interior.
 
+The **Atmosphere** controls in **Walk settings** let you choose the time of day. Street lamps, floodlights, and building lights come on at dusk. **Campus sounds** are off by default. Turn them on for quiet ambience, the canteen crowd, and footsteps that change with the surface.
+
 | Control | Desktop | Touch |
 | --- | --- | --- |
 | Move | **WASD** or the up and down arrows | Joystick |

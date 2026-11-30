@@ -12,6 +12,7 @@ import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
 import { drawWalkMinimap } from './walk-minimap.js'
+import { defaultWalkHour } from './walk-atmosphere.js'
 
 const $ = (selector) => document.querySelector(selector)
 const esc = (value) =>
@@ -222,6 +223,13 @@ $('#app').innerHTML = `<header class="topbar">
     <label class="walk-option"><input id="walk-invert-look" type="checkbox"> Invert vertical look</label>
     <label class="walk-option"><input id="walk-comfort" type="checkbox"> Comfort view <small>Narrower field of view and steady camera</small></label>
     <label>Movement speed <select id="walk-pace"><option value="0.75">Leisurely</option><option value="1" selected>Standard</option><option value="1.2">Brisk</option></select></label>
+    <fieldset class="walk-atmosphere-settings">
+      <legend>Atmosphere</legend>
+      <label for="walk-hour">Time of day <output id="walk-hour-label" for="walk-hour">13:30</output></label>
+      <input id="walk-hour" type="range" min="0" max="23.75" step=".25" value="${defaultWalkHour}" aria-valuetext="13:30">
+      <label class="walk-option"><input id="walk-sound" type="checkbox"> Campus sounds <small>Ambience, crowds and footsteps</small></label>
+      <p id="walk-sound-status" class="walk-modal-note" role="status" hidden></p>
+    </fieldset>
   </div>
 </dialog>
 <dialog id="walk-landmark-dialog" aria-labelledby="walk-landmark-title">
@@ -1136,8 +1144,23 @@ document.addEventListener('change', (ev) => {
     else scene?.setLayer(key, layers[key])
   }
 })
-document.addEventListener('input', (ev) => {
-  if (walkSettingsDialog.contains(ev.target)) updateWalkSettings()
+document.addEventListener('input', async (ev) => {
+  if (ev.target.id === 'walk-hour') {
+    const time = Number(ev.target.value)
+    const minutes = Math.round(time * 60)
+    const reading = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+    ev.target.setAttribute('aria-valuetext', reading)
+    $('#walk-hour-label').value = reading
+    scene.setWalkHour(time)
+  } else if (ev.target.id === 'walk-sound') {
+    const status = $('#walk-sound-status')
+    status.hidden = true
+    if (!await scene.setWalkSound(ev.target.checked) && ev.target.checked) {
+      ev.target.checked = false
+      status.textContent = 'Sound could not start in this browser.'
+      status.hidden = false
+    }
+  } else if (walkSettingsDialog.contains(ev.target)) updateWalkSettings()
   if (ev.target.id === 'search') {
     state.query = ev.target.value
     results()

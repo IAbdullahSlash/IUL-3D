@@ -1547,3 +1547,29 @@ dialog::backdrop {
   color: #51685e;
   font-weight: 400;
 }
+
+.walk-atmosphere-settings {
+  margin: 18px 0 0;
+  padding: 10px 12px 0;
+  border: 1px solid #cbd7cf;
+  border-radius: 8px;
+}
+.walk-atmosphere-settings legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.walk-atmosphere-settings > label:first-of-type {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 650;
+}
+#walk-hour-label {
+  font: 12px var(--mono);
+  color: #325c4a;
+}
+#walk-hour {
+  margin: 9px 0 3px;
+}

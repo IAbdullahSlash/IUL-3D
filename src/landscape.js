@@ -91,6 +91,7 @@ function lamp(k,x,z){
   k.box(x+.38,5.31,z,.89,.11,.14,'#687365')
   k.box(x+.82,5.26,z,.68,.23,.38,'#59665b')
   k.box(x+.82,5.13,z,.57,.08,.30,'#e2dfc1')
+  k.light?.(x+.82,5.06,z,'street')
 }
 function lawnPalm(k,x,z,height,phase) {
   k.layer('trees')

@@ -390,7 +390,7 @@ function opdInteriors(b, main, wing, kit) {
   kit.walkCover(null)
 }
 
-export function buildOutpatient(b, kit) {
+export function buildOutpatient(b, kit, p) {
   const { main, wing, core, front, entrance, atrium } = outpatientLayout
   const fh = (main.h - 0.24) / main.levels
   const S = atrium.ring
@@ -430,6 +430,10 @@ export function buildOutpatient(b, kit) {
   const porch = b.at(entrance[0], front - 0.03, Math.PI)
   porch.box(0, 0.12, 2, 20.2, 0.20, 5.4, '#bcae9b')
   coveredEntrance(porch, 15.2, 3.2, 3.74, '#9c7166', 0.23, false)
+  for (const offset of [-4, 4]) {
+    kit.light?.(p.x + entrance[0] + offset, 3.72, p.z + front - 1.5, 'building')
+    kit.light?.(p.x + atrium.x + offset, 3.8, p.z + atrium.z - atrium.ring + .45, 'building')
+  }
   for (const sd of [-1, 1]) {
     porch.box(sd * 2.25, 1.55, 0.35, 0.05, 2.6, 1.0, '#c9d6d6', sd * 0.9)
     porch.box(sd * 2.6, 1.55, 0.0, 0.12, 2.7, 0.12, '#a4b8b7')
