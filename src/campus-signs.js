@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
 import { Font } from 'three/addons/loaders/FontLoader.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
-import { canteenLayout, gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
+import { canteenLayout, gymLayout, gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDPortico, blockDYaw } from './block-d-layout.js'
 import { adminLayout } from './admin-block.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
-import { trussHall } from './site-details.js'
+import { sportsBoard, trussHall } from './site-details.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
@@ -232,6 +232,24 @@ export function addCampusSigns(world, places) {
     for (const s of [-1, 1]) {
       board('cafeteria', 'CANTEEN ▸', fx + s * 0.04, 4.05, fz + 0.75, 1.4, 0.3, '#ffffff', '#26386e', s * Math.PI / 2)
       board('cafeteria', 'WORKSHOP', fx - 0.75, 3.6, fz + s * 0.04, 1.4, 0.3, '#ffffff', '#26386e', s > 0 ? 0 : Math.PI)
+    }
+  }
+  {
+    // Sports Academy games board on the ground: white on navy, one game per line.
+    const x = sportsBoard.x - 0.04
+    board('ground', 'INTEGRAL UNIVERSITY SPORTS ACADEMY', x, 2.86, sportsBoard.z, 2.0, 0.14, '#ffffff', '#1f2f63', -Math.PI / 2)
+    ;['CRICKET', 'FOOTBALL', 'ATHLETICS', 'VOLLEYBALL', 'BASKETBALL', 'LAWN TENNIS'].forEach((game, i) =>
+      board('ground', game, x, 2.62 - i * 0.27, sportsBoard.z, 2.0, 0.23, '#ffffff', '#24398a', -Math.PI / 2))
+  }
+  {
+    // University Gymnasium boards (2023 campus tour).
+    const gym = byId.get('gym')
+    if (gym) {
+      const ex = gym.w / 2 - gymLayout.entryW / 2, sx = -gymLayout.entryW / 2
+      const [by, bh] = gymLayout.band
+      board('gym', 'INTEGRAL UNIVERSITY SPORTS ACADEMY (I.U.S.A)', ex, 4.0, gym.d / 2 + 0.88, 3.5, 0.16, '#ffffff', '#26365f')
+      board('gym', 'UNIVERSITY GYMNASIUM', ex, 3.55, gym.d / 2 + 0.88, 3.3, 0.42, '#2b4a8f', '#f6f6f2')
+      board('gym', 'UNIVERSITY GYMNASIUM', sx, by + bh * 0.42, gym.d / 2 + 0.14, 4.4, 0.42, '#2b4a8f', '#f4f4f0')
     }
   }
   {

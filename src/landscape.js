@@ -4,7 +4,7 @@ import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import { hostelLawn } from './hostel-layouts.js'
 import {randomSequence} from './model-kit.js'
-import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, gazebo, inTrussHall, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, brickPavers, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
+import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, gazebo, inTrussHall, sportsBoard, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, brickPavers, checkerAvenue, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -263,7 +263,7 @@ function insidePolygon(x,z,polygon){
 export function landscape(k,scene,places,paths) {
   const rand=randomSequence(71532),segments=[]
   const pathTop=p=>p.kind==='external'?.196:p.name==='Main avenue'?.178:p.kind!=='walk'?.17:.155
-  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:p.width/2,kind:p.kind,top:pathTop(p),name:p.name})))
+  const modeled=paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,half:(p.segmentWidths?.[i]??p.width)/2,kind:p.kind,top:pathTop(p),name:p.name})))
   // The academic core's own drives and walks, excluding Kursi Road and the hostel lanes.
   const residentialLanes=/^(Hostel road|Hall road|Girls hostel road|Hostel east lane|East gate road)$|Hostel|Hall 4|Barrel/
   const coreSegments=modeled.filter(s=>s.kind!=='external'&&!residentialLanes.test(s.name))
@@ -305,6 +305,11 @@ export function landscape(k,scene,places,paths) {
   }
   const groundPlace=places.find(p=>p.id==='ground')
   const hallAt=(x,z,r=0)=>groundPlace?inTrussHall(...localPoint(x,z,groundPlace),r):false
+  const nearBoard=(x,z,r=0)=>{
+    if(!groundPlace)return false
+    const [u,v]=localPoint(x,z,groundPlace)
+    return Math.hypot(u-sportsBoard.x,v-sportsBoard.z)<3.5+r
+  }
   // Splits a segment into the runs that lie outside the hall footprint.
   const underHall=(a,b)=>{
     const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.5)), runs=[]
@@ -327,15 +332,18 @@ export function landscape(k,scene,places,paths) {
     for(let j=0;j<p.points.length-1;j++){
       const a=p.points[j],b=p.points[j+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])
       if(!len)continue
+      const W=p.segmentWidths?.[j]??p.width
+      // The OPD stretch of North drive is the checkerboard avenue in the 2024 tour.
+      const avenue=p.name==='North drive'&&W>p.width
       k.layer('terrain')
-      k.strip(...a,...b,p.width+(road?2.2:.65),.09,'#cbc8ae')
-      k.strip(...a,...b,p.width,top,color)
-      k.cylinder(a[0],top-jointHeight/2-.006,a[1],p.width,jointHeight,p.width,color)
+      k.strip(...a,...b,W+(road?2.2:.65),.09,'#cbc8ae')
+      k.strip(...a,...b,W,top,avenue?'#d3cdc0':color)
+      k.cylinder(a[0],top-jointHeight/2-.006,a[1],W,jointHeight,W,color)
       const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
       if(promenade) {
         // Small solar lamps line the avenue along the Block B frontage in the labeled aerial.
         for(const side of [-1,1]) {
-          const offset=side*(p.width/2+1)
+          const offset=side*(W/2+1)
           const sx=-dz*offset, sz=dx*offset
           const lx=a[0]+sx+dx*len/2, lz=a[1]+sz+dz*len/2
           if(len>26) {
@@ -348,17 +356,18 @@ export function landscape(k,scene,places,paths) {
       if(major) {
         for(let t=1;t+2.6<len;t+=7)k.strip(a[0]+dx*t,a[1]+dz*t,a[0]+dx*(t+2.6),a[1]+dz*(t+2.6),.21,.225,'#e0d9be')
         for(const side of [-1,1]) {
-          const sx=-dz*side*p.width*.46, sz=dx*side*p.width*.46
+          const sx=-dz*side*W*.46, sz=dx*side*W*.46
           k.strip(a[0]+sx,a[1]+sz,b[0]+sx,b[1]+sz,.13,.225,'#d0ccb7')
         }
       }
       // The Main avenue keeps banded red and grey pavers; walks use grey fan-pattern pavers.
-      if(promenade)brickPavers(k,a,b,p.width,top)
-      else if(!road)fanPavers(k,a,b,p.width,top)
+      if(promenade)brickPavers(k,a,b,W,top)
+      else if(avenue)checkerAvenue(k,a,b,W,top)
+      else if(!road)fanPavers(k,a,b,W,top)
       // The reels show black lanterns and a low iron railing along the park-side walk.
       const parkWalk=p.name==='Ground perimeter'
       if(parkWalk&&len>8){
-        const off=p.width/2+.7, sx=-dz*off, sz=dx*off
+        const off=W/2+.7, sx=-dz*off, sz=dx*off
         // The railing and lanterns stop where the walk passes under the truss hall.
         const cut=underHall([a[0]+sx,a[1]+sz],[b[0]+sx,b[1]+sz])
         for(const [ra,rb] of cut)ironRailing(k,ra,rb)
@@ -369,7 +378,7 @@ export function landscape(k,scene,places,paths) {
         k.layer('terrain')
       }
       if(len>17&&!parkWalk)for(let t=11;t<len-4;t+=22){
-        const xx=a[0]+dx*t-dz*(p.width/2+.94),zz=a[1]+dz*t+dx*(p.width/2+.94)
+        const xx=a[0]+dx*t-dz*(W/2+.94),zz=a[1]+dz*t+dx*(W/2+.94)
         if(places.some(pl=>nearPlace(xx,zz,pl,0)))continue
         if(road)twinLamp(k,xx,zz,Math.atan2(dx,dz));else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
       }
@@ -414,7 +423,7 @@ export function landscape(k,scene,places,paths) {
     const [u,v]=localPoint(x,z,adminPlace)
     return u>adminPlace.w/2-1&&u<adminPlace.w/2+26+r&&Math.abs(v)<adminPlace.d/2+r
   }
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!hallAt(x,z,r)&&!inHostelLawn(x,z,r)&&!nearGazebo(x,z,r)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!hallAt(x,z,r)&&!nearBoard(x,z,r)&&!inHostelLawn(x,z,r)&&!nearGazebo(x,z,r)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
