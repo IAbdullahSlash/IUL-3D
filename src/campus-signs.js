@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
 import { Font } from 'three/addons/loaders/FontLoader.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
-import { gateOneLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
+import { gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
@@ -193,6 +193,13 @@ export function addCampusSigns(world, places) {
       -beamDepth / 2, length * 0.94, beamHeight * 0.66, '#c7262d', Math.PI, 0.12)
     raisedLetters('gate-2', 'INTEGRAL', islandCenter, 2.86, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
     raisedLetters('gate-2', 'HOSPITAL', islandCenter, 2.2, -0.47, 3.6, 0.5, '#d12a2f', Math.PI, 0.06)
+  }
+  {
+    // Gate 3 (2026 campus reels): raised green letters across the pale beam,
+    // clear of the round emblem at the left end.
+    const { opening, pillar, beamBottom, beamHeight, beamDepth, beamZ } = gateThreeLayout
+    raisedLetters('gate-3', 'INTEGRAL UNIVERSITY', -0.45, beamBottom + beamHeight / 2,
+      beamZ - beamDepth / 2, opening + pillar * 2 - 2.2, beamHeight * 0.7, '#1f8a4c', Math.PI, 0.16)
   }
   board(
     'auditorium',

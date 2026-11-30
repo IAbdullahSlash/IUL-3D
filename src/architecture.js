@@ -182,6 +182,11 @@ export function gate(k,p) {
     k.owner(null)
     return
   }
+  if (p.id === 'gate-3') {
+    gateThree(k,p)
+    k.owner(null)
+    return
+  }
   const span=Math.max(w,11), height=Math.max(4.7,h*.8)
   for(const s of [-1,1]) {
     const tx=x+s*span*.42
@@ -380,6 +385,88 @@ function railing(box,cx,width,bottom,top,iron,gilt){
   for(let i=0;i<9;i++){
     const a=(i/8-.5)*Math.PI*.8
     box(cx+Math.sin(a)*width*.42,top+.1+Math.cos(a)*.18,0,width*.1,.04,.04,iron,0,0,-a*.4)
+  }
+}
+
+// Gate 3 from 2026 campus reels (@integral_university_, @integraltalkss): peach
+// pillars carry a pale beam with raised green INTEGRAL UNIVERSITY letters, two
+// slatted steel leaves in a brown frame with a gold lattice band and a gold
+// monogram square meet in the middle, and a peach gatehouse with a salmon arched
+// hood stands on the right as seen from the hostel road. Gate-local metres:
+// +x runs along the frontage, -z faces the hostel road.
+export const gateThreeLayout = { opening: 7.2, pillar: 0.95, beamBottom: 3.55, beamHeight: 1.05, beamDepth: 0.5, beamZ: -0.32, house: [4.4, 3.4, 4.6] }
+
+function gateThree(k,p) {
+  const {x,z}=p, L=gateThreeLayout
+  const box=(lx,y,lz,w,h,d,c,yaw=0,pitch=0,roll=0)=>k.box(x+lx,y,z+lz,w,h,d,c,yaw,pitch,roll)
+  const peach='#ebd3bd', salmon='#d79f8a', cap='#f3e3d2', frame='#5b3a32', slat='#efeee8', gold='#c9a34b'
+  const half=L.opening/2, px=half+L.pillar/2, top=L.beamBottom+L.beamHeight
+  // Worn concrete apron through the opening.
+  box(0,.1,0,L.opening+2,.12,7,'#bdb6aa')
+  // Pillars with salmon bands and stepped caps.
+  for(const s of [-1,1]){
+    const cx=s*px
+    box(cx,top/2,0,L.pillar,top,L.pillar,peach)
+    box(cx,.35,0,L.pillar+.18,.7,L.pillar+.18,salmon)
+    box(cx,top+.12,0,L.pillar+.2,.24,L.pillar+.2,cap)
+    box(cx,top+.34,0,L.pillar-.1,.2,L.pillar-.1,salmon)
+  }
+  // Beam: pale panel, dark lower edge and a round emblem at the left end.
+  // The beam sits proud of the pillar faces on the road side.
+  const bz=L.beamZ
+  box(0,L.beamBottom+L.beamHeight/2,bz,L.opening+L.pillar*2+.3,L.beamHeight,L.beamDepth,'#e3e5df')
+  box(0,L.beamBottom+.05,bz,L.opening+L.pillar*2+.34,.1,L.beamDepth+.04,'#2f4a3d')
+  box(0,top+.04,bz,L.opening+L.pillar*2+.34,.08,L.beamDepth+.04,'#2f4a3d')
+  k.cylinder(x+px+.05,L.beamBottom+L.beamHeight/2,z+bz-L.beamDepth/2-.03,.72,.06,.72,'#f4f4ef',0,Math.PI/2)
+  // Two closed leaves: slats above and below a gold lattice band.
+  for(const s of [-1,1]){
+    const cx=s*half/2, w=half-.08, h=2.75, lz=.05
+    for(const fx of [-w/2,w/2])box(cx+fx,h/2,lz,.09,h,.09,frame)
+    for(const fy of [.08,h])box(cx,fy,lz,w,.09,.09,frame)
+    for(const fy of [1.18,1.82])box(cx,fy,lz,w,.07,.08,frame)
+    for(let i=0;i<5;i++){
+      box(cx,.28+i*.18,lz,w-.1,.09,.04,slat)
+      box(cx,1.98+i*.15,lz,w-.1,.08,.04,slat)
+    }
+    box(cx,1.5,lz+.01,w-.1,.56,.02,'#3d3430')
+    for(let i=0;i<7;i++){
+      const lx=cx-w/2+(i+.5)*w/7
+      box(lx,1.5,lz+.03,.04,.62,.02,gold,0,0,.7)
+      box(lx,1.5,lz+.03,.04,.62,.02,gold,0,0,-.7)
+    }
+  }
+  // Gold monogram square across the meeting stiles.
+  box(0,1.5,-.02,.9,.9,.05,gold)
+  box(0,1.5,-.05,.62,.62,.03,'#3d3430')
+  box(0,1.5,-.07,.08,.5,.02,gold)
+  // Gatehouse on the -x side with a pedestrian doorway under a salmon arched hood.
+  const [hw,hh,hd]=L.house, hx=-(px+L.pillar/2+hw/2)
+  box(hx,hh/2,hd/2-.5,hw,hh,hd,peach)
+  box(hx,hh+.15,hd/2-.5,hw+.3,.3,hd+.3,cap)
+  box(hx,hh+.5,hd/2-.5,hw+.1,.4,hd+.1,peach)
+  box(hx,hh+.74,hd/2-.5,hw+.2,.08,hd+.2,salmon)
+  box(hx,.3,hd/2-.5,hw+.1,.6,hd+.1,salmon)
+  const door=hx+hw*.18
+  box(door,1.15,-.52,1.5,2.3,.06,'#5d4a40')
+  k.part('pointedOpening',x+door,1.5,z-.56,2.1,3.0,.2,salmon)
+  box(door,2.95,-.75,2.3,.14,.5,cap)
+  // Window bay with an arched head facing the road.
+  box(hx-hw*.28,1.75,-.52,1.0,1.1,.06,'#6f8a8c')
+  k.part('segmentOpening',x+hx-hw*.28,1.85,z-.56,1.4,1.5,.12,cap)
+  // Flag on the roof.
+  k.cylinder(x+hx+hw*.3,hh+2.2,z+hd/2-.5,.06,3.6,.06,'#d8d8d2')
+  box(hx+hw*.3+.55,hh+3.55,hd/2-.5,1.0,.22,.03,'#e6893a')
+  box(hx+hw*.3+.55,hh+3.33,hd/2-.5,1.0,.22,.03,'#f4f4ef')
+  box(hx+hw*.3+.55,hh+3.11,hd/2-.5,1.0,.22,.03,'#3f8d4a')
+  // Low peach wing wall stepping down on the far side, with potted plants.
+  const wx=px+L.pillar/2
+  box(wx+2.2,1.1,0,4.4,2.2,.35,peach)
+  box(wx+2.2,2.25,0,4.5,.12,.45,cap)
+  box(wx+5.2,.7,0,1.6,1.4,.35,peach)
+  box(wx+5.2,1.45,0,1.7,.12,.45,cap)
+  for(const ox of [.8,2.2,3.6]){
+    k.cylinder(x+wx+ox,.3,z-.6,.55,.6,.55,'#b0563a')
+    k.part('crown',x+wx+ox,.95,z-.6,.8,.85,.8,'#5f8f4d')
   }
 }
 

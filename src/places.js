@@ -115,9 +115,9 @@ export const places = [
     boysHall4.center, boysHall4.size, null, [81.005373, 26.957837], "Hostel east lane",
     "A plainer four-storey hostel block east of the domed complex, named from a public map listing.",
     boysHall4.yaw),
-  place("gate-3", "East Gate", "East Gate", "Access", "gate", "gate",
+  place("gate-3", "Gate 3 · East Gate", "Gate 3", "Access", "gate", "gate",
     [330.1, 10.5], [12, 4, 5], null, [81.0034059, 26.9579356], "East gate road",
-    "A mapped gate on the service road from the University Ground to the hostel road.",
+    "The gate between the hostel road and the University Ground has peach pillars, a pale beam with raised green INTEGRAL UNIVERSITY letters, slatted steel leaves with a gold monogram and a peach gatehouse with an arched hood.",
     -0.436),
 ];
 

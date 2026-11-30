@@ -234,7 +234,7 @@ export const buildingProfiles = {
     [reference('Laundry tag · OpenStreetMap way 1095686055', 'https://www.openstreetmap.org/way/1095686055'), satellite],
   ),
   'gate-3': profile(
-    ['East Gate', 'Hostel gate'],
+    ['Gate 3', 'East Gate', 'Hostel gate'],
     [],
     [reference('Mapped gate · OpenStreetMap node 7062592810', 'https://www.openstreetmap.org/node/7062592810')],
   ),
