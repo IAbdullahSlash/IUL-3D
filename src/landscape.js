@@ -400,7 +400,13 @@ export function landscape(k,scene,places,paths) {
     ||modeled.some(s=>s.kind!=='external'&&pointLineDist(x,z,s.a,s.b)<s.half+1.6)
     ||places.some(p=>!['ground','garden','spot'].includes(p.kind)&&nearPlace(x,z,p,1))
     ||ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly))||namedFootprints.some(poly=>insidePolygon(x,z,poly))
-  boundaryFence(k,frontage.fence,openAt)
+  // Cream piers and banner boards along the Kursi Road frontage near Gate 2.
+  const gate2=places.find(p=>p.id==='gate-2'), kursi=paths.find(p=>p.kind==='external')
+  const nearRoad=(x,z)=>Math.min(...kursi.points.slice(1).map((b,i)=>pointLineDist(x,z,kursi.points[i],b)))
+  boundaryFence(k,frontage.fence,openAt,{
+    cream:(x,z)=>!!gate2&&Math.hypot(x-gate2.x,z-gate2.z)<75,
+    roadward:(x,z,nx,nz)=>nearRoad(x+nx,z+nz)<nearRoad(x-nx,z-nz)?1:-1,
+  })
   k.layer('terrain')
   for(let i=1;i<frontage.walk.length;i++)k.strip(...frontage.walk[i-1],...frontage.walk[i],2.2,.12,'#c9c3b2',.1)
   const bayLine=parkingBayLine()

@@ -322,8 +322,13 @@ export function groundSports(k, p) {
  * ("Aerial View of University", Integral University YouTube channel).
  * `line` is a polyline; bays that `blocked(x, z)` rejects are left open.
  */
-export function boundaryFence(k, line, blocked = () => false) {
+// Near Gate 2 a 2023 campus tour (YouTube `dRlxa5ThldA`, 0:06-0:44) shows taller
+// cream piers with stepped caps on a cream plinth, and white banner boards for the
+// hospital and university hung on the railing's road face every few bays.
+export function boundaryFence(k, line, blocked = () => false, { cream = () => false, roadward = null } = {}) {
   const bay = 3.4, iron = '#2f3b36'
+  let bannerCount = 0
+  const banners = [['#ffffff', '#c7262d'], ['#ffffff', '#1f3a8a'], ['#f4f1e6', '#7a3a33'], ['#ffffff', '#2f8a4c']]
   k.layer('furniture')
   for (let j = 1; j < line.length; j++) {
     const a = line[j - 1], b = line[j]
@@ -335,8 +340,9 @@ export function boundaryFence(k, line, blocked = () => false) {
       const t = (i + 0.5) * bay + (len - count * bay) / 2
       const x = a[0] + ux * t, z = a[1] + uz * t
       if (blocked(x, z) || blocked(x - ux * bay / 2, z - uz * bay / 2) || blocked(x + ux * bay / 2, z + uz * bay / 2)) continue
-      k.box(x, 0.32, z, 0.38, 0.64, bay, '#ecebe4', yaw)
-      k.box(x, 0.66, z, 0.44, 0.06, bay, '#d9d7cf', yaw)
+      const warm = cream(x, z)
+      k.box(x, 0.32, z, 0.38, 0.64, bay, warm ? '#e4d9bf' : '#ecebe4', yaw)
+      k.box(x, 0.66, z, 0.44, 0.06, bay, warm ? '#d3c6a8' : '#d9d7cf', yaw)
       for (const y of [0.95, 2.0]) k.box(x, y, z, 0.05, 0.05, bay - 0.5, iron, yaw)
       const bars = 13
       for (let n = 0; n < bars; n++) {
@@ -345,9 +351,26 @@ export function boundaryFence(k, line, blocked = () => false) {
         k.box(x + ux * o * (bay - 0.6), 2.15, z + uz * o * (bay - 0.6), 0.07, 0.16, 0.07, iron, yaw, 0, Math.PI / 4)
       }
       const px = x - ux * bay / 2, pz = z - uz * bay / 2
-      k.box(px, 1.15, pz, 0.55, 2.3, 0.55, '#f3f2ec', yaw)
-      k.box(px, 2.36, pz, 0.68, 0.14, 0.68, '#e3e1d9', yaw)
-      k.box(px, 2.5, pz, 0.42, 0.14, 0.42, '#f3f2ec', yaw)
+      if (warm) {
+        k.box(px, 1.35, pz, 0.62, 2.7, 0.62, '#e8dec6', yaw)
+        k.box(px, 0.35, pz, 0.72, 0.7, 0.72, '#d6c9ab', yaw)
+        k.box(px, 2.78, pz, 0.78, 0.16, 0.78, '#d9ccb0', yaw)
+        k.box(px, 2.94, pz, 0.6, 0.16, 0.6, '#ece3cd', yaw)
+        k.box(px, 3.08, pz, 0.4, 0.12, 0.4, '#d9ccb0', yaw)
+        // A banner board hangs on the road face of every third bay.
+        if (roadward && bannerCount++ % 3 === 1) {
+          const sd = roadward(x, z, -uz, ux), [bg, ink] = banners[Math.floor(bannerCount / 3) % banners.length]
+          const bx = x - uz * sd * 0.12, bz = z + ux * sd * 0.12
+          k.box(bx, 1.45, bz, 0.04, 0.95, bay - 0.9, bg, yaw)
+          k.box(bx - uz * sd * 0.03, 1.72, bz + ux * sd * 0.03, 0.03, 0.26, bay - 1.3, ink, yaw)
+          k.box(bx - uz * sd * 0.03, 1.32, bz + ux * sd * 0.03, 0.03, 0.12, bay - 1.6, ink, yaw)
+          k.box(bx - uz * sd * 0.03, 1.12, bz + ux * sd * 0.03, 0.03, 0.08, bay - 1.9, '#9aa3a8', yaw)
+        }
+      } else {
+        k.box(px, 1.15, pz, 0.55, 2.3, 0.55, '#f3f2ec', yaw)
+        k.box(px, 2.36, pz, 0.68, 0.14, 0.68, '#e3e1d9', yaw)
+        k.box(px, 2.5, pz, 0.42, 0.14, 0.42, '#f3f2ec', yaw)
+      }
     }
   }
 }
