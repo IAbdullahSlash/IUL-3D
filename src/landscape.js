@@ -4,7 +4,7 @@ import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import { hostelLawn } from './hostel-layouts.js'
 import {randomSequence} from './model-kit.js'
-import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, gazebo, inTrussHall, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
+import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, gazebo, inTrussHall, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, brickPavers, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -319,8 +319,8 @@ export function landscape(k,scene,places,paths) {
   for(const p of paths){
     const road=p.kind!=='walk', major=p.kind==='external'
     const promenade=p.name==='Main avenue'
-    // Walks are grey interlocking pavers in the reels; the Main avenue keeps its rose paving.
-    const color=major?'#747e79':promenade?'#bb8f83':road?'#a4a699':'#a5aba8'
+    // Walks are grey fan pavers in the reels; the Main avenue is mauve-grey brick.
+    const color=major?'#747e79':promenade?'#a99590':road?'#a4a699':'#a2aaa8'
     // Keep the roads and their rounded joints at distinct levels where they overlap.
     const top=major?.196:promenade?.178:road?.17:.155
     const jointHeight=road?.102:.063
@@ -333,12 +333,10 @@ export function landscape(k,scene,places,paths) {
       k.cylinder(a[0],top-jointHeight/2-.006,a[1],p.width,jointHeight,p.width,color)
       const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
       if(promenade) {
-        // Rose paving, stone edging and a line of small solar lamps are visible
-        // along the Block B frontage in the labeled aerial.
+        // Small solar lamps line the avenue along the Block B frontage in the labeled aerial.
         for(const side of [-1,1]) {
           const offset=side*(p.width/2+1)
           const sx=-dz*offset, sz=dx*offset
-          k.strip(a[0]+sx,a[1]+sz,b[0]+sx,b[1]+sz,1.4,.22,'#ca9d8d',.12)
           const lx=a[0]+sx+dx*len/2, lz=a[1]+sz+dz*len/2
           if(len>26) {
             lamp(k,lx,lz)
@@ -355,7 +353,7 @@ export function landscape(k,scene,places,paths) {
         }
       }
       // The Main avenue keeps banded red and grey pavers; walks use grey fan-pattern pavers.
-      if(promenade)pavedBands(k,a,b,p.width,top)
+      if(promenade)brickPavers(k,a,b,p.width,top)
       else if(!road)fanPavers(k,a,b,p.width,top)
       // The reels show black lanterns and a low iron railing along the park-side walk.
       const parkWalk=p.name==='Ground perimeter'

@@ -33,7 +33,7 @@ export function stripedCurbs(k, segments, blocked = () => false) {
         const x = s.a[0] + ux * t - uz * side * off, z = s.a[1] + uz * t + ux * side * off
         if (segments.some(o => o !== s && o.kind !== 'context' && pointLineDist(x, z, o.a, o.b) < o.half + 0.25)) continue
         if (blocked(x, z)) continue
-        k.box(x, s.top + 0.12, z, 0.3, 0.3, block - 0.04, i % 2 ? curbWhite : curbBlue, yaw)
+        k.box(x, s.top + 0.17, z, 0.34, 0.4, block - 0.04, i % 2 ? curbWhite : curbBlue, yaw)
       }
     }
   }
@@ -49,6 +49,23 @@ export function pavedBands(k, a, b, width, top) {
     const run = Math.min(pitch, len - t)
     k.box(a[0] + ux * (t + run / 2), top + 0.006, a[1] + uz * (t + run / 2), width - 0.1, 0.014, run, '#b4685c', yaw)
   }
+}
+
+/**
+ * Brick-paved avenue as in the 2026 campus reels: small mauve-grey bricks laid
+ * across the avenue, read here as fine joint lines, with a darker soldier
+ * course along each edge against the striped kerb.
+ */
+export function brickPavers(k, a, b, width, top) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+  if (len < 1) return
+  const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz)
+  for (const side of [-1, 1]) {
+    const off = side * (width / 2 - 0.18)
+    k.box(a[0] + ux * len / 2 - uz * off, top + 0.004, a[1] + uz * len / 2 + ux * off, 0.32, 0.01, len, '#8c7772', yaw)
+  }
+  for (let t = 0.25; t < len - 0.1; t += 0.5)
+    k.box(a[0] + ux * t, top + 0.005, a[1] + uz * t, width - 0.7, 0.008, 0.035, '#9a8680', yaw)
 }
 
 /** Twin-arm sodium street light, arms perpendicular to the road it serves. */
@@ -372,13 +389,17 @@ export function fanPavers(k, a, b, width, top) {
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
   if (len < 2) return
   const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz)
-  const cols = Math.max(1, Math.floor(width / 1.2))
-  for (let t = 0.6; t < len - 0.3; t += 1.2) {
+  // Grey scallop (fan) pavers as in the reels: one arc per cell, opening along the walk.
+  const cell = 1.2, cols = Math.max(1, Math.floor(width / cell)), r = 0.52
+  for (let t = cell / 2; t < len - 0.3; t += cell) {
     for (let c = 0; c < cols; c++) {
       const off = (c + 0.5 - cols / 2) * width / cols
-      const x = a[0] + ux * t - uz * off, z = a[1] + uz * t + ux * off
-      for (const [r, tone] of [[0.55, '#8f9796'], [0.32, '#9ba2a0']])
-        k.box(x, top + 0.006, z, r * 2 * 0.9, 0.01, 0.07, tone, yaw + Math.PI / 2)
+      const cx = a[0] + ux * (t - r * 0.5) - uz * off, cz = a[1] + uz * (t - r * 0.5) + ux * off
+      for (const ang of [-0.9, 0, 0.9]) {
+        const along = Math.cos(ang) * r, across = Math.sin(ang) * r
+        k.box(cx + ux * along - uz * across, top + 0.006, cz + uz * along + ux * across,
+          0.05, 0.01, 0.48, '#8d9593', yaw + Math.PI / 2 + ang)
+      }
     }
   }
 }

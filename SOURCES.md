@@ -219,7 +219,7 @@ An older reel frame shows the same elevation in teal with an ACADEMIC BLOCK I bo
 The 2026 reels (Instagram, @integralitesx and @integralunilko_official) show the campus walks and drives at eye level:
 
 - Drives have grey surfaces with blue-and-white striped curbs. Clipped box hedges run behind the curbs in long runs with gaps.
-- Footpaths through the lawns are grey interlocking pavers laid in a fan pattern. The Main avenue keeps the rose paving seen in the labelled aerial.
+- Footpaths through the lawns are grey interlocking pavers laid in a fan (scallop) pattern. The Main avenue is paved in small mauve-grey bricks laid across it, with a darker edge course against tall blue-and-white striped kerbs, as in the 2026 avenue reels; the brick joints are drawn as fine lines rather than individual bricks.
 - The park-side walk along University Ground has black ornamental lanterns on posts and a low black iron railing.
 
 The model adds hedges along the academic-core drives, the fan-pattern pavers on walks, and the lanterns and railing on the Ground perimeter walk. Hedge run lengths, lantern spacing and the paver pattern scale are estimated.
