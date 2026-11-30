@@ -162,7 +162,8 @@ export function walkSpaceFromScene(outline, meshes, context, blockB) {
       const hasFooting = hw >= 0.12 && hd >= 0.12
       const surface = level && hasFooting && layer !== 'trees' && shape !== 'bush'
       // Painted lines and shallow paving seams are flush with the walking surface.
-      if ((layer === 'terrain' && !surface) || (level && !hasFooting && top < 0.35 && top - base < 0.04)) continue
+      if ((layer === 'terrain' && (!surface || top - base < 0.02)) ||
+        (level && !hasFooting && top < 0.35 && top - base < 0.04)) continue
       boxes.push({ x: e[12], z: e[14], c, s, hw, hd, base, top, surface, mesh })
     }
   }

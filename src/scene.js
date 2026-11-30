@@ -39,8 +39,13 @@ function walkEntry(place, points) {
     const dx = place.x - origin[0], dz = place.z - origin[1]
     return { point: [origin[0] + 0.25 * dx, origin[1] + 0.25 * dz], yaw: Math.atan2(dx, -dz) }
   }
+  const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`)
+  const front = approach?.points[0] ?? origin
+  const dx = front[0] - origin[0], dz = front[1] - origin[1]
+  const length = Math.hypot(dx, dz)
   const facade = facadeViews[place.id]
-  if (facade || place.id === 'architecture') {
+  // A short approach starts on its pavement, inside the roadside curb.
+  if ((facade || place.id === 'architecture') && (length >= 6 || !approach)) {
     const building = byId.get(place.id === 'architecture' ? 'block-e' : (facade.building ?? place.id))
     const c = Math.cos(building.rotation), s = Math.sin(building.rotation)
     const dx = origin[0] - building.x, dz = origin[1] - building.z
@@ -50,10 +55,6 @@ function walkEntry(place, points) {
     const nz = alongSide ? -s * Math.sign(x) : c * Math.sign(z)
     return { point: [origin[0] + 10 * nx, origin[1] + 10 * nz], yaw: Math.atan2(-nx, nz) }
   }
-  const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`)
-  const front = approach?.points[0] ?? origin
-  const dx = front[0] - origin[0], dz = front[1] - origin[1]
-  const length = Math.hypot(dx, dz)
   const t = length ? Math.min(1, 8 / length) : 0
   const point = [origin[0] + dx * t, origin[1] + dz * t]
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }

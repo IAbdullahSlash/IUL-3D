@@ -257,8 +257,10 @@ export function buildBlockE(b) {
   roofEdge(bFront, span, deck)
   // Red-paved forecourt edged with a blue-and-white striped kerb and potted palms.
   bFront.box(0, 0.109, 4.2, 30, 0.19, 9.8, '#b8644f')
-  for (let i = 0; i < 20; i++)
-    bFront.box(-14.25 + i * 1.5, 0.27, 9.1, 1.5, 0.22, 0.32, i % 2 ? '#3f74b0' : '#eeeee8')
+  for (let i = 0; i < 20; i++) {
+    const x = -14.25 + i * 1.5
+    if (Math.abs(x) > 1.5) bFront.box(x, 0.27, 9.1, 1.5, 0.22, 0.32, i % 2 ? '#3f74b0' : '#eeeee8')
+  }
   for (const x of [-9.5, -4.6, 4.6, 9.5]) {
     bFront.cylinder(x, 0.5, 2.6, 0.62, 0.62, 0.62, '#a8462f')
     bFront.part('crown', x, 1.25, 2.6, 1.1, 1.1, 1.1, '#5e8f4c')

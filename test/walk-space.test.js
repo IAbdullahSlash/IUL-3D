@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three'
+import { gate } from '../src/architecture.js'
 import { createWalkSpace, footRadius, walkDelta, walkSpaceFromScene } from '../src/walk-space.js'
 
 const bounds = [[-20, -20], [20, -20], [20, 20], [-20, 20]]
@@ -35,6 +36,21 @@ test('walking slides along obstacles and stays inside the modeled campus', () =>
   assert.ok(position.z > 2)
   move(space, position, -0.15, 0, 150)
   assert.ok(position.x >= -20 + footRadius && position.x < -19)
+})
+
+test('the detailed Gate 3 leaves leave the path through the gate clear', () => {
+  const boxes = []
+  gate({
+    layer() {}, owner() {}, cylinder() {}, part() {},
+    box(x, y, z, w, h, d, color, yaw = 0) {
+      boxes.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw: w / 2, hd: d / 2,
+        base: y - h / 2, top: y + h / 2, surface: w >= 0.24 && d >= 0.24 })
+    },
+  }, { id: 'gate-3', x: 0, z: 0 })
+  const space = createWalkSpace(bounds, boxes)
+  const position = space.spawn([0, -5.5], 0)
+  move(space, position, 0, 0.075, 150)
+  assert.ok(position.z > 5)
 })
 
 test('a hop returns to the surface and can clear a shallow curb', () => {

@@ -486,27 +486,30 @@ function gateThree(k,p) {
   box(0,L.beamBottom+.05,bz,L.opening+L.pillar*2+.34,.1,L.beamDepth+.04,'#2f4a3d')
   box(0,top+.04,bz,L.opening+L.pillar*2+.34,.08,L.beamDepth+.04,'#2f4a3d')
   k.cylinder(x+px+.05,L.beamBottom+L.beamHeight/2,z+bz-L.beamDepth/2-.03,.72,.06,.72,'#f4f4ef',0,Math.PI/2)
-  // Two closed leaves: slats above and below a gold lattice band.
+  // Swing the slatted leaves inward so the road remains walkable in the atlas.
   for(const s of [-1,1]){
-    const cx=s*half/2, w=half-.08, h=2.75, lz=.05
-    for(const fx of [-w/2,w/2])box(cx+fx,h/2,lz,.09,h,.09,frame)
-    for(const fy of [.08,h])box(cx,fy,lz,w,.09,.09,frame)
-    for(const fy of [1.18,1.82])box(cx,fy,lz,w,.07,.08,frame)
+    const w=half-.08, h=2.75
+    const leaf=(lx,y,lz,bw,bh,bd,color,roll=0)=>box(s*(half+lz),y,half/2-s*lx,bw,bh,bd,color,s*Math.PI/2,0,roll)
+    for(const fx of [-w/2,w/2])leaf(fx,h/2,0,.09,h,.09,frame)
+    for(const fy of [.08,h])leaf(0,fy,0,w,.09,.09,frame)
+    for(const fy of [1.18,1.82])leaf(0,fy,0,w,.07,.08,frame)
     for(let i=0;i<5;i++){
-      box(cx,.28+i*.18,lz,w-.1,.09,.04,slat)
-      box(cx,1.98+i*.15,lz,w-.1,.08,.04,slat)
+      leaf(0,.28+i*.18,0,w-.1,.09,.04,slat)
+      leaf(0,1.98+i*.15,0,w-.1,.08,.04,slat)
     }
-    box(cx,1.5,lz+.01,w-.1,.56,.02,'#3d3430')
+    leaf(0,1.5,.01,w-.1,.56,.02,'#3d3430')
     for(let i=0;i<7;i++){
-      const lx=cx-w/2+(i+.5)*w/7
-      box(lx,1.5,lz+.03,.04,.62,.02,gold,0,0,.7)
-      box(lx,1.5,lz+.03,.04,.62,.02,gold,0,0,-.7)
+      const lx=-w/2+(i+.5)*w/7
+      leaf(lx,1.5,.03,.04,.62,.02,gold,.7)
+      leaf(lx,1.5,.03,.04,.62,.02,gold,-.7)
+    }
+    if(s<0){
+      const tip=w/2-.5
+      leaf(tip,1.5,-.07,.9,.9,.05,gold)
+      leaf(tip,1.5,-.1,.62,.62,.03,'#3d3430')
+      leaf(tip,1.5,-.12,.08,.5,.02,gold)
     }
   }
-  // Gold monogram square across the meeting stiles.
-  box(0,1.5,-.02,.9,.9,.05,gold)
-  box(0,1.5,-.05,.62,.62,.03,'#3d3430')
-  box(0,1.5,-.07,.08,.5,.02,gold)
   // Gatehouse on the -x side with a pedestrian doorway under a salmon arched hood.
   const [hw,hh,hd]=L.house, hx=-(px+L.pillar/2+hw/2)
   box(hx,hh/2,hd/2-.5,hw,hh,hd,peach)
