@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
 import { Font } from 'three/addons/loaders/FontLoader.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
-import { gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
+import { canteenLayout, gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
@@ -200,6 +200,15 @@ export function addCampusSigns(world, places) {
     const { opening, pillar, beamBottom, beamHeight, beamDepth, beamZ } = gateThreeLayout
     raisedLetters('gate-3', 'INTEGRAL UNIVERSITY', -0.45, beamBottom + beamHeight / 2,
       beamZ - beamDepth / 2, opening + pillar * 2 - 2.2, beamHeight * 0.7, '#1f8a4c', Math.PI, 0.16)
+  }
+  {
+    // Central Canteen board (2026 campus reels): white letters on navy over the door.
+    const cafe = byId.get('cafeteria')
+    if (cafe) {
+      const bx = cafe.w / 2 + 0.13
+      board('cafeteria', 'INTEGRAL UNIVERSITY', bx, 3.24, canteenLayout.door, 2.3, 0.42, '#ffffff', '#1e2e5c', Math.PI / 2)
+      board('cafeteria', 'CENTRAL CANTEEN', bx, 2.78, canteenLayout.door, 2.3, 0.36, '#ffffff', '#1e2e5c', Math.PI / 2)
+    }
   }
   board(
     'auditorium',

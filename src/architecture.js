@@ -103,6 +103,68 @@ function glassFront(k,x,z,w,d,h) {
   k.box(x,h+1.01,z+d/2+.3,width+.78,.34,1.8,trim)
 }
 
+// Central Canteen from 2026 campus reels (@integral_university_): a single-storey
+// pavilion with a white dado, green-tinted glazing in aluminium frames, a blue
+// ribbed fascia under a curved blue metal roof, and a navy INTEGRAL UNIVERSITY
+// CENTRAL CANTEEN board over open glass doors and red-tiled steps flanked by
+// potted conifers. Canteen-local +x faces Block D; the door side is interpreted.
+// The door sits north of the 9 m annex (footprint 63a72316) at the south-east corner.
+export const canteenLayout = { eaves: 4.15, rise: 1.85, door: -6, dado: 1.0 }
+
+function canteen(k,p) {
+  const {x,z,w,d}=p, L=canteenLayout
+  const box=(lx,y,lz,bw,bh,bd,c,yaw=0)=>k.box(x+lx,y,z+lz,bw,bh,bd,c,yaw)
+  const white='#eeefea', alu='#c9cfcd', glassUp='#72ab98', glassLow='#adc3bd', blue='#3b7dbf'
+  box(0,.06,0,w+3,.12,d+3,'#c4beb1')
+  box(0,L.eaves/2,0,w-.6,L.eaves,d-.6,'#d9dcd6')
+  // Perimeter: dado, glass bays and fascia on all four sides.
+  const faces=[[w/2,0,Math.PI/2,d],[-w/2,0,-Math.PI/2,d],[0,d/2,0,w],[0,-d/2,Math.PI,w]]
+  for(const [fx,fz,yaw,span] of faces){
+    const c=Math.cos(yaw), s=Math.sin(yaw)
+    const at=(u,y,v,bw,bh,bd,col)=>box(fx+c*u+s*v,y,fz-s*u+c*v,bw,bh,bd,col,yaw)
+    at(0,L.dado/2,-.02,span,L.dado,.24,white)
+    at(0,L.dado+.03,.08,span+.05,.06,.1,'#9ea5a3')
+    const bays=Math.max(2,Math.round(span/2.25)), bay=span/bays
+    for(let i=0;i<bays;i++){
+      const u=-span/2+(i+.5)*bay
+      if(yaw===Math.PI/2&&Math.abs(-u-L.door)<bay*.9)continue
+      at(u,2.5,-.12,bay-.1,1.4,.05,glassUp)
+      at(u,1.45,-.12,bay-.1,.75,.05,glassLow)
+    }
+    for(let i=0;i<=bays;i++)at(-span/2+i*bay,(L.dado+3.3)/2,-.04,.09,3.3-L.dado,.1,alu)
+    for(const y of [1.86,3.25])at(0,y,-.04,span,.07,.1,alu)
+    // Blue ribbed fascia.
+    at(0,(3.3+L.eaves)/2,.02,span+.3,L.eaves-3.3,.12,blue)
+    const ribs=Math.round(span/.45)
+    for(let i=0;i<=ribs;i++)at(-span/2-.15+i*(span+.3)/ribs,(3.3+L.eaves)/2,.1,.06,L.eaves-3.3,.05,'#2f6aa6')
+  }
+  // Curved blue metal roof across the short span, with seams down the length.
+  k.part('vault',x,L.eaves,z,w+.5,L.rise*2,d+.5,blue)
+  const seams=Math.round(d/2.4)
+  for(let i=0;i<=seams;i++)k.part('vault',x,L.eaves+.04,z-d/2-.2+i*(d+.4)/seams,w+.62,L.rise*2+.1,.1,'#5b95cc')
+  // Entrance on the +x side: navy board, open glass doors, red steps and potted conifers.
+  const ex=w/2, ez=L.door
+  box(ex+.08,3.0,ez,.08,1.05,2.6,'#1e2e5c',0)
+  box(ex-.05,1.6,ez,.06,2.2,2.4,'#384a4e')
+  for(const sd of [-1,1]){
+    box(ex+.5,1.55,ez+sd*1.55,.9,2.1,.05,glassLow,sd*0.35)
+    box(ex+.5,1.55,ez+sd*1.55,.95,2.15,.02,alu,sd*0.35)
+  }
+  for(let i=0;i<3;i++){
+    const h=L.dado-.2-i*.28
+    if(h<=0)continue
+    box(ex+.45+i*.45,h/2,ez,.5,h,3.6,'#b4473d')
+    box(ex+.66+i*.45,h,ez,.08,.03,3.62,'#f2f1ea')
+  }
+  for(const sd of [-1,1]){
+    k.cylinder(x+ex+.9,.35,z+ez+sd*2.6,.75,.7,.75,'#c0392b')
+    k.part('cone',x+ex+.9,1.55,z+ez+sd*2.6,.95,2.2,.95,'#35663f')
+  }
+  // Red interlocking pavers along the entrance side.
+  box(ex+3.2,.13,0,4.2,.04,d+2,'#b05a4a')
+  for(let i=0;i<Math.round(d/1.2);i++)box(ex+3.2,.155,-d/2+i*1.2,4.2,.01,.06,'#994b3e')
+}
+
 export function academicBuilding(k,p,index) {
   const {x,z,w,d,h}=p
   const rnd=randomSequence(913+index*1237), v=index%5
@@ -126,11 +188,7 @@ export function academicBuilding(k,p,index) {
   }
   k.box(x,.01,z,w+3,.24,d+3,'#c9c0aa')
   if(p.id==='cafeteria'){
-    style.body='#d4d4bc';style.floors=1
-    wing(k,x,z,w,d,h*.68,style,rnd)
-    k.part('vault',x,h*.70,z,w+1,w*.38,d+1.4,'#78b1c5')
-    for(let i=0;i<6;i++)k.part('vault',x,h*.70+.07,z-d*.46+i*d*.18,w+1.1,w*.382,.12,'#9abccb')
-    for(const s of [-1,1])k.box(x+s*w*.49,h*.47,z,.32,.26,d,'#739d99')
+    canteen(k,p)
     k.owner(null);return
   }
   const shape=/courtyard|quadrangle/.test(text)?'court':/u-shape|u-wing/.test(text)?'u':/l-shape|l-wing/.test(text)?'l':null

@@ -61,7 +61,7 @@ export const places = [
     "Overture Maps lists the Faculty of Architecture, Planning and Design at the east end of Block E. Directions use the block's field-side entrance."),
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
-    "The long, blue-roofed canteen sits between the lawn and Academic Block D."),
+    "The single-storey canteen between the lawn and Academic Block D has green-tinted glazing over a white dado under a curved blue metal roof. A navy INTEGRAL UNIVERSITY CENTRAL CANTEEN board hangs over glass doors and red steps on the Block D side."),
   place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
     [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
     "White walls with green trim, pointed arched windows and a curved two-storey glazed entrance face the Campus Lawn. The building houses university administration and the campus masjid."),
