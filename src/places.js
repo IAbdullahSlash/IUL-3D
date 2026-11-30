@@ -74,7 +74,7 @@ export const places = [
     laundryLayout.yaw),
   place("opd", "OPD Building", "Outpatient Dept.", "Amenities", "hospital", "clinical",
     [77, 20], outpatientLayout.size, "d1185b45-fda1-479d-bb49-18e5de997f01", [81.000833, 26.957721], "North drive",
-    "The outpatient building sits between Block F and the medical campus drive. The model uses the mapped footprint and an estimated covered entrance on the drive side."),
+    "The outpatient building sits between Block F and the medical campus drive. Its entrance opens into a long lobby of glass-fronted consultation rooms and a round atrium of white columns and galleries under a glass dome; the atrium section shows it, and walk mode can enter it."),
   place("hospital", "Integral Hospital · Block H", "Integral Hospital", "Amenities", "hospital", "clinical",
     [241, 16], hospitalLayout.size, "6d3217c1-0813-4f19-8f37-b3341ec96eaf", [81.002097, 26.958187], "Hospital approach",
     "Stepped ward wings flank the glazed tower and red-trimmed external stairs. Red IIMS&R lettering spans the west roof. On the west, a low annex with an octagonal pavilion faces a red-brick forecourt, parking and a circular garden. The east frontage includes signs for Emergency and the Blood Bank."),

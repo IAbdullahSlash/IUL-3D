@@ -270,20 +270,164 @@ export function buildMedical(b) {
   letterBoard(door.at(5.2, 0.3), 2.4)
 }
 
+// A floor tier with perimeter walls instead of a solid mass, so an interior can
+// show through. gaps[i] = [x0, x1, height?] opens edge i (edges() order).
+function shellTier(b, w, d, bottom, h, colors, pitch = 3.72, gaps = {}) {
+  const { wall, stripe, frame, glass } = colors
+  const t = 0.45
+  if (bottom === 0.24) b.box(0, 0.118, 0, w + 0.16, 0.236, d + 0.16, '#aeaa9f')
+  for (const [i, [facade, span]] of edges(b, w, d).entries()) {
+    const gap = gaps[i]
+    const inGap = x => gap && x > gap[0] - 0.4 && x < gap[1] + 0.4
+    const runs = gap ? [[-span / 2, gap[0]], [gap[1], span / 2]] : [[-span / 2, span / 2]]
+    for (const [a, c] of runs) if (c - a > 0.05) facade.box((a + c) / 2, bottom + h / 2, -t / 2, c - a, h, t, wall)
+    if (gap?.[2]) facade.box((gap[0] + gap[1]) / 2, bottom + gap[2] + (h - gap[2]) / 2, -t / 2, gap[1] - gap[0], h - gap[2], t, wall)
+    const count = Math.max(2, Math.round((span - 1.1) / pitch))
+    const bay = (span - 0.6) / count
+    for (let n = 0; n < count; n++) {
+      const x = (n + 0.5 - count / 2) * bay
+      if (!inGap(x)) windowBay(facade, x, bottom + h * 0.54, bay * 0.73, h * 0.51, 3, glass, frame)
+      if (n < count - 1 && !inGap(x + bay / 2)) facade.box(x + bay / 2, bottom + h / 2, 0.095, 0.18, h - 0.55, 0.27, wall)
+    }
+    facade.box(0, bottom + h - 0.32, 0.18, span + 0.8, 0.57, 0.48, stripe)
+    facade.box(0, bottom + h + 0.025, 0.25, span + 0.84, 0.112, 0.4, '#ded5c7')
+  }
+}
+
+// OPD interior from the 2024 campus tour: a long lobby behind the entrance with
+// glass-fronted consultation rooms, steel waiting benches and yellow signs, and
+// a round atrium of white columns and grey ornamental gallery railings rising
+// through every floor to the glass dome. Floors are cream tile with a tan runner;
+// brown granite pillars carry a yellow band.
+const opdInterior = { cream: '#eee9dc', runner: '#c79a64', partition: '#d4e0df', frost: '#eef3f2', granite: '#6b4a3d', steel: '#9aa3a6', rail: '#7d8689' }
+
+function waitingBench(b, x, z, yaw, seats = 4) {
+  const { steel } = opdInterior
+  const c = Math.cos(yaw), s = Math.sin(yaw), len = seats * 0.6
+  b.box(x, 0.68, z, len, 0.06, 0.48, '#c9cdcd', yaw)
+  b.box(x - s * 0.24, 0.98, z - c * 0.24, len, 0.5, 0.05, '#c9cdcd', yaw)
+  b.box(x, 0.48, z, len - 0.2, 0.06, 0.1, steel, yaw)
+  for (const e of [-1, 1]) b.box(x + c * e * (len / 2 - 0.1), 0.45, z - s * e * (len / 2 - 0.1), 0.06, 0.5, 0.4, steel, yaw)
+}
+
+// Glass room fronts along a wall face (face local +z points into the corridor).
+function glassFronts(face, span, floor, roomW = 3.6) {
+  const { partition, frost, granite } = opdInterior
+  const n = Math.max(1, Math.floor(span / roomW))
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5 - n / 2) * span / n
+    face.box(x, floor + 1.35, 0.06, span / n - 0.5, 2.7, 0.05, partition)
+    face.box(x, floor + 1.2, 0.09, span / n - 0.5, 0.5, 0.02, frost)
+    face.box(x - span / n / 2, floor + 1.5, 0.12, 0.5, 3.0, 0.24, granite)
+    face.box(x - span / n / 2, floor + 1.25, 0.25, 0.52, 0.12, 0.02, '#e3b82d')
+  }
+}
+
+function opdInteriors(b, main, wing) {
+  const { atrium } = outpatientLayout, { cream, runner, rail, granite } = opdInterior
+  const fh = (main.h - 0.24) / main.levels
+  const ax = atrium.x, az = atrium.z, S = atrium.ring, V = atrium.void
+  // Solid rooms fill the main block around the atrium square.
+  const t = 0.45, x0 = main.x - main.w / 2 + t, x1 = main.x + main.w / 2 - t
+  const z0 = main.z - main.d / 2 + t, z1 = main.z + main.d / 2 - t, fill = '#ece9e1'
+  const fills = [[x0, ax - S, z0, z1], [ax + S, x1, z0, z1], [ax - S, ax + S, az + S, z1]]
+  for (const [a, c, e, f] of fills) b.box((a + c) / 2, (0.24 + main.h) / 2, (e + f) / 2, c - a, main.h - 0.24, f - e, fill)
+  // Hall floor and the tan runner from the lobby to the centre.
+  b.box(ax, 0.25, az, 2 * S, 0.03, 2 * S, cream)
+  b.box(ax, 0.268, az - S / 2, 2.4, 0.01, S, runner)
+  b.part('round', ax, 0.27, az, 4.2, 0.01, 4.2, runner)
+  b.part('round', ax, 0.274, az, 3.2, 0.01, 3.2, cream)
+  // Galleries on each upper floor: a 16-sided ring slab with corner fills.
+  const N = 16, rm = (V + S) / 2, chord = 2 * S * Math.tan(Math.PI / N)
+  for (let f = 1; f < main.levels; f++) {
+    const y = 0.24 + f * fh
+    for (let i = 0; i < N; i++) {
+      const a = (i + 0.5) * 2 * Math.PI / N, sx = Math.sin(a), sz = Math.cos(a)
+      b.box(ax + sx * rm, y - 0.18, az + sz * rm, chord, 0.36, S - V, '#f2efe8', a)
+      b.box(ax + sx * (V + 0.02), y - 0.1, az + sz * (V + 0.02), 2 * V * Math.tan(Math.PI / N) + 0.05, 0.5, 0.06, '#e2ddd2', a)
+      // Grey ornamental railing at the void edge.
+      const rx = ax + sx * (V + 0.15), rz = az + sz * (V + 0.15), rw = 2 * (V + 0.15) * Math.tan(Math.PI / N)
+      b.box(rx, y + 1.0, rz, rw, 0.07, 0.07, rail, a)
+      b.box(rx, y + 0.12, rz, rw, 0.05, 0.05, rail, a)
+      for (const d of [-1, 1]) b.box(rx, y + 0.56, rz, rw * 0.98, 0.04, 0.03, rail, a, 0, d * 0.52)
+    }
+    for (const cx of [-1, 1]) for (const cz of [-1, 1])
+      b.box(ax + cx * (S - 1.3), y - 0.18, az + cz * (S - 1.3), 2.6, 0.36, 2.6, '#f2efe8')
+  }
+  // White columns ring the void on every floor; granite pillars by the lobby.
+  for (let f = 0; f < main.levels; f++) {
+    const y = 0.24 + f * fh
+    for (let i = 0; i < 12; i++) {
+      const a = (i + 0.5) * Math.PI / 6
+      b.part('round', ax + Math.sin(a) * (V + 0.55), y + (fh - 0.36) / 2, az + Math.cos(a) * (V + 0.55), 0.7, fh - 0.36, 0.7, '#f7f5ef')
+    }
+  }
+  for (const sx of [-1, 1]) {
+    b.box(ax + sx * (S - 1.0), 0.24 + (fh - 0.36) / 2, az - S + 1.0, 0.9, fh - 0.36, 0.9, granite)
+    b.box(ax + sx * (S - 1.0), 1.6, az - S + 1.0, 0.94, 0.14, 0.94, '#e3b82d')
+  }
+  // Glass rooms on the atrium faces of the fill, every floor.
+  for (let f = 0; f < main.levels; f++) {
+    const y = 0.24 + f * fh + (f ? 0.02 : 0.04)
+    glassFronts(b.at(ax - S, az, Math.PI / 2), 2 * S - 1, y)
+    glassFronts(b.at(ax + S, az, -Math.PI / 2), 2 * S - 1, y)
+    glassFronts(b.at(ax, az + S, Math.PI), 2 * S - 1, y)
+  }
+  // Waiting benches and a help desk on the hall floor.
+  for (const [x, z, yaw] of [[-4.2, -2.6, 0], [4.2, -2.6, 0], [-6.4, 2.5, Math.PI / 2], [6.4, 2.5, -Math.PI / 2], [0, 5.9, Math.PI]])
+    waitingBench(b, ax + x, az + z, yaw, 5)
+  b.box(ax + 5.4, 0.55, az - 5.6, 3.2, 1.0, 0.8, '#8a5a3c')
+  b.box(ax + 5.4, 1.07, az - 5.6, 3.4, 0.06, 1.0, '#d8cbb0')
+  // Lobby along the wing: cream floor, runner, glass rooms on the back wall, benches.
+  const wz0 = wing.z - wing.d / 2 + t, wz1 = wing.z + wing.d / 2 - t, wx0 = wing.x - wing.w / 2 + t, wx1 = wing.x + wing.w / 2 - t
+  b.box(wing.x, 0.25, wing.z, wing.w - 2 * t, 0.03, wing.d - 2 * t, cream)
+  b.box(wing.x, 0.268, wing.z, wing.w - 3, 0.01, 1.4, runner)
+  for (const [a, c] of [[wx0, ax - S], [ax + S, wx1]]) glassFronts(b.at((a + c) / 2, wz1, Math.PI), c - a - 0.4, 0.27)
+  for (let x = wx0 + 3; x < wx1 - 3; x += 6.5) if (Math.abs(x - outpatientLayout.entrance[0]) > 4) waitingBench(b, x, wz0 + 0.45, 0, 4)
+  // Skylight under the dome, seen from the atrium floor.
+  b.part('round', ax, main.h + 0.25, az, 2 * V + 0.4, 0.05, 2 * V + 0.4, '#bcd3d8')
+}
+
 export function buildOutpatient(b) {
-  const { main, wing, core, front, entrance } = outpatientLayout
-  rectangularWard(b, main, granite, 3.96)
-  rectangularWard(b, wing, outpatientColors, 3.75)
-  // A ribbed glass dome lights the central hall in the aerial.
-  const dome = b.at(2.6, -12.5)
+  const { main, wing, core, front, entrance, atrium } = outpatientLayout
+  const fh = (main.h - 0.24) / main.levels
+  const S = atrium.ring
+  // Main block: hollow tiers, open to the lobby across the atrium front.
+  const mt = b.at(main.x, main.z)
+  const hallGap = [-(atrium.x + S - main.x), -(atrium.x - S - main.x)]
+  for (let f = 0; f < main.levels; f++)
+    shellTier(mt, main.w, main.d, 0.24 + f * fh, fh, granite, 3.96, f ? {} : { 2: hallGap })
+  // Roof slabs around the atrium void, then the parapet.
+  const ax = atrium.x - main.x, az = atrium.z - main.z
+  const rx0 = -main.w / 2, rx1 = main.w / 2, rz0 = -main.d / 2, rz1 = main.d / 2
+  for (const [a, c, e, f] of [[rx0, ax - S, rz0, rz1], [ax + S, rx1, rz0, rz1], [ax - S, ax + S, az + S, rz1], [ax - S, ax + S, rz0, Math.max(rz0, az - S)]])
+    if (c - a > 0.2 && f - e > 0.2) roofSlab(mt.at((a + c) / 2, (e + f) / 2), c - a + 0.35, f - e + 0.35, main.h)
+  for (const [wallFace, span] of edges(mt, main.w, main.d)) roofEdge(wallFace, span, main.h, 0.65, granite.stripe, granite.coping)
+  // Wing: hollow ground floor (door on the front, opening into the atrium), solid above.
+  const wt = b.at(wing.x, wing.z), wfh = (wing.h - 0.24) / wing.levels
+  const door = entrance[0] - wing.x
+  shellTier(wt, wing.w, wing.d, 0.24, wfh, outpatientColors, 3.75, {
+    2: [-door - 2.6, -door + 2.6, 3.1],
+    0: [atrium.x - S - wing.x, atrium.x + S - wing.x],
+  })
+  for (let f = 1; f < wing.levels; f++) floorTier(wt, wing.w, wing.d, 0.24 + f * wfh, wfh, outpatientColors, 3.75)
+  wardRoof(wt, wing.w, wing.d, wing.h, outpatientColors.stripe, outpatientColors.coping)
+  opdInteriors(b, main, wing)
+  // A ribbed glass dome over the atrium.
+  const dome = b.at(atrium.x, atrium.z)
   dome.part('round', 0, main.h + 0.75, 0, 11.2, 1.5, 11.2, '#d9d3c4')
   dome.part('dome', 0, main.h + 1.5, 0, 10, 4.2, 10, '#9fb6bb')
   for (let i = 0; i < 8; i++) dome.box(0, main.h + 3.2, 0, 0.12, 3.4, 10.1, '#e7e3d8', i * Math.PI / 8, 0, 0)
   plantRoom(b, core, main.h, '#9d8679')
   for (const x of [-17.3, -8.5, 12.2, 22.2]) rooftopVent(b.at(x, 5.58), main.h)
+  // Covered entrance with its glass doors folded open.
   const porch = b.at(entrance[0], front - 0.03, Math.PI)
   porch.box(0, 0.12, 2, 20.2, 0.20, 5.4, '#bcae9b')
-  coveredEntrance(porch, 15.2, 3.2, 3.74, '#9c7166', 0.23)
+  coveredEntrance(porch, 15.2, 3.2, 3.74, '#9c7166', 0.23, false)
+  for (const sd of [-1, 1]) {
+    porch.box(sd * 2.25, 1.55, 0.35, 0.05, 2.6, 1.0, '#c9d6d6', sd * 0.9)
+    porch.box(sd * 2.6, 1.55, 0.0, 0.12, 2.7, 0.12, '#a4b8b7')
+  }
 }
 
 // Tall pointed (ogee) portal framing the main hospital entrance, as photographed.

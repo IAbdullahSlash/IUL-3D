@@ -68,6 +68,7 @@ export const facadeViews = {
   opd: {
     x: -7, z: outpatientLayout.front + 4.5, y: 9.55, yaw: Math.PI - 0.29,
     pitch: 0.30, width: 97, height: 52, keyRotation: Math.PI - 0.56,
+    atrium: { x: outpatientLayout.atrium.x, z: outpatientLayout.atrium.z, y: 8.6, yaw: Math.PI - 0.22, pitch: 0.28, width: 34, height: 27, section: 2 },
   },
   gate: { x: 0, z: 0, y: 3.8, yaw: -Math.PI + 0.1, width: 30 },
 }
@@ -240,6 +241,16 @@ export function addCampusSigns(world, places) {
     board('ground', 'INTEGRAL UNIVERSITY SPORTS ACADEMY', x, 2.86, sportsBoard.z, 2.0, 0.14, '#ffffff', '#1f2f63', -Math.PI / 2)
     ;['CRICKET', 'FOOTBALL', 'ATHLETICS', 'VOLLEYBALL', 'BASKETBALL', 'LAWN TENNIS'].forEach((game, i) =>
       board('ground', game, x, 2.62 - i * 0.27, sportsBoard.z, 2.0, 0.23, '#ffffff', '#24398a', -Math.PI / 2))
+  }
+  {
+    // OPD signs from the 2024 campus tour: a green bilingual board over the
+    // entrance and yellow department boards inside.
+    const { front, entrance, atrium, wing } = outpatientLayout
+    board('opd', 'बाह्य रोगी विभाग  O.P.D.', entrance[0], 4.35, front - 0.09, 6.4, 0.7, '#ffffff', '#1f6b3a', Math.PI)
+    const back = wing.z + wing.d / 2 - 0.45 - 0.08
+    board('opd', 'GENERAL SURGERY  OPD', -20, 2.95, back, 3.2, 0.42, '#1b1b1b', '#f2d22e', Math.PI)
+    board('opd', 'AYUSHMAN BHARAT DESK', 16, 2.95, back, 3.2, 0.42, '#1b1b1b', '#f2d22e', Math.PI)
+    board('opd', 'SUPER SPECIALITY OPD', atrium.x, 3.1, atrium.z + atrium.ring - 0.12, 4.2, 0.55, '#1b1b1b', '#f2d22e', Math.PI)
   }
   {
     // University Gymnasium boards (2023 campus tour).

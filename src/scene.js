@@ -344,7 +344,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE
       const roof=mode==='roof'
       const defaultRoof=roof && !facade.roof
-      const atrium=mode==='atrium'
+      // Buildings with their own section view (OPD) clip through it like the library.
+      const section=mode==='atrium' && facade.atrium
+      const atrium=mode==='atrium' && !section
       const target=defaultRoof ? new THREE.Vector3(p.x,p.h*.46,p.z)
         : atrium ? localPosition(p,0,11,-2) : localPosition(p,detail.x,detail.y,detail.z)
       const span=defaultRoof ? Math.max(p.w,p.d)*1.42 : atrium ? 44 : detail.width
@@ -353,7 +355,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       const zoom=Math.min(camera.right*2/span,camera.top*2/verticalSpan)
       const yaw=p.rotation+(atrium?.13:detail.yaw)
       const pitch=roof?(facade.roof?.pitch??1.21):atrium?.32:(detail.pitch??.26)
-      requestPose(target,yaw,pitch,zoom,atrium?distance-3:overviewNear)
+      requestPose(target,yaw,pitch,zoom,atrium?distance-3:section?distance-(section.section??3):overviewNear)
     },
     focus(id){
       cancelGroundPick()

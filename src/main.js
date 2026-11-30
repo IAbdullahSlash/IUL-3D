@@ -277,7 +277,7 @@ function inspectionControls(p) {
   if (facadeViews[p.id].emergency) modes.push('emergency')
   if (facadeViews[p.id].forecourt) modes.push('forecourt')
   if (p.kind !== 'gate' && p.kind !== 'spot') modes.push('roof')
-  if (p.id === 'library') modes.push('atrium')
+  if (p.id === 'library' || facadeViews[p.id].atrium) modes.push('atrium')
   return `<div class="inspection" role="group" aria-label="Building views">${modes.map((mode) => `<button aria-pressed="${state.inspection === mode}" data-inspect="${mode}">${inspectionNames[mode]}</button>`).join('')}</div>`
 }
 function directory() {
