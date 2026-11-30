@@ -41,7 +41,8 @@ function atrium(b, w, d, h) {
   b.box(0, 0.14, 0, w, 0.28, d, '#d8d5c9')
   for (const sign of [-1, 1]) {
     const wing = b.at((sign * (w - sideW)) / 2, 0)
-    wing.box(0, h / 2, 0, sideW, h, d, white)
+    if (sign > 0) eastWingShell(b.at(0, -libraryLayout.bodyZ), h, white)
+    else wing.box(0, h / 2, 0, sideW, h, d, white)
     roofSlab(wing, sideW, d, h)
     const end = b.at(0, (sign * (d - endD)) / 2)
     // The auditorium hall takes the two lower floors of the front block.
@@ -245,6 +246,117 @@ function auditoriumInterior(b) {
   }
 }
 
+// Library ground floor from a 2024 campus tour (YouTube Gr7n__xX_Xs, 21:09-24:09):
+// the entrance opens into a lobby with the Living Constitution of India display
+// and the campus scale model in a glass case; a long portrait gallery with a
+// wood-strip floor, framed portraits under carved arches and track lights runs
+// back along the east wing, and glass partitions on cream panels open into a
+// reading room of tables and white columns beside the atrium. Library-local metres.
+export const libraryGround = {
+  rise: 5.16, wingX: [12.48, 24.97], wingZ: [-24.27, 17.17],
+  corridor: [20.4, 23.8], corridorEnd: -20, reading: [-8, 8],
+  lobby: { x: [20.25, 25.2], z: [17.17, 24.4] }, door: [20.5, 23.0],
+}
+
+// The east wing's ground floor is opened into the gallery and reading room.
+function eastWingShell(b, h, white) {
+  const { rise, wingX: [wx0, wx1], wingZ: [wz0, wz1], corridor: [cx0, cx1], corridorEnd, reading: [rz0, rz1] } = libraryGround
+  const solid = (x0, x1, z0, z1, y0, y1) => b.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, white)
+  solid(wx0, wx1, wz0, wz1, rise, h)
+  solid(cx1, wx1, wz0, wz1, 0, rise)
+  solid(cx0, cx1, wz0, corridorEnd, 0, rise)
+  solid(wx0, cx0, wz0, rz0, 0, rise)
+  solid(wx0, cx0, rz1, wz1, 0, rise)
+}
+
+function portrait(b, x, z, yaw, y, w, h, i) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), fx = (d) => [x + s * d, z + c * d]
+  const tones = ['#7b6a58', '#4f5f6e', '#8a7a62', '#5c6b5a', '#6d5a5a']
+  let [px, pz] = fx(0.03)
+  b.box(px, y, pz, w + 0.16, h + 0.16, 0.05, '#2f2a26', yaw)
+  ;[px, pz] = fx(0.06)
+  b.box(px, y, pz, w - 0.1, h - 0.1, 0.02, '#f1ede2', yaw)
+  ;[px, pz] = fx(0.075)
+  b.box(px, y + 0.05, pz, w * 0.55, h * 0.6, 0.01, tones[i % tones.length], yaw)
+}
+
+function libraryGroundFloor(b) {
+  const { rise, corridor: [cx0, cx1], corridorEnd, reading: [rz0, rz1], wingX: [wx0], lobby, door } = libraryGround
+  const wood = '#8b5a36', plank = '#a8744a', cream = '#efe9dc', panel = '#e6dcc6'
+  // Portrait gallery: wood-strip floor, framed portraits, carved arches, track lights.
+  const gz0 = corridorEnd, gz1 = libraryGround.wingZ[1], gx = (cx0 + cx1) / 2, len = gz1 - gz0
+  b.box(gx, 0.3, (gz0 + gz1) / 2, cx1 - cx0, 0.03, len, '#efece4')
+  b.box(gx, 0.32, (gz0 + gz1) / 2, 1.8, 0.02, len, wood)
+  for (let z = gz0 + 0.3; z < gz1; z += 0.6) b.box(gx, 0.335, z, 1.8, 0.005, 0.03, plank)
+  let n = 0
+  for (let z = gz0 + 1.6; z < gz1 - 1; z += 2.2) {
+    portrait(b, cx1 - 0.02, z, -Math.PI / 2, 1.9, 1.0, 1.2, n++)
+    if (z < rz0 - 1 || z > rz1 + 1) portrait(b, cx0 + 0.02, z, Math.PI / 2, 1.9, 1.0, 1.2, n++)
+    // Carved arch panel above each portrait on the outer wall.
+    b.part('pointedOpening', cx1 - 0.06, 3.7, z, 1.6, 1.5, 0.08, '#f4f1e8', Math.PI / 2)
+    b.box(gx, rise - 0.08, z, 0.08, 0.08, 1.2, '#2d2f31')
+    for (const d of [-0.4, 0.4]) b.box(gx + d * 0.6, rise - 0.22, z + d, 0.14, 0.16, 0.14, '#2d2f31')
+  }
+  // Glass display cases with steel posts along the inner wall.
+  for (const z of [gz0 + 4, rz1 + 3, gz1 - 4]) {
+    b.box(cx0 + 0.6, 0.55, z, 0.8, 0.5, 1.8, '#d9d3c4')
+    b.box(cx0 + 0.6, 1.2, z, 0.82, 0.8, 1.82, '#cfdcdc')
+  }
+  // Reading room: glass on cream panels to the gallery, tables and white columns.
+  const rx = (wx0 + cx0) / 2, rw = cx0 - wx0, rl = rz1 - rz0
+  b.box(rx, 0.3, (rz0 + rz1) / 2, rw, 0.03, rl, cream)
+  for (const [a, c] of [[rz0, -1.4], [1.4, rz1]]) {
+    const zc = (a + c) / 2, l = c - a
+    b.box(cx0 - 0.05, 0.55, zc, 0.1, 0.9, l, panel)
+    b.box(cx0 - 0.05, 2.1, zc, 0.06, 2.2, l, '#cfdcdc')
+    for (let z = a; z <= c + 0.01; z += l / 3) b.box(cx0 - 0.05, 1.7, z, 0.12, 2.9, 0.1, '#c9c2b0')
+  }
+  b.box(cx0 - 0.05, 3.4, 0, 0.12, 0.3, 2.8, '#c9c2b0')
+  for (const z of [-5, 0, 5]) b.part('round', rx + 1.2, rise / 2, z, 0.6, rise, 0.6, '#f5f3ec')
+  for (const z of [-6, -3.6, 3.6, 6]) for (const x of [rx - 2.2, rx + 3.4]) {
+    b.box(x, 0.98, z, 2.4, 0.08, 1.1, '#7a4a32')
+    for (const s of [-1, 1]) b.box(x + s * 1.05, 0.62, z, 0.08, 0.64, 1.0, '#5e3c2a')
+    for (const s of [-0.7, 0, 0.7]) for (const side of [-1, 1]) {
+      b.box(x + s, 0.72, z + side * 0.8, 0.42, 0.06, 0.42, '#6a2f2f')
+      b.box(x + s, 1.0, z + side * 1.0, 0.42, 0.5, 0.06, '#6a2f2f')
+    }
+  }
+  for (const z of [rz0 + 0.4, rz1 - 0.4]) b.box(rx, 1.2, z, rw - 1, 2.2, 0.5, '#5a6560')
+  // Lobby: open floor from the entrance to the gallery, Constitution display, scale model.
+  const lx = (lobby.x[0] + lobby.x[1]) / 2, lz = (lobby.z[0] + lobby.z[1]) / 2
+  b.box(lx, 0.21, lz + 0.45, lobby.x[1] - lobby.x[0], 0.42, lobby.z[1] - lobby.z[0] + 0.9, '#e9e4d8')
+  b.box(lobby.x[1] - 0.12, rise / 2, lz, 0.24, rise, lobby.z[1] - lobby.z[0], '#f3f1e9')
+  b.box((cx1 + lobby.x[1]) / 2, rise / 2, lobby.z[0] + 0.12, lobby.x[1] - cx1, rise, 0.24, '#f3f1e9')
+  b.box(lx, rise + 0.1, lz, lobby.x[1] - lobby.x[0], 0.2, lobby.z[1] - lobby.z[0], '#f3f1e9')
+  // The Living Constitution of India: an open book on a dark wooden stand.
+  const bx = lobby.x[1] - 1.2, bz = lz - 0.6
+  b.box(bx, 1.6, bz, 0.3, 2.4, 2.2, '#4a3226')
+  b.box(bx - 0.25, 1.05, bz, 0.5, 0.9, 1.6, '#3d2a20')
+  b.box(bx - 0.45, 1.55, bz, 0.5, 0.06, 1.5, '#f6f3ea', 0, 0, -0.35)
+  b.box(bx - 0.17, 2.55, bz, 0.04, 0.32, 1.9, '#3d2a20')
+  // Campus scale model in a glass case.
+  const mx = lobby.x[0] + 0.85, mz = lobby.z[0] + 2.4
+  b.box(mx, 0.75, mz, 1.6, 0.66, 2.6, '#4b3a30')
+  b.box(mx, 1.1, mz, 1.5, 0.04, 2.5, '#b79a74')
+  for (let i = 0; i < 18; i++) b.box(mx - 0.6 + (i % 4) * 0.4, 1.17, mz - 1.0 + Math.floor(i / 4) * 0.45, 0.22, 0.1 + (i % 3) * 0.04, 0.18, '#f4f2ec')
+  b.box(mx, 1.35, mz, 1.62, 0.5, 2.62, '#cfdcdc')
+  // Reception desk by the door.
+  b.box(lobby.x[1] - 1.0, 0.95, lobby.z[1] - 2.2, 0.7, 1.05, 2.0, '#7a5038')
+  b.box(lobby.x[1] - 1.0, 1.5, lobby.z[1] - 2.2, 0.85, 0.05, 2.1, '#d8cbb0')
+}
+
+// Examination Cell entrance at the foot of the west front stair tower, from the
+// 2024 tour (21:09): a dark doorway up red steps under a navy board.
+function examinationCellDoor(face) {
+  face.box(0, 1.42, 0.02, 1.9, 2.5, 0.06, '#202526')
+  face.box(0, 2.72, 0.05, 2.3, 0.14, 0.14, '#efe9db')
+  for (const s of [-1, 1]) face.box(s * 1.05, 1.4, 0.05, 0.16, 2.6, 0.14, '#efe9db')
+  face.box(0, 3.25, 0.5, 2.6, 0.12, 1.0, '#e6e1d4')
+  for (let i = 0; i < 3; i++) face.box(0, 0.08 + i * 0.1, 0.25 + (2 - i) * 0.3, 2.4, 0.16 + i * 0.2 - i * 0.1, 0.3 + i * 0, '#a33a2e')
+  face.box(0, 0.2, 0.55, 2.4, 0.4, 1.1, '#a33a2e')
+  for (const s of [-1, 1]) face.box(s * 1.3, 0.85, 0.8, 0.05, 0.05, 1.5, '#9aa3a6', 0, 0.35)
+}
+
 function auditoriumPortal(b) {
   // The university campus film (00:31) and a 2026 reel frame (Instagram,
   // @integralunilko_official) show a white star-shaped surround with a maroon
@@ -364,9 +476,14 @@ function libraryElevation(b, span, h, options = {}) {
     rows = Array.from({ length: 5 }, (_, i) => h * (0.166 + i * 0.181)),
   } = options
   let bottom = base
-  for (const y of rows) {
+  for (const [r, y] of rows.entries()) {
     const sill = y - opening / 2
-    b.box(0, (bottom + sill) / 2, -0.34, span + 0.10, sill - bottom, 0.83, white)
+    const door = r === 0 && options.door
+    if (door) {
+      const [d0, d1, dh] = door
+      for (const [a, c] of [[-span / 2 - 0.05, d0], [d1, span / 2 + 0.05]]) b.box((a + c) / 2, (bottom + sill) / 2, -0.34, c - a, sill - bottom, 0.83, white)
+      b.box((d0 + d1) / 2, (dh + sill) / 2, -0.34, d1 - d0, sill - dh, 0.83, white)
+    } else b.box(0, (bottom + sill) / 2, -0.34, span + 0.10, sill - bottom, 0.83, white)
     let left = -span / 2
     for (const [cx, width] of bays) {
       const faceX = cx - width / 2
@@ -428,7 +545,8 @@ export function buildLibrary(b, p, kit) {
     tower.box(0, (base + bottom) / 2, 0, w - 0.29, base - bottom, d - 0.29, white)
     if (front) {
       const face = tower.at(0, d / 2)
-      for (let i = 0; i < 5; i++) {
+      if (x < 0) examinationCellDoor(face)
+      for (let i = x < 0 ? 1 : 0; i < 5; i++) {
         const y = deck * (0.135 + i * 0.183)
         face.box(0, y, 0.005, 1.32, 2.35, 0.12, '#527367')
         face.box(0, y, 0.079, 0.072, 2.33, 0.07, '#caccba')
@@ -442,8 +560,10 @@ export function buildLibrary(b, p, kit) {
 
   for (const side of [-1, 1]) {
     const flank = b.at(side * 22.15, 21.38)
-    flank.box(0, deck / 2, -0.5, 6.42, deck, 6.93, white)
-    libraryElevation(flank.at(0, 3.82), 6.99, deck, { bays: [[0, 4.42]] })
+    const lobbyBase = side > 0 ? libraryGround.rise : 0
+    flank.box(0, (deck + lobbyBase) / 2, -0.5, 6.42, deck - lobbyBase, 6.93, white)
+    const [d0, d1] = libraryGround.door
+    libraryElevation(flank.at(0, 3.82), 6.99, deck, side > 0 ? { bays: [[0, 4.42]], door: [d0 - 22.15, d1 - 22.15, 3.0] } : { bays: [[0, 4.42]] })
     roofSlab(flank, 6.88, 7.65, deck)
   }
 
@@ -473,8 +593,13 @@ export function buildLibrary(b, p, kit) {
   roofEdge(fore, 24.4, deck, 0.54, '#c4bcb2', white)
 
   const entry = b.at(entrance[0], d / 2 + 0.08)
-  entry.box(0, 1.71, 0.012, 5.45, 3.42, 0.19, white)
-  entryGlazing(entry.at(0, 0.12), 5.08, 0.42)
+  const [e0, e1] = libraryGround.door.map(x => x - entrance[0])
+  entry.box((-2.725 + e0) / 2, 1.71, 0.012, e0 + 2.725, 3.42, 0.19, white)
+  entry.box((e1 + 2.725) / 2, 1.71, 0.012, 2.725 - e1, 3.42, 0.19, white)
+  entry.box((e0 + e1) / 2, 3.21, 0.012, e1 - e0, 0.42, 0.19, white)
+  entryGlazing(entry.at((-2.54 + e0) / 2, 0.12), e0 + 2.54, 0.42)
+  for (const [x, s] of [[e0, 1], [e1, -1]]) entry.box(x + s * 0.4, 1.7, 0.6, 0.05, 2.6, 0.9, '#9fb3b3', s * 0.7)
+  libraryGroundFloor(b)
   entry.box(0, 0.21, 0.65, 5.86, 0.42, 1.48, '#c2b9a8')
   entry.box(0, 3.64, 0.73, 5.9, 0.25, 1.78, stone)
   entranceSteps(entry.at(0, 1.25), 5.88, 0.42, 2)

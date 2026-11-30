@@ -224,8 +224,11 @@ export function walkSpaceFromScene(outline, meshes, context, blockB) {
       const hasFooting = hw >= 0.12 && hd >= 0.12
       const surface = level && hasFooting && layer !== 'trees' && shape !== 'bush'
       // Paving patterns and painted markings share the underlying slab's height.
+      // Step nosings and other low trim strips (no footing, a few cm tall, below
+      // knee height) sit on walkable treads and must not block a step up.
+      const lowTrim = level && !hasFooting && top - base < 0.08 && base < groundLevel + 0.9
       if ((layer === 'terrain' && (!surface || top - base < 0.02)) ||
-        (level && !hasFooting && top < 0.45 && top - base < 0.04)) continue
+        (level && !hasFooting && top < 0.45 && top - base < 0.04) || lowTrim) continue
       const circular = level && (shape === 'cylinder' || shape === 'round') && Math.abs(hw - hd) < 0.001
       boxes.push({ x: e[12], z: e[14], c, s, hw, hd, base, top, surface, circular, mesh })
     }
