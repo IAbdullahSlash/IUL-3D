@@ -1380,3 +1380,129 @@ dialog::backdrop {
     padding: 8px;
   }
 }
+
+.walk-wayfinding {
+  position: absolute;
+  top: 120px;
+  left: 22px;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  width: min(265px, calc(100% - 205px));
+}
+.walk-card,
+.walk-minimap {
+  background: var(--walk-panel);
+  border: 1px solid #d3e8da42;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px #1930263b;
+}
+.walk-card {
+  display: grid;
+  width: 100%;
+  padding: 10px;
+  gap: 6px;
+  font-size: 13px;
+}
+.walk-card span {
+  color: var(--walk-muted);
+  font-size: 11px;
+}
+.walk-card span:empty {
+  display: none;
+}
+.walk-card button,
+.walk-map-toggle {
+  pointer-events: auto;
+  background: #293f35;
+  color: #fff;
+  border: 1px solid #d3e8da42;
+  border-radius: 5px;
+  min-height: 38px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.walk-card button:hover,
+.walk-map-toggle:hover {
+  background: #3a5d49;
+}
+.walk-card button:focus-visible,
+.walk-map-toggle:focus-visible {
+  outline-color: #d4f3da;
+}
+.walk-card #walk-next-stop {
+  background: #d1ecd9;
+  color: #19382b;
+}
+.walk-minimap {
+  position: absolute;
+  top: 76px;
+  right: 22px;
+  width: 135px;
+  overflow: hidden;
+}
+.walk-minimap.expanded {
+  width: min(237px, calc(100% - 205px));
+}
+.walk-minimap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.walk-map-toggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.walk-settings-body > label {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.walk-settings-body input {
+  width: 100%;
+  accent-color: #247e65;
+}
+.walk-settings-body select {
+  border: 1px solid #c8d4cc;
+  border-radius: 6px;
+  padding: 8px;
+}
+.walk-modal-note,
+#walk-landmark-units {
+  font-size: 12px;
+}
+#walk-landmark-units {
+  padding-left: 20px;
+}
+@media (max-width: 700px) {
+  .walk-wayfinding {
+    top: 117px;
+    left: 12px;
+    width: min(220px, calc(100% - 138px));
+  }
+  .walk-minimap {
+    top: 66px;
+    right: 12px;
+    width: 108px;
+  }
+  .walk-minimap.expanded {
+    width: min(175px, calc(100% - 174px));
+  }
+  .walk-hud:has(.walk-minimap.expanded) .walk-wayfinding {
+    width: min(200px, calc(100% - 202px));
+  }
+  .walk-wayfinding .walk-buttons {
+    flex-wrap: wrap;
+  }
+  .walk-wayfinding .walk-buttons button {
+    padding: 0 8px;
+  }
+}

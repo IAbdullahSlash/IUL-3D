@@ -65,7 +65,7 @@ function walkEntry(place, points) {
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkChange=()=>{},joystick}={}) {
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkChange=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65))
   renderer.shadowMap.enabled=true
@@ -125,7 +125,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const walkBackground=new THREE.Color('#d6e6e9')
   const walkFog=new THREE.Fog(walkBackground,115,385)
   const walking=createWalkingView({
-    canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,
+    canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,
     createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
     createAvatar:()=>createWalkAvatar(world),
   })
@@ -198,10 +198,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
     if(walking.active){
-      if(!dirty && reducedMotion.matches && !walking.moving){previous=t;return}
+      if(!dirty && reducedMotion.matches && !walking.moving){onWalkPosition(walking.pose,t);previous=t;return}
       if(!dirty && t-previous<1000/30-1)return
       const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
       walking.update(dt)
+      onWalkPosition(walking.pose,t)
       if(!reducedMotion.matches)actors.update(Math.min(dt,.12))
       previous=t;dirty=false
       renderer.render(world,walking.camera)
@@ -226,10 +227,24 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     cancelGroundPick()
     if(!walking.active)down={x:e.clientX,y:e.clientY,time:performance.now()}
   }
-  function rayAt(e){
+  function rayAt(e, viewCamera=camera){
     const rect=renderer.domElement.getBoundingClientRect()
     pointer.set(2*(e.clientX-rect.left)/width-1,1-2*(e.clientY-rect.top)/height)
-    raycaster.setFromCamera(pointer,camera)
+    raycaster.setFromCamera(pointer,viewCamera)
+  }
+  function inspectWalkSign(e) {
+    if(!onWalkInspect)return false
+    if(e)rayAt(e,walking.camera)
+    else raycaster.setFromCamera(pointer.set(0,0),walking.camera)
+    raycaster.near=0
+    raycaster.far=28
+    const hits=raycaster.intersectObjects([...signage.boards,...kit.ownerMeshes].filter(m=>m.visible),false)
+    // The first opaque building surface limits interaction to the visible sign.
+    const hit=hits[0]
+    const id=hit?.object.userData.placeId
+    if(!id || !byId.has(id) || !signage.boards.includes(hit.object))return false
+    onWalkInspect(id)
+    return true
   }
   function pick(e) {
     if(!down||e.button!==0||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||performance.now()-down.time>600){down=null;return}
@@ -258,6 +273,22 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   renderer.domElement.addEventListener('pointerdown',start)
   renderer.domElement.addEventListener('pointerup',pick)
   renderer.domElement.addEventListener('dblclick',walkAt)
+  const arrowShape=new THREE.Shape()
+  arrowShape.moveTo(-.23,-.85);arrowShape.lineTo(.23,-.85);arrowShape.lineTo(.23,.1)
+  arrowShape.lineTo(.65,.1);arrowShape.lineTo(0,.86);arrowShape.lineTo(-.65,.1)
+  arrowShape.lineTo(-.23,.1);arrowShape.closePath()
+  const arrowMaterial=new THREE.MeshBasicMaterial({color:'#f5d66f',side:THREE.DoubleSide})
+  const walkArrow=new THREE.Mesh(new THREE.ShapeGeometry(arrowShape).rotateX(-Math.PI/2),arrowMaterial)
+  walkArrow.name='Walk turn arrow';walkArrow.visible=false;walkArrow.userData.excludeFromExport=true
+  world.add(walkArrow)
+  function setWalkTurn(turn){
+    walkArrow.visible=!!turn
+    if(turn){
+      walkArrow.position.set(turn.point[0],.64,turn.point[1])
+      walkArrow.rotation.y=-turn.heading
+    }
+    dirty=true
+  }
   function clearRoute(){
     if(!route)return
     world.remove(route);route.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
@@ -308,6 +339,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   return {
     model:world,
     walking,
+    setWalkTurn,
     startWalk({placeId='gate', point, yaw, points}={}){
       cancelGroundPick()
       const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
@@ -325,6 +357,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     },
     stopWalk(){
       walking.stop()
+      setWalkTurn(null)
       controls.enabled=true
       world.background=mapBackground;world.fog=mapFog
       groundRoute(false)
@@ -410,6 +443,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
       renderer.domElement.removeEventListener('dblclick',walkAt)
+      walkArrow.geometry.dispose();arrowMaterial.dispose()
       walking.dispose();controls.dispose();closeBuildingView();actors.dispose();signage.dispose();clearRoute();grounds.dispose();kit.dispose()
       sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()
     }

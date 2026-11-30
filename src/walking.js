@@ -13,13 +13,15 @@ const moveKeys = new Set([
 ])
 
 export function createWalkingView({
-  canvas, host, joystick, createSpace, createAvatar, onChange, invalidate,
+  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, invalidate,
 }) {
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
   const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
   const keys = new Set()
   let space, avatar, position, input, drag, touch, lockRequest
-  let heading, pitch, zoom, armFraction, avatarHeading, stride
+  let heading, pitch, zoom, armFraction, avatarHeading, stride, lastSafe
+  let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
+  let motionX = 0, motionZ = 0
   let side = 0, forward = 0, running = false, jump = false, cameraSettling = false
 
   const locked = () => document.pointerLockElement === canvas
@@ -29,9 +31,10 @@ export function createWalkingView({
     invalidate()
   }
 
-  function look(dx, dy, sensitivity) {
-    heading += dx * sensitivity
-    pitch = MathUtils.clamp(pitch - dy * sensitivity, -lookLimit, lookLimit)
+  function look(dx, dy, scale) {
+    const gain = scale * sensitivity
+    heading += dx * gain
+    pitch = MathUtils.clamp(pitch - dy * gain, -lookLimit, lookLimit)
     invalidate()
   }
 
@@ -61,6 +64,7 @@ export function createWalkingView({
   }
   function resetInput() {
     keys.clear()
+    motionX = motionZ = 0
     resetDrag()
     jump = false
     resetJoystick()
@@ -91,6 +95,8 @@ export function createWalkingView({
       if (moveKeys.has(e.code)) keys.add(e.code)
       else if (e.code === 'Space') {
         if (!e.repeat) jump = true
+      } else if (e.code === 'KeyE') {
+        if (!e.repeat) onInspect?.()
       } else if (e.code === 'KeyV') {
         if (!e.repeat) toggleView()
       } else return
@@ -121,7 +127,7 @@ export function createWalkingView({
       if (drag?.id !== e.pointerId) return
       const click = drag.distance < 5
       drag = null
-      if (!click || e.pointerType !== 'mouse') return
+      if (!click || onInspect?.(e) || e.pointerType !== 'mouse') return
       // Embedded browsers can deny pointer lock. Drag-look remains available.
       lockRequest = input
       try {
@@ -181,7 +187,7 @@ export function createWalkingView({
   }
 
   function toggleView() {
-    setZoom(firstPerson() ? defaultZoom : 0)
+    setZoom(firstPerson() ? cameraDistance : 0)
   }
 
   function updateCamera(dt) {
@@ -219,8 +225,38 @@ export function createWalkingView({
     camera,
     get active() { return !!position },
     get locked() { return locked() },
+    get pose() { return position ? { ...position, heading } : null },
+    canReach([x, z], from) {
+      if (!position) return false
+      const ground = space.spawn([x, z], 0)
+      if (!ground) return false
+      const sample = from ? space.spawn(from, 0) : { ...position }
+      if (!sample) return false
+      const length = Math.hypot(x - sample.x, z - sample.z)
+      const steps = Math.ceil(length / 0.12)
+      for (let i = 0; i < steps; i++) {
+        const remaining = steps - i
+        space.advance(sample, (x - sample.x) / remaining, (z - sample.z) / remaining, 0.05, false)
+      }
+      return Math.hypot(x - sample.x, z - sample.z) < 0.13 && Math.abs(sample.y - ground.y) <= 0.5
+    },
+    recover(saved) {
+      const target = saved && space.clear(saved.x, saved.y, saved.z) ? saved : lastSafe
+      if (!target || !space.clear(target.x, target.y, target.z)) return false
+      releaseInput()
+      position = { ...target }
+      updateCamera(0)
+      invalidate()
+      return true
+    },
+    configure({ lookSpeed, distance, walkPace }) {
+      sensitivity = lookSpeed
+      cameraDistance = distance
+      pace = walkPace
+      if (position && !firstPerson()) setZoom(distance)
+    },
     get moving() {
-      return keys.size > 0 || !!(side || forward) || jump || !position?.grounded || stride?.amount > 0.01 || cameraSettling
+      return keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling
     },
     resize(width, height) {
       camera.aspect = width / height
@@ -233,10 +269,12 @@ export function createWalkingView({
       if (!start) return false
       if (position) releaseInput()
       else {
-        zoom = defaultZoom
+        zoom = cameraDistance
         bindInput()
       }
       position = start
+      lastSafe = { ...start }
+      motionX = motionZ = 0
       heading = yaw
       avatarHeading = Math.PI - yaw
       pitch = -0.105
@@ -274,11 +312,19 @@ export function createWalkingView({
       if (keys.has('ArrowLeft')) heading -= dt * 1.7
       if (keys.has('ArrowRight')) heading += dt * 1.7
       const sprint = running || keys.has('ShiftLeft') || keys.has('ShiftRight')
-      const distance = (sprint ? runSpeed : walkSpeed) * dt
-      const [dx, dz] = walkDelta(heading, f, s, distance)
+      const speed = (sprint ? runSpeed : walkSpeed) * pace
+      const distance = speed * dt
+      const [vx, vz] = walkDelta(heading, f, s, speed)
       const { x, z } = position
-      const count = Math.max(1, Math.ceil(dt / 0.04))
-      for (let i = 0; i < count; i++) space.advance(position, dx / count, dz / count, dt / count, jump && i === 0)
+      const count = Math.max(1, Math.ceil(dt / 0.025))
+      for (let i = 0; i < count; i++) {
+        const step = dt / count
+        // Release quickly near corners and smoothly pick up speed when steering.
+        const response = f || s ? 24 : 34
+        motionX = MathUtils.damp(motionX, vx, response, step)
+        motionZ = MathUtils.damp(motionZ, vz, response, step)
+        space.advance(position, motionX * step, motionZ * step, step, jump && i === 0)
+      }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)
       if (travelled > 0.001) {
