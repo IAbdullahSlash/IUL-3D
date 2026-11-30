@@ -55,7 +55,7 @@ export const places = [
     "The landscaped lawn and palms form a gathering space between the Administration Block, Block B and the canteen."),
   place("auditorium", "Central Auditorium", "Auditorium", "Amenities", "spot", "entrance",
     [-30.0, 46.3], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
-    "The auditorium’s red-framed canopy and star-shaped entrance are visible in the campus film. The modeled portal sits along the library frontage."),
+    "The auditorium's red-framed canopy and star-shaped entrance are visible in the campus film. Its central doors open onto the top of a tiered hall of red seats in three blocks, which the Interior view shows and walk mode can enter."),
   place("architecture", "Faculty of Architecture", "Architecture", "Academic", "spot", "entrance",
     [61.9, 126.9], [4, 4, 0.3], null, [81.000701, 26.956885], "Main avenue",
     "Overture Maps lists the Faculty of Architecture, Planning and Design at the east end of Block E. Directions use the block's field-side entrance."),
@@ -74,7 +74,7 @@ export const places = [
     laundryLayout.yaw),
   place("opd", "OPD Building", "Outpatient Dept.", "Amenities", "hospital", "clinical",
     [77, 20], outpatientLayout.size, "d1185b45-fda1-479d-bb49-18e5de997f01", [81.000833, 26.957721], "North drive",
-    "The outpatient building sits between Block F and the medical campus drive. The model uses the mapped footprint and an estimated covered entrance on the drive side."),
+    "The outpatient building sits between Block F and the medical campus drive. Its entrance opens into a long lobby of glass-fronted consultation rooms and a round atrium of white columns and galleries under a glass dome; the atrium section shows it, and walk mode can enter it."),
   place("hospital", "Integral Hospital · Block H", "Integral Hospital", "Amenities", "hospital", "clinical",
     [241, 16], hospitalLayout.size, "6d3217c1-0813-4f19-8f37-b3341ec96eaf", [81.002097, 26.958187], "Hospital approach",
     "Stepped ward wings flank the glazed tower and red-trimmed external stairs. Red IIMS&R lettering spans the west roof. On the west, a low annex with an octagonal pavilion faces a red-brick forecourt, parking and a circular garden. The east frontage includes signs for Emergency and the Blood Bank."),
@@ -122,14 +122,16 @@ export const places = [
 ];
 
 export const placeById = new Map(places.map(item => [item.id,item]));
-const lane = (name,kind,width,points) => ({name,kind,width,points});
+const lane = (name,kind,width,points,segmentWidths) => ({name,kind,width,points,segmentWidths});
 
 // Projected centerlines from the local Overture extract, joined at tile seams.
 export const paths = [
   lane("Kursi Road", "external", 12, [[-330.3, 107.5], [-304.7, 71.2], [-267.8, 29.1], [-266.2, 27.3], [-257.3, 17.1], [-254.1, 13.8], [-204.2, -38.8], [-140.0, -106.3], [-128.5, -119.2], [-120.3, -128.3], [-96.9, -154.4], [-78.7, -174.8], [-59.2, -194.9]]),
   lane("Main avenue", "drive", 6.5, [[-204.2, -38.8], [-126.1, 4.5], [-81.4, 29.1], [-65.9, 37.6], [-0.4, 71.0], [31.3, 86.3], [69.6, 104.9], [85.7, 112.4], [91.1, 114.9], [122.8, 46.9], [132.4, 29.1], [138.8, 17.2], [140.5, 14.0], [144.2, 7.1], [149.1, -2.0], [158.5, -19.4], [179.9, -67.8]]),
   lane("Medical drive", "drive", 5, [[-127.5, -132.3], [-120.3, -128.3], [-2.9, -68.2], [31.3, -50.7], [144.2, 7.1]]),
-  lane("North drive", "drive", 5, [[-135.4, -124.0], [-128.5, -119.2], [-8.4, -57.9], [31.3, -37.6], [138.8, 17.2]]),
+  // The OPD stretch of North drive is a broad avenue in a 2024 campus tour: pale
+  // concrete, a checkerboard tile strip and red paver edges between striped kerbs.
+  lane("North drive", "drive", 5, [[-135.4, -124.0], [-128.5, -119.2], [-8.4, -57.9], [31.3, -37.6], [138.8, 17.2]], [5, 5, 5, 9]),
   lane("Link road", "walk", 3, [[-2.9, -68.2], [-8.4, -57.9]]),
   lane("South approach", "drive", 5, [[-262.4, 29.1], [-228.9, 44.6], [-215.5, 50.9], [-187.8, 63.8], [-109.3, 101.2], [-64.6, 119.9], [-38.0, 131.1], [29.6, 168.7], [31.3, 169.9], [98.1, 218.0], [110.3, 229.1]]),
   lane("Ground perimeter", "walk", 4, [[140.5, 14.0], [170.3, 29.1], [197.2, 42.7], [292.7, 90.8], [243.2, 192.2], [213.6, 253.5], [56.0, 173.5], [85.7, 112.4]]),

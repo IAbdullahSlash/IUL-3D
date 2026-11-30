@@ -48,6 +48,9 @@ export const outpatientLayout = {
   main: {x: -0.35, z: 2.15, w: 77.1, d: 33.0, h: 20.2, levels: 5},
   wing: {x: -6.0, z: -16.35, w: 60.8, d: 4.84, h: 16.26, levels: 4},
   core: {x: -26.2, z: 6.7, w: 8.0, d: 6.65, h: 22.4},
+  // Round atrium under the glass dome, from a 2024 campus tour (YouTube
+  // Gr7n__xX_Xs, 9:03-10:03). Building-local centre, void and gallery radii.
+  atrium: {x: 2.6, z: -6.0, void: 5.2, ring: 8.2},
 }
 
 // West frontage of IIMS&R, from the official reel aerials (Instagram,

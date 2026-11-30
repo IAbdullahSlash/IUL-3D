@@ -621,7 +621,15 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       const road=isRoad(p),w=p.width||4
       line(p.points,.02,road?'#a6aea1':'#b6bcab',(w+1.6)*unit)
       line(p.points,.03,road?'#d4d2c6':'#e5dfcd',(w+.85)*unit)
-      line(p.points,.04,p.name==='Main avenue'?'#bb9284':road?'#a7aaa2':'#caa796',w*unit)
+      line(p.points,.04,p.name==='Main avenue'?'#a99590':road?'#a7aaa2':'#caa796',w*unit)
+      // Wider stretches, such as the OPD avenue on North drive, in their own paving.
+      p.segmentWidths?.forEach((sw,i)=>{
+        if(sw<=w)return
+        const seg=[p.points[i],p.points[i+1]]
+        line(seg,.02,'#a6aea1',(sw+1.6)*unit)
+        line(seg,.03,'#d4d2c6',(sw+.85)*unit)
+        line(seg,.04,'#d3cdc0',sw*unit)
+      })
       if(p.kind==='external')line(p.points,.05,'#e7e5d4',Math.max(.4,unit*.17),[3.2*unit,4*unit])
     }
     if(layers.routes && route?.length>1){
