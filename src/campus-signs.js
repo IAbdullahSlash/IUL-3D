@@ -7,6 +7,7 @@ import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDYaw } from './block-d-layout.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { libraryLayout } from './library-layout.js'
+import { trussHall } from './site-details.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
@@ -200,6 +201,14 @@ export function addCampusSigns(world, places) {
     const { opening, pillar, beamBottom, beamHeight, beamDepth, beamZ } = gateThreeLayout
     raisedLetters('gate-3', 'INTEGRAL UNIVERSITY', -0.45, beamBottom + beamHeight / 2,
       beamZ - beamDepth / 2, opening + pillar * 2 - 2.2, beamHeight * 0.7, '#1f8a4c', Math.PI, 0.16)
+  }
+  {
+    // Truss hall on University Ground (2026 reels): blue letters on white bands.
+    const { x, z, length, span, eave } = trussHall
+    const blue = '#2f3f93'
+    raisedLetters('ground', 'INTEGRAL UNIVERSITY', x, eave - 0.5, z - span / 2 - 0.38, 23, 0.7, blue, Math.PI, 0.06)
+    raisedLetters('ground', 'INTEGRAL UNIVERSITY', x + length / 2 + 0.31, eave + 0.35, z, 13.5, 0.72, blue, Math.PI / 2, 0.06)
+    raisedLetters('ground', 'INTEGRAL UNIVERSITY', x - length / 2 - 0.31, eave + 0.35, z, 13.5, 0.72, blue, -Math.PI / 2, 0.06)
   }
   {
     // Central Canteen board (2026 campus reels): white letters on navy over the door.

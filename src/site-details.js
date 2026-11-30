@@ -184,6 +184,62 @@ function floodlightMast(k, x, z, tx, tz) {
   }
 }
 
+/**
+ * Open-sided steel truss hall on the south-west edge of University Ground, from
+ * 2026 campus reels (convocation, festival and Friday-prayer footage) and the
+ * user's placement. Black lattice trusses on slender columns carry a low gabled
+ * roof over red pavers; white bands with blue INTEGRAL UNIVERSITY letters hang
+ * on the gables and the field-side eave. Ground-local metres, length along x.
+ */
+export const trussHall = { x: -14, z: 66, length: 72, span: 24, eave: 7, rise: 2.6, bay: 6 }
+
+function steelTrussHall(k, at) {
+  const { x, z, length, span, eave, rise, bay } = trussHall
+  const half = span / 2, steel = '#2c3034', sheet = '#dcdfdb'
+  const [cx, cz] = at(x, z)
+  k.layer('terrain')
+  // Pinkish pavers under the hall and a forecourt at the west gable.
+  k.box(cx - 6, 0.13, cz, length + 16, 0.05, span + 5, '#c08b80')
+  for (let i = 0; i < Math.round((length + 16) / 1.6); i++)
+    k.box(cx - 6 - (length + 16) / 2 + i * 1.6, 0.16, cz, 0.05, 0.012, span + 5, '#a8766c')
+  k.layer('buildings')
+  const n = Math.round(length / bay), pitch = Math.atan2(rise, half), rafter = Math.hypot(rise, half)
+  for (let i = 0; i <= n; i++) {
+    const px = cx - length / 2 + i * bay
+    for (const sd of [-1, 1]) {
+      k.box(px, 0.3, cz + sd * half, 0.8, 0.6, 0.8, '#b9b6ad')
+      k.box(px, eave / 2, cz + sd * half, 0.36, eave, 0.36, steel)
+      // Sloping top chords meet at the ridge.
+      k.box(px, eave + rise / 2, cz + sd * half / 2, 0.18, 0.28, rafter, steel, 0, sd * pitch)
+    }
+    // Bottom chord with verticals and diagonals of the lattice.
+    const bottom = eave - 1.1
+    k.box(px, bottom, cz, 0.14, 0.16, span, steel)
+    const panels = 6
+    for (let j = 0; j <= panels * 2; j++) {
+      const t = j / (panels * 2), zz = cz - half + t * span
+      const top = eave + rise * (1 - Math.abs(zz - cz) / half)
+      k.box(px, (bottom + top) / 2, zz, 0.08, top - bottom, 0.08, steel)
+      if (j < panels * 2) {
+        const z2 = zz + span / (panels * 2), top2 = eave + rise * (1 - Math.abs(z2 - cz) / half)
+        const up = j < panels ? top2 : top, low = bottom
+        const len = Math.hypot(span / (panels * 2), up - low)
+        k.box(px, (up + low) / 2, (zz + z2) / 2, 0.06, 0.06, len, steel, 0, (j < panels ? -1 : 1) * Math.atan2(up - low, span / (panels * 2)))
+      }
+    }
+  }
+  // Eave beams, ridge and roof sheets.
+  for (const sd of [-1, 1]) {
+    k.box(cx, eave, cz + sd * half, length + 0.6, 0.45, 0.3, steel)
+    k.box(cx, eave + rise / 2 + 0.2, cz + sd * half / 2, length + 1.4, 0.08, rafter + 0.8, sheet, 0, sd * pitch)
+    for (let i = 1; i < 5; i++) k.box(cx, eave + rise * i / 5 + 0.15, cz + sd * half * (1 - i / 5), length + 0.6, 0.14, 0.12, steel)
+  }
+  k.box(cx, eave + rise + 0.2, cz, length + 1.4, 0.18, 0.4, '#b8bcb8')
+  // White sign bands: both gables and the field-side eave.
+  for (const sd of [-1, 1]) k.box(cx + sd * (length / 2 + 0.25), eave + 0.35, cz, 0.12, 1.15, 15, '#f5f6f2')
+  k.box(cx, eave - 0.5, cz - half - 0.32, 26, 1.05, 0.12, '#f5f6f2')
+}
+
 /** Courts, goals and the cricket strip on University Ground, in its local frame. */
 export function groundSports(k, p) {
   const at = (lx, lz) => [p.x + lx, p.z + lz]
@@ -193,6 +249,7 @@ export function groundSports(k, p) {
   k.box(ax, 0.115, az, 26, 0.03, 40, '#b8ab83')
   k.box(bx, 0.112, bz, 22, 0.03, 18, '#bfb18a')
   basketballCourt(k, ...at(55, 6))
+  steelTrussHall(k, at)
   tennisPair(k, ...at(59, 50))
   k.layer('furniture')
   goal(k, ...at(-6, -52), 0)
