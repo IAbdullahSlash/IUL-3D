@@ -217,6 +217,21 @@ function blockJFacade(face, span, bottom, top, levels, archAt = null) {
     face.box(archAt, bottom + h / 2, 0.02, archW, h, 0.04, arch)
     for (let f = 1; f < levels; f++) face.box(archAt, bottom + f * floor, 0.06, archW, 0.06, 0.06, '#a7b4b0')
     face.part('pointedOpening', archAt, bottom + h / 2, 0.12, archW / 0.8, h, 0.16, wall)
+    // New reels show a sunburst fanlight in the arch head, a column of diamond
+    // tiles beside the arch and a flat canopy on posts over the doors.
+    const head = bottom + h * 0.86
+    face.part('round', archAt, head, 0.07, archW * 0.62, 0.04, archW * 0.62, '#e8e4dc', 0, Math.PI / 2)
+    for (let i = 0; i < 7; i++) {
+      const ang = -Math.PI / 2 + (i + 0.5) * Math.PI / 7
+      face.box(archAt + Math.sin(ang) * archW * 0.16, head + Math.cos(ang) * archW * 0.16, 0.1, 0.08, archW * 0.3, 0.04, '#a7b4b0', 0, 0, -ang)
+    }
+    for (const side of [-1, 1])
+      for (let f = 1; f < levels; f++)
+        face.box(archAt + side * (archW / 1.6 + 0.55), bottom + f * floor + floor * 0.45, 0.2, 0.42, 0.42, 0.04, sage, 0, 0, Math.PI / 4)
+    const cy = 3.3, cd = 4.2
+    face.box(archAt, cy, cd / 2, archW + 1.2, 0.18, cd, '#d9dcd6')
+    face.box(archAt, cy + 0.12, cd, archW + 1.3, 0.12, 0.08, sage)
+    for (const side of [-1, 1]) face.cylinder(archAt + side * (archW / 2 + 0.3), cy / 2, cd - 0.3, 0.14, cy, 0.14, '#9aa29f')
   }
   // Small merlons stand along the parapet.
   const merlons = Math.round(span / 1.9)

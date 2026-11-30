@@ -159,12 +159,39 @@ function domeTower(b, { x, z, r, face = 1 }, host, floors) {
   return top + 0.75
 }
 
+// Boys Hostel entrance porch from 2026 campus reels (a HALL 1 board): a square
+// white porch with blue-striped corner pilasters, a pointed archway into a pale
+// green hall, a blue diamond tile either side, a small navy hall board and a
+// slotted parapet with a blue top line.
 function entrancePortico(b, [x, z], floors) {
-  const h = Math.min(floors, 2) * floorHeight + 0.6
-  b.box(x, 0.18, z + 2.4, 9, 0.36, 4.8, '#c8c2b3')
-  for (const side of [-1, 1]) b.box(x + side * 3.8, h / 2, z + 4.2, 0.8, h, 0.8, white)
-  b.part('pointedOpening', x, h / 2 + 0.3, z + 4.2, 7.2, h - 0.2, 0.9, white)
-  b.box(x, h + 0.4, z + 2.8, 9.4, 0.5, 3.6, blue)
+  const h = floorHeight + 1.4, w = 7.6, dep = 4.6, fz = z + dep
+  b.box(x, 0.18, z + dep / 2 + 1, w + 2, 0.36, dep + 3, '#c8c2b3')
+  // Side walls and back lining.
+  for (const side of [-1, 1]) b.box(x + side * (w / 2 - 0.35), h / 2, z + dep / 2, 0.7, h, dep, white)
+  b.box(x, h / 2, z + 0.15, w - 1.4, h, 0.2, '#cfe3d5')
+  b.box(x, 0.4, z + dep / 2, w - 1.4, 0.06, dep - 0.6, '#d9d6cc')
+  // Front face with the pointed archway.
+  b.part('pointedOpening', x, (h - 0.2) / 2, fz, w, h - 0.2, 0.5, white)
+  b.box(x, h - 0.05, z + dep / 2, w + 0.2, 0.3, dep + 0.2, white)
+  for (const side of [-1, 1]) {
+    const px = x + side * (w / 2 + 0.05)
+    b.box(px, h / 2, fz, 0.5, h, 0.55, white)
+    b.box(px, h / 2, fz + 0.29, 0.14, h, 0.03, blue)
+    b.box(px + side * 0.29, h / 2, fz - 0.2, 0.03, h, 0.14, blue)
+    // Blue diamond tile beside the arch.
+    b.box(x + side * 2.95, h * 0.62, fz + 0.27, 0.62, 0.62, 0.04, blue, 0, 0, Math.PI / 4)
+    b.box(x + side * 2.95, h * 0.62, fz + 0.29, 0.34, 0.34, 0.03, '#f5f4ee', 0, 0, Math.PI / 4)
+  }
+  // Navy hall board above the arch.
+  b.box(x, h - 0.75, fz + 0.27, 1.5, 0.42, 0.05, '#1f3463')
+  b.box(x, h - 0.75, fz + 0.3, 1.0, 0.1, 0.02, '#f2f2ee')
+  // Slotted parapet with a blue top line.
+  const top = h + 0.1
+  b.box(x, top + 0.45, fz, w + 0.6, 0.9, 0.3, white)
+  for (let i = 0; i < 9; i++) b.box(x - (w - 0.8) / 2 + i * (w - 0.8) / 8, top + 0.42, fz + 0.16, 0.18, 0.5, 0.03, '#46505a')
+  b.box(x, top + 0.92, fz, w + 0.7, 0.1, 0.36, blue)
+  b.box(x, top + 0.45, z + 0.1, w + 0.6, 0.9, 0.3, white)
+  for (const side of [-1, 1]) b.box(x + side * (w / 2 + 0.15), top + 0.45, z + dep / 2, 0.3, 0.9, dep, white)
 }
 
 function stairDrum(b, x, z, floors, style = styles.boys) {
