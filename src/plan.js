@@ -20,7 +20,7 @@ const hostelPlans = {
   'girls-hostel': girlsHostel, 'girls-old-hostel': girlsOldHostel,
 }
 import {
-  hospitalAmbulanceBays, hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
+  hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
   medicalLayout, outpatientLayout,
 } from './clinical-layouts.js'
 
@@ -141,7 +141,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       const count=Math.floor(length / (vehicle?46:19))
       for(let j=0;j<count;j++) {
         const dir=random()<.5?-1:1
-        actors.push({a,b,length,vehicle,dir,pace:vehicle && j%5===0?0:pace*(.7+random()*.6),
+        actors.push({a,b,length,vehicle,bike:vehicle && path.kind !== 'external',dir,pace:vehicle && j%5===0?0:pace*(.7+random()*.6),
           offset: vehicle ? dir*(path.width||5)*.2 : (random()-.5)*1.3,
           phase:(j+random())/count,color:(vehicle?['#c44940','#f6ece0','#2c505e','#d0aa58','#698795']:['#bb513d','#e9c368','#667fb1','#347265','#704153'])[Math.floor(random()*5)]})
       }
@@ -261,7 +261,6 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       const walls = ['#cfcec0', '#e9e7dc']
       prism(rect(p, 0, 0, p.w, p.d), 0.21, p.h, '#c4bdb0', walls, true)
       prism(rect(p, 3.25, 18, 4.45, 5.4), p.h, p.h + 1.94, '#e2ddce', walls)
-      prism(rect(p, 0, -p.d / 2 - 0.36, 6.95, 2.42), 3.37, 3.66, '#e5e2d3', ['#7cacc3', '#d5dad4'])
       return
     }
     if (p.id === 'block-b') {
@@ -347,6 +346,8 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       const walls = ['#d6d7d0', '#f4f3ee']
       prism(rect(p, 0, 0, p.w, p.d), 0.2, 15.7, '#d4d5ce', walls, true)
       for (const z of adminLayout.bays) prism(rect(p, p.w / 2 + 1.1, z, 2.2, 6.4), 0.2, 17.2, '#eef0ea', walls)
+      const { x, width, height } = adminLayout.avenueEntry
+      prism(rect(p, x, -p.d / 2 - 0.52, width + 1.38, 1.45), height + 0.06, height + 0.34, '#f4f3ee', walls)
       const [px, pz] = local(p, p.w / 2, adminLayout.portico.z)
       disc(px, pz, 8.6, adminLayout.portico.r + 0.8, '#eef0ea')
       return
@@ -682,24 +683,6 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
         const bike = { x, z, rotation: blockD.rotation + yaw }
         prism(rect(bike, 0, 0, 0.55, 1.86), 0.19, 0.96, '#4c555a', ['#525a57', '#6f4746'])
       }
-      const hospital = places.find(p => p.id === 'hospital')
-      for (const bay of hospitalAmbulanceBays) {
-        const [x, z] = local(hospital, ...bay)
-        const van = { x, z, rotation: hospital.rotation + Math.PI / 2 }
-        prism(rect(van, 0, 0, 2.15, 4.7), 0.22, 2.15, '#dedbd0', ['#ab9c8a', '#e4dfd4'])
-      }
-      for(const lot of places.filter(p=>p.kind==='parking')){
-        const paints=['#697d83','#bcaa84','#dfddd1','#8a5c51','#54737a']
-        for(let i=0;i<Math.floor(lot.w/3.6)-1;i++){
-          for(const side of [-1,1]){
-            if((i+side)%4===0)continue
-            const [x,z]=local(lot,-lot.w*.45+i*3.6,side*(lot.d/2-3))
-            const car={x,z,rotation:lot.rotation}, paint=paints[(i+side+5)%5]
-            prism(rect(car,0,0,1.8,4),.18,1,paint,['#6d786e',paint])
-            prism(rect(car,0,-.07,1.5,2.1),1,1.5,paint,['#587072','#7c8e8b'])
-          }
-        }
-      }
     }
     for(const actor of actors){
       const {a,b,vehicle}=actor
@@ -707,7 +690,10 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       const u=(actor.phase+t*.001*actor.pace/actor.length)%1
       const p=at(a,b,actor.dir>0?u:1-u)
       const x=p[0]-(b[1]-a[1])/actor.length*actor.offset,z=p[1]+(b[0]-a[0])/actor.length*actor.offset
-      if(vehicle){
+      if(actor.bike){
+        const bike={x,z,rotation:Math.atan2(b[0]-a[0],b[1]-a[1])}
+        prism(rect(bike,0,0,.55,1.86),.19,.96,actor.color,['#525a57',actor.color])
+      }else if(vehicle){
         const car={x,z,rotation:Math.atan2(b[0]-a[0],b[1]-a[1])}
         prism(rect(car,0,0,1.8,4.1),.15,1,actor.color,['#727b72',actor.color])
         prism(rect(car,0,-.08,1.48,2.18),1,1.55,actor.color,['#536368','#75898a'])

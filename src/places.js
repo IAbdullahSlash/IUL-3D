@@ -1,6 +1,7 @@
 import { blockBEntrance, rearRoofHeight } from './block-b-layout.js'
 import { blockDEntrance } from './block-d-layout.js'
 import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
+import { canteenLayout } from './canteen-layout.js'
 import { libraryLayout } from './library-layout.js'
 import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 import { laundryLayout } from './service-buildings.js'
@@ -24,7 +25,7 @@ function place(id, name, shortName, category, kind, style, center, size, footpri
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The narrow western academic wing beside the Administration Block. The mapped outline gives its bearing and height. The gate-facing entrance and façade details are interpreted.",
+    "The narrow western academic wing beside the Administration Block. Access from the main avenue is through the entrance in the adjacent Administration Block.",
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
@@ -61,7 +62,7 @@ export const places = [
     "Overture Maps lists the Faculty of Architecture, Planning and Design at the east end of Block E. Directions use the block's field-side entrance."),
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
-    "The single-storey canteen between the lawn and Academic Block D has green-tinted glazing over a white dado under a curved blue metal roof. A navy INTEGRAL UNIVERSITY CENTRAL CANTEEN board hangs over glass doors and red steps on the Block D side."),
+    "The single-storey canteen between the lawn and Academic Block D has green-tinted glazing over a white dado under a curved blue metal roof. Use the north gate at the end of the avenue footpath. Glass doors and red steps also face Block D."),
   place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
     [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
     "White walls with green trim, pointed arched windows and a curved two-storey glazed entrance face the Campus Lawn. The building houses university administration and the campus masjid."),
@@ -153,7 +154,8 @@ export const paths = [
 // Entrances visible in the campus images supersede the box-edge estimates.
 // Values are building-local metres, matching the modeled porch and steps.
 const entranceOffsets = {
-  'block-a': blockALayout.entrance,
+  'block-a': [adminLayout.avenueEntry.x, -adminLayout.size[1] / 2 - 0.65],
+  cafeteria: [canteenLayout.northDoor.x, -placeById.get('cafeteria').d / 2 - 0.45],
   'block-b': blockBEntrance,
   'block-d': blockDEntrance,
   'block-e': blockELayout.entrance,
@@ -187,12 +189,16 @@ function nearestPoint(target, path) {
   }
   return best;
 }
+const entranceBuildings = { auditorium: 'library', 'block-a': 'admin-block' };
+const entranceAprons = { 'block-a': 4.8, cafeteria: 4.8 };
 for (const item of places) {
   const path = paths.find(p => p.name === item.approach);
   const offset = entranceOffsets[item.id];
-  const front = item.id === 'auditorium' ? placeById.get('library') : item;
+  const front = placeById.get(entranceBuildings[item.id]) ?? item;
   const knownEntrance = offset ? entranceFromOffset(front, offset) : null;
-  const roadPoint = nearestPoint(knownEntrance || [item.x,item.z],path);
+  const apron = entranceAprons[item.id];
+  const landing = apron ? entranceFromOffset(front, [offset[0], offset[1] - apron]) : null;
+  const roadPoint = nearestPoint(landing ?? knownEntrance ?? [item.x,item.z],path);
   const dx = roadPoint[0]-item.x, dz = roadPoint[1]-item.z;
   const c = Math.cos(item.rotation), s = Math.sin(item.rotation);
   const u = dx*c-dz*s, v = dx*s+dz*c;
@@ -200,7 +206,8 @@ for (const item of places) {
   item.entrance = knownEntrance ?? [item.x+dx*scale,item.z+dz*scale];
   if (item.id === 'architecture') item.entrance = [...placeById.get('block-e').entrance];
   if (Math.hypot(item.entrance[0]-roadPoint[0],item.entrance[1]-roadPoint[1])>0.01 && item.id !== 'architecture') {
-    paths.push(lane(item.shortName+' approach','walk',2.8,[roadPoint,item.entrance]));
+    const points = landing ? [roadPoint, landing, item.entrance] : [roadPoint, item.entrance];
+    paths.push(lane(item.shortName+' approach','walk',2.8,points));
   }
 }
 

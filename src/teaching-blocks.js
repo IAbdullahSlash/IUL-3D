@@ -34,36 +34,18 @@ function roofRoom(b, w, d, y, { height = 2.65, cap = false, walls = white } = {}
 }
 
 export function buildBlockA(b, { w, d, h }) {
-  // The long two-storey envelope follows the mapped height and bearing.
-  // The entrance recess and plaster colors use the nearby campus vocabulary.
-  const zFront = -d / 2
-  const entry = b.at(0, zFront, Math.PI)
-  b.box(0, 0.14, -0.08, w + 0.3, 0.23, d + 0.45, '#bcb9af')
-  b.box(0, (h + 0.22) / 2, 0.9, w, h - 0.22, d - 1.8, plaster)
-  entry.box(0, (h + 3.4) / 2, -0.89, w, h - 3.4, 1.8, white)
-  for (const side of [-1, 1]) {
-    entry.box(side * 5.4, 1.84, -0.94, 3.19, 3.22, 1.9, plaster)
-    windowBay(entry, side * 5.37, 1.94, 1.77, 1.46)
-    entry.box(side * 3.05, 1.79, 0.78, 0.34, 3.2, 0.34, '#ddd8ca')
-  }
+  // Block A's west wing has a continuous two-storey façade.
+  b.box(0, 0.14, 0, w + 0.3, 0.23, d + 0.45, '#bcb9af')
+  b.box(0, (h + 0.22) / 2, 0, w, h - 0.22, d, plaster)
   const floor = (h - 0.28) / 2
-  for (const [i, [side, sideWidth]] of edges(b, w, d).entries()) {
-    if (i === 2) continue
-    const span = i % 2 ? sideWidth - 3.6 : sideWidth
+  for (const [side, span] of edges(b, w, d)) {
     for (let level = 0; level < 2; level++)
-      windowsAcross(side, span - 2.0, 0.3 + (level + 0.55) * floor, 1.62, 4.16)
+      windowsAcross(side, span - 2, 0.3 + (level + 0.55) * floor, 1.62, 4.16)
     side.box(0, floor + 0.24, 0.155, span, 0.19, 0.16, '#c9c5b7')
   }
-  windowsAcross(entry, w - 1.1, 5.37, 1.52, 4.1)
-  entryGlazing(entry.at(0, -1.84), 4.54, 0.43)
-  entry.box(0, 0.2, -0.19, 6.65, 0.4, 2.9, slab)
-  entry.box(0, 3.51, 0.36, 6.95, 0.3, 2.42, white)
-  entry.box(0, 3.62, 1.55, 6.92, 0.105, 0.14, trim)
-  entranceSteps(entry.at(0, 1.25), 6.7, 0.42, 2)
   roofSlab(b, w + 0.14, d, h)
   for (const [side, span] of edges(b, w, d)) roofEdge(side, span, h, 0.62)
   roofRoom(b.at(3.25, 18), 4.45, 5.4, h, { height: 1.94 })
-  b.box(0, 0.098, zFront - 1.85, 8.1, 0.17, 4.7, '#c8beae')
 }
 
 // Recessed glazing and extended slab edges, with either flat or panelled rails.

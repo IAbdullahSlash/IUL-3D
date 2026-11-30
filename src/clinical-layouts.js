@@ -7,7 +7,6 @@ export const hospitalLayout = {
   emergency: { wallZ: 28.83, z: 30.462, y: 4.93, x: 47.3, bloodBankX: 56.95 },
   stairs: { x: 34.7, z: 25.30, w: 9.05, d: 7.05, levels: 6, rise: 4.13 },
 }
-export const hospitalAmbulanceBays = [[44.75, 33.55], [61.1, 33.75]]
 
 export const hospitalWest = [
   {x: -29.4, z: -5.89, w: 43.3, d: 49.5, h: 4.28},
@@ -63,7 +62,3 @@ export const hospitalAnnex = { x: -58.5, z: -7, w: 15, d: 42, h: 8.6, capR: 7.5 
 export const hospitalPavilion = { x: -58.5, z: -14, r: 6.4 }
 export const hospitalForecourt = { x0: -84, x1: -66.4, z0: -20, z1: 22 }
 export const hospitalGarden = { x: -78.5, z: 8.5, r: 7 }
-export const hospitalParking = [
-  ...Array.from({ length: 13 }, (_, i) => ({ x: -69.3, z: -17.5 + i * 2.75, yaw: -Math.PI / 2 })),
-  ...Array.from({ length: 6 }, (_, i) => ({ x: -79.5, z: -17.5 + i * 2.75, yaw: Math.PI / 2 })),
-]

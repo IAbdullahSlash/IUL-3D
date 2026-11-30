@@ -1,7 +1,6 @@
 // Model dimensions in metres. Block A follows the axis of its mapped ring.
 export const blockALayout = {
   center: [-221, 10.35], size: [14, 54.1, 7.6], yaw: -0.7658,
-  entrance: [0, -29.3],
 }
 
 // Block E's +Z side faces the ground. Its opposite elevation faces Block D.

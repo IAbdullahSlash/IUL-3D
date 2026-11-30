@@ -1,4 +1,4 @@
-import { entranceSteps, roofSlab, waterTank } from './block-details.js'
+import { entranceSteps, entryGlazing, roofSlab, waterTank } from './block-details.js'
 
 // The Administration Block follows Overture footprint 1fcf6b71 (18.7 m estimated
 // height) beside the Campus Lawn. A campus member identified it, including the
@@ -20,6 +20,7 @@ export const adminLayout = {
   canopy: { span: 16, depth: 4.2 },
   bays: [-20, 20],
   entrance: [16.9, 0],
+  avenueEntry: { x: 0, width: 4.6, height: 3.32, recess: 1.65 },
 }
 
 const white = '#f5f4ee'
@@ -41,10 +42,22 @@ function archedWindow(b, x, y, z, yaw, w = 1.3, h = 2.3) {
 
 export function buildAdminBlock(b, layout = adminLayout) {
   const [w, d] = layout.size
-  const { floors, floorHeight: fh, portico, bays } = layout
+  const { floors, floorHeight: fh, portico, bays, avenueEntry } = layout
   const top = floors * fh + 0.3
   b.box(0, 0.15, 0, w + 0.9, 0.3, d + 0.9, '#c8c3b5')
-  b.box(0, top / 2 + 0.15, 0, w, top, d, white)
+  const { x: entryX, width: entryWidth, height: entryHeight, recess } = avenueEntry
+  const entry = b.at(entryX, -d / 2, Math.PI)
+  b.box(0, top / 2 + 0.15, recess / 2, w, top, d - recess, white)
+  b.box(0, (top + entryHeight) / 2 + 0.15, (recess - d) / 2, w, top - entryHeight, recess, white)
+  for (const side of [-1, 1]) {
+    const span = (w - entryWidth) / 2 + side * entryX
+    entry.box(side * (entryWidth + span) / 2, entryHeight / 2 + 0.15, -recess / 2,
+      span, entryHeight, recess, white)
+  }
+  entryGlazing(entry.at(0, -recess), entryWidth - 0.28, 0.3, 2.88)
+  entry.box(0, 0.15, 0.58, entryWidth + 1.3, 0.3, 1.45, '#c8c3b5')
+  entry.box(0, entryHeight + 0.2, 0.52, entryWidth + 1.38, 0.28, 1.45, white)
+  entry.box(0, entryHeight + 0.2, 1.27, entryWidth + 1.38, 0.12, 0.1, green)
   for (let f = 1; f <= floors; f++) b.box(0, 0.3 + f * fh - 0.1, 0, w + 0.2, 0.2, d + 0.2, '#dcded8')
 
   // Long elevations: paired arched windows between shallow piers.
@@ -68,7 +81,10 @@ export function buildAdminBlock(b, layout = adminLayout) {
     const count = Math.round(w / 3.3)
     for (let i = 0; i < count; i++) {
       const x = -w / 2 + (i + 0.5) * w / count
-      for (let f = 0; f < floors; f++) archedWindow(b, x, 0.3 + f * fh + 1.85, end * d / 2, yaw)
+      for (let f = 0; f < floors; f++) {
+        if (end < 0 && f === 0 && Math.abs(x - entryX) < entryWidth / 2 + 0.9) continue
+        archedWindow(b, x, 0.3 + f * fh + 1.85, end * d / 2, yaw)
+      }
     }
   }
   // Stepped bays at either end of the lawn front, each rising to a curved parapet.
