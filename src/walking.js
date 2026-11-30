@@ -1,11 +1,10 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { walkDelta } from './walk-space.js'
+import { walkInteriorAt, walkingSpeed } from './walk-travel.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
 const lookLimit = 1.15
-const walkSpeed = 2.75
-const runSpeed = 5.5
 const eyeHeight = 1.58
 const moveKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
@@ -13,7 +12,7 @@ const moveKeys = new Set([
 ])
 
 export function createWalkingView({
-  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, invalidate,
+  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, invalidate,
 }) {
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
   const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
@@ -21,20 +20,21 @@ export function createWalkingView({
   let space, avatar, position, input, drag, touch, lockRequest
   let heading, pitch, zoom, armFraction, avatarHeading, stride, lastSafe
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
-  let motionX = 0, motionZ = 0
+  let motionX = 0, motionZ = 0, jogTime = 0
+  let paused = false, cycling = false, interior = null
   let side = 0, forward = 0, running = false, jump = false, cameraSettling = false
 
   const locked = () => document.pointerLockElement === canvas
   const firstPerson = () => zoom < firstPersonZoom
   function report() {
-    onChange({ firstPerson: firstPerson(), running, locked: locked() })
+    onChange({ firstPerson: firstPerson(), running, locked: locked(), cycling, interior })
     invalidate()
   }
 
   function look(dx, dy, scale) {
     const gain = scale * sensitivity
     heading += dx * gain
-    pitch = MathUtils.clamp(pitch - dy * gain, -lookLimit, lookLimit)
+    pitch = MathUtils.clamp(pitch - dy * gain, -lookLimit, interior ? 1.48 : lookLimit)
     invalidate()
   }
 
@@ -64,7 +64,7 @@ export function createWalkingView({
   }
   function resetInput() {
     keys.clear()
-    motionX = motionZ = 0
+    motionX = motionZ = jogTime = 0
     resetDrag()
     jump = false
     resetJoystick()
@@ -80,7 +80,12 @@ export function createWalkingView({
       return
     }
     if (!position) return
-    if (!locked()) resetInput()
+    if (!locked()) {
+      const releasedByBrowser = lockRequest !== null
+      lockRequest = null
+      resetInput()
+      if (releasedByBrowser && document.hasFocus()) onUnlock?.()
+    }
     report()
   }
   document.addEventListener('pointerlockchange', pointerLockChanged)
@@ -91,7 +96,7 @@ export function createWalkingView({
       target.addEventListener(type, handler, { ...options, signal: input.signal })
 
     on(host, 'keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (paused || e.ctrlKey || e.metaKey || e.altKey) return
       if (moveKeys.has(e.code)) keys.add(e.code)
       else if (e.code === 'Space') {
         if (!e.repeat) jump = true
@@ -99,6 +104,8 @@ export function createWalkingView({
         if (!e.repeat) onInspect?.()
       } else if (e.code === 'KeyV') {
         if (!e.repeat) toggleView()
+      } else if (e.code === 'KeyB') {
+        if (!e.repeat) toggleCycle()
       } else return
       e.preventDefault()
       invalidate()
@@ -109,7 +116,7 @@ export function createWalkingView({
     on(document, 'visibilitychange', resetInput)
 
     on(canvas, 'pointerdown', (e) => {
-      if (e.button !== 0 || drag) return
+      if (paused || e.button !== 0 || drag) return
       host.focus({ preventScroll: true })
       if (locked()) return
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0 }
@@ -144,7 +151,7 @@ export function createWalkingView({
       if (locked()) look(e.movementX, e.movementY, 0.0025)
     })
     on(canvas, 'wheel', (e) => {
-      if (e.ctrlKey) return
+      if (paused || e.ctrlKey) return
       e.preventDefault()
       const amount = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaY
       setZoom(zoom + MathUtils.clamp(amount * 0.012, -1.25, 1.25))
@@ -164,7 +171,7 @@ export function createWalkingView({
       invalidate()
     }
     on(joystick, 'pointerdown', (e) => {
-      if (touch || e.button !== 0) return
+      if (paused || touch || e.button !== 0) return
       e.preventDefault()
       host.focus({ preventScroll: true })
       const rect = joystick.getBoundingClientRect()
@@ -190,17 +197,33 @@ export function createWalkingView({
     setZoom(firstPerson() ? cameraDistance : 0)
   }
 
+  function toggleCycle() {
+    cycling = !cycling
+    jogTime = 0
+    report()
+  }
+
+  function syncInterior() {
+    const next = walkInteriorAt(position)
+    if (next === interior) return
+    interior = next
+    if (!interior) pitch = Math.min(pitch, lookLimit)
+    report()
+  }
+
   function updateCamera(dt) {
     const s = Math.sin(heading), c = Math.cos(heading)
     const flat = Math.cos(pitch)
-    eye.set(position.x, position.y + eyeHeight, position.z)
+    const riding = cycling && !interior
+    eye.set(position.x, position.y + (riding ? 1.7 : eyeHeight), position.z)
     camera.position.copy(eye)
     cameraSettling = false
     let showAvatar = false
     if (!firstPerson()) {
-      const shoulder = 0.57
-      arm.set(-s * flat * zoom + c * shoulder, Math.max(-0.35, 0.56 - Math.sin(pitch) * zoom),
-        c * flat * zoom + s * shoulder)
+      const shoulder = interior ? 0.35 : 0.57
+      const reach = interior ? Math.min(zoom, 2.55) : zoom
+      arm.set(-s * flat * reach + c * shoulder, Math.max(-0.35, 0.56 - Math.sin(pitch) * reach),
+        c * flat * reach + s * shoulder)
       let safe = 1
       const distance = arm.length()
       const count = Math.ceil(distance / 0.18)
@@ -218,11 +241,43 @@ export function createWalkingView({
     }
     probe.set(s * flat, Math.sin(pitch), -c * flat).add(camera.position)
     camera.lookAt(probe)
-    avatar.update(position, avatarHeading, stride, showAvatar)
+    avatar.update(position, avatarHeading, stride, showAvatar, riding)
+  }
+
+  function findSpawn(point, searchRadius) {
+    space ??= createSpace()
+    return space.spawn(point, searchRadius)
+  }
+
+  function placeWalker(start, yaw) {
+    if (position) releaseInput()
+    else {
+      zoom = cameraDistance
+      bindInput()
+    }
+    position = { ...start }
+    lastSafe = { ...start }
+    motionX = motionZ = jogTime = 0
+    heading = yaw
+    avatarHeading = Math.PI - yaw
+    pitch = -0.105
+    armFraction = 1
+    stride = { phase: 0, amount: 0 }
+    avatar ??= createAvatar()
+    syncInterior()
+    updateCamera(0)
+    report()
   }
 
   return {
-    camera,
+    camera,findSpawn,placeWalker,
+    get interior() { return interior },
+    get paused() { return paused },
+    setPaused(value) {
+      paused = value
+      if (paused) releaseInput()
+      invalidate()
+    },
     get active() { return !!position },
     get locked() { return locked() },
     get pose() { return position ? { ...position, heading } : null },
@@ -246,6 +301,7 @@ export function createWalkingView({
       if (!target || !space.clear(target.x, target.y, target.z)) return false
       releaseInput()
       position = { ...target }
+      syncInterior()
       updateCamera(0)
       invalidate()
       return true
@@ -265,46 +321,33 @@ export function createWalkingView({
       camera.updateProjectionMatrix()
     },
     start(point, yaw, searchRadius) {
-      space ??= createSpace()
-      const start = space.spawn(point, searchRadius)
+      const start = findSpawn(point, searchRadius)
       if (!start) return false
-      if (position) releaseInput()
-      else {
-        zoom = cameraDistance
-        bindInput()
-      }
-      position = start
-      lastSafe = { ...start }
-      motionX = motionZ = 0
-      heading = yaw
-      avatarHeading = Math.PI - yaw
-      pitch = -0.105
-      armFraction = 1
-      stride = { phase: 0, amount: 0 }
-      avatar ??= createAvatar()
-      updateCamera(0)
-      report()
+      placeWalker(start, yaw)
       return true
     },
     stop() {
       if (!position) return
       input.abort()
       releaseInput()
-      running = false
+      running = paused = cycling = false
+      interior = null
       avatar.update(position, avatarHeading, stride, false)
       position = null
     },
     releaseInput,
-    toggleView,
+    toggleView, toggleCycle,
     toggleRun() {
       running = !running
       report()
     },
     hop() {
+      if (paused || (cycling && !interior)) return
       jump = true
       invalidate()
     },
     update(dt) {
+      if (paused) { updateCamera(dt); return }
       let f = forward, s = side
       if (keys.has('KeyW') || keys.has('ArrowUp')) f++
       if (keys.has('KeyS') || keys.has('ArrowDown')) f--
@@ -313,7 +356,9 @@ export function createWalkingView({
       if (keys.has('ArrowLeft')) heading -= dt * 1.7
       if (keys.has('ArrowRight')) heading += dt * 1.7
       const sprint = running || keys.has('ShiftLeft') || keys.has('ShiftRight')
-      const speed = (sprint ? runSpeed : walkSpeed) * pace
+      const riding = cycling && !interior
+      jogTime = sprint && (f || s) && !riding ? Math.min(1.25, jogTime + dt) : 0
+      const speed = walkingSpeed(pace, jogTime, riding)
       const distance = speed * dt
       const [vx, vz] = walkDelta(heading, f, s, speed)
       const { x, z } = position
@@ -324,7 +369,7 @@ export function createWalkingView({
         const response = f || s ? 24 : 34
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
-        space.advance(position, motionX * step, motionZ * step, step, jump && i === 0)
+        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0)
       }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)
@@ -338,6 +383,7 @@ export function createWalkingView({
       }
       const motion = distance && position.grounded ? Math.min(1, travelled / distance) : 0
       stride.amount = MathUtils.damp(stride.amount, motion * (sprint ? 0.61 : 0.43), 12, dt)
+      syncInterior()
       updateCamera(dt)
     },
     dispose() {

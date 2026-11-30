@@ -175,10 +175,11 @@ export function modelKit(scene, onTextureLoad) {
   let placeTransform = null
   let owner = null
   let layer = 'terrain'
+  let walkCover = null
   function part(shape, x, y, z, w, h, d, color, yaw = 0, pitch = 0, roll = 0) {
     if (w <= 0 || h <= 0 || d <= 0) return
-    const key = layer + '/' + shape
-    if (!batches.has(key)) batches.set(key, {layer, shape, instances: []})
+    const key = layer + '/' + shape + (walkCover ? '/' + walkCover : '')
+    if (!batches.has(key)) batches.set(key, {layer, shape, walkCover, instances: []})
     if(placeTransform){
       const p=placeTransform,a=p.rotation||0,dx=x-p.x,dz=z-p.z
       x=p.x+Math.cos(a)*dx+Math.sin(a)*dz
@@ -205,12 +206,13 @@ export function modelKit(scene, onTextureLoad) {
   }
   function finish() {
     const tint = new THREE.Color()
-    for (const {layer,shape,instances} of batches.values()) {
+    for (const {layer,shape,walkCover,instances} of batches.values()) {
       const geometry = geometries[{brick:'box',canopyGlass:'box'}[shape] || shape]
       const glass = shape==='canopyGlass'
       const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,instances.length)
       mesh.userData.layer=layer
       mesh.userData.shape=shape
+      if(walkCover)mesh.userData.walkCover=walkCover
       mesh.userData.owners=[]
       mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
       mesh.receiveShadow=true
@@ -233,7 +235,7 @@ export function modelKit(scene, onTextureLoad) {
     concreteMaterial.dispose(); concreteMap.dispose()
   }
   return {box,part,cylinder,strip,oval,finish,meshes,ownerMeshes,dispose,
-    transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value}}
+    transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value}}
 }
 
 export function randomSequence(seed) {

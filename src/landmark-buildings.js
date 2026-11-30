@@ -83,7 +83,7 @@ export function landmarkBuilding(kit, p) {
       buildHospital(b)
       break
     case 'opd':
-      buildOutpatient(b)
+      buildOutpatient(b, kit)
       break
     case 'admin-block':
       buildAdminBlock(b)

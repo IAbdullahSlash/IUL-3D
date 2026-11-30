@@ -67,7 +67,7 @@ function walkEntry(place, points) {
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkChange=()=>{},joystick}={}) {
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onWalkChange=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65))
   renderer.shadowMap.enabled=true
@@ -125,11 +125,20 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let movement=null,route=null,routeEnabled=true,buildingView=null
   const mapBackground=world.background, mapFog=world.fog
   const walkSigns=createWalkSignposts(world,places)
-  let walkDestination=null
+  let walkDestination=null, walkFlight=null, activeCover=null
+  const walkCovers=kit.meshes.filter(mesh=>mesh.userData.walkCover)
+  const flyCamera=new THREE.PerspectiveCamera()
+  const flyLook=new THREE.Vector3()
+  const syncCover=key=>{
+    if(activeCover===key)return
+    activeCover=key
+    for(const mesh of walkCovers)mesh.layers.set(key && mesh.userData.walkCover===key ? 1 : 0)
+    dirty=true
+  }
   const walkBackground=new THREE.Color('#d6e6e9')
   const walkFog=new THREE.Fog(walkBackground,115,385)
   const walking=createWalkingView({
-    canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,
+    canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,
     createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
     createAvatar:()=>createWalkAvatar(world),
   })
@@ -183,6 +192,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     width=Math.max(1,host.clientWidth); height=Math.max(1,host.clientHeight)
     renderer.setSize(width,height,false)
     walking.resize(width,height)
+    if(walkFlight){
+      flyCamera.aspect=walking.camera.aspect
+      flyCamera.updateProjectionMatrix()
+    }
     if(walking.active){markDirty();return}
     if(width!==mapWidth||height!==mapHeight){
       mapWidth=width;mapHeight=height
@@ -202,14 +215,39 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
     if(walking.active){
-      if(!dirty && reducedMotion.matches && !walking.moving){onWalkPosition(walking.pose,t);previous=t;return}
+      if(walkFlight){
+        const flight=walkFlight
+        const t01=THREE.MathUtils.clamp((t-flight.started)/1050,0,1)
+        if(t01===1){
+          walkFlight=null
+          finishWalkJump(flight)
+        }else{
+          const smooth=t01*t01*(3-2*t01)
+          const arc=Math.sin(Math.PI*t01)
+          flyCamera.position.lerpVectors(flight.from,flight.to,smooth)
+          flyCamera.position.y+=flight.height*arc
+          flyLook.lerpVectors(flight.lookFrom,flight.lookTo,smooth)
+          flyCamera.lookAt(flyLook)
+          renderer.render(world,flyCamera)
+          previous=t
+          return
+        }
+      }
+      if(!dirty && reducedMotion.matches && !walking.moving){
+        if(!walking.paused)onWalkPosition(walking.pose,t)
+        previous=t
+        return
+      }
       if(!dirty && t-previous<1000/30-1)return
       const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
       walking.update(dt)
       const walkPose=walking.pose
-      onWalkPosition(walkPose,t)
+      if(!walking.paused){
+        onWalkPosition(walkPose,t)
+        if(!reducedMotion.matches)actors.update(Math.min(dt,.12))
+      }
       updateWalkSigns(walkPose)
-      if(!reducedMotion.matches)actors.update(Math.min(dt,.12))
+      syncCover(walking.interior)
       previous=t;dirty=false
       renderer.render(world,walking.camera)
       return
@@ -370,6 +408,40 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     dirty=true
   }
 
+  function finishWalkJump({spawn,yaw,onArrival}){
+    walking.placeWalker(spawn,yaw)
+    walking.setPaused(false)
+    syncCover(walking.interior)
+    updateWalkSigns(walking.pose)
+    onArrival()
+  }
+
+  function jumpWalk(id,onArrival){
+    const place=byId.get(id)
+    if(!walking.active || !place || walkFlight)return false
+    const {point,yaw}=walkEntry(place)
+    const spawn=walking.findSpawn(point,9)
+    if(!spawn)return false
+    const {x,y,z}=spawn
+    const camera=walking.camera
+    const from=camera.position.clone()
+    const distance=Math.hypot(from.x-x,from.z-z)
+    if(reducedMotion.matches || distance<8){
+      finishWalkJump({spawn,yaw,onArrival})
+      return true
+    }
+    walking.setPaused(true)
+    syncCover(null)
+    flyCamera.copy(camera)
+    const heading=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw))
+    const to=new THREE.Vector3(x,y+2,z).addScaledVector(heading,-3.5)
+    const lookFrom=camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10).add(from)
+    const lookTo=new THREE.Vector3(x,y+1.4,z).addScaledVector(heading,8)
+    walkFlight={spawn,yaw,onArrival,from,to,lookFrom,lookTo,
+      started:performance.now(),height:THREE.MathUtils.clamp(distance*.27,16,90)}
+    return true
+  }
+
   function closeBuildingView(){
     if(!buildingView)return
     buildingView.dispose()
@@ -383,7 +455,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
-    walking,
+    walking,jumpWalk,
     setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points}={}){
       cancelGroundPick()
@@ -397,12 +469,15 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       controls.enabled=false
       world.background=walkBackground;world.fog=walkFog
       groundRoute(true)
+      syncCover(walking.interior)
       updateWalkSigns(walking.pose)
       previous=performance.now()
       return true
     },
     stopWalk(){
+      walkFlight=null
       walking.stop()
+      syncCover(null)
       walkSigns.hide()
       setWalkTurn(null)
       controls.enabled=true

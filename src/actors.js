@@ -123,14 +123,24 @@ function student(index) {
 
 export function createWalkAvatar(scene) {
   const player = { parts: student(6), locate() {} };
+  const rider = { parts: motorbike(1, true), locate() {} };
   const avatar = batchActors(scene, [player]);
-  avatar.group.name = 'Walk avatar';
-  avatar.group.userData.excludeFromExport = true;
-  avatar.group.visible = false;
+  const bike = batchActors(scene, [rider]);
+  for (const actor of [avatar, bike]) {
+    actor.group.name = actor === avatar ? 'Walk avatar' : 'Walk bike';
+    actor.group.userData.excludeFromExport = true;
+    actor.group.visible = false;
+  }
   return {
-    update(position, yaw, stride, visible) {
-      avatar.group.visible = visible;
+    update(position, yaw, stride, visible, cycling = false) {
+      avatar.group.visible = visible && !cycling;
+      bike.group.visible = visible && cycling;
       if (!visible) return;
+      if (cycling) {
+        Object.assign(rider, position, { yaw });
+        bike.update(0);
+        return;
+      }
       Object.assign(player, position, {
         yaw,
         swing: Math.sin(stride.phase) * stride.amount,
@@ -138,7 +148,7 @@ export function createWalkAvatar(scene) {
       });
       avatar.update(0);
     },
-    dispose: avatar.dispose,
+    dispose() { avatar.dispose(); bike.dispose(); },
   };
 }
 

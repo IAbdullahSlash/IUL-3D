@@ -1506,3 +1506,22 @@ dialog::backdrop {
     padding: 0 8px;
   }
 }
+
+.walk-pause-actions {
+  display: grid;
+  gap: 9px;
+  margin-top: 15px;
+}
+.walk-pause-actions .secondary {
+  margin: 0;
+}
+.walk-pause-actions .secondary[aria-pressed='true'] {
+  background: #deeee4;
+  border-color: #7aab91;
+}
+#walk-jump-dialog .primary {
+  margin-top: 12px;
+}
+#walk-jump-status:empty {
+  display: none;
+}

@@ -1,6 +1,7 @@
-import { edges, entranceSteps, entryGlazing, roofEdge, roofSlab } from './block-details.js'
+import { edges, entranceSteps, roofEdge, roofSlab } from './block-details.js'
 import { libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
 import { solarRow } from './roof-details.js'
+import { auditoriumHall, libraryPassage } from './walk-interior-layouts.js'
 
 const white = '#f3f1e9'
 const claret = '#8b4e55'
@@ -33,7 +34,7 @@ function bar(b, a, c, width, color) {
 
 // The Central Library walkthrough shows an open multi-storey reading court,
 // white floor edges, polished horizontal railings and a returning stair.
-function atrium(b, w, d, h) {
+function atrium(b, w, d, h, kit) {
   const lightW = w * 0.5,
     lightD = d * 0.5
   const sideW = (w - lightW) / 2,
@@ -41,13 +42,27 @@ function atrium(b, w, d, h) {
   b.box(0, 0.14, 0, w, 0.28, d, '#d8d5c9')
   for (const sign of [-1, 1]) {
     const wing = b.at((sign * (w - sideW)) / 2, 0)
-    wing.box(0, h / 2, 0, sideW, h, d, white)
+    if (sign < 0) wing.box(0, h / 2, 0, sideW, h, d, white)
+    else {
+      const { x, width, height, z0, z1 } = libraryPassage
+      const inside = lightW / 2, outside = w / 2
+      const lo = x - width / 2, hi = x + width / 2
+      const start = z0 - libraryLayout.bodyZ, turn = z1 - libraryLayout.bodyZ
+      for (const [x0, x1, near, far, base] of [
+        [inside, outside, -d / 2, start, 0],
+        [inside, outside, start, d / 2, height],
+        [inside, lo, turn, d / 2, 0],
+        [hi, outside, turn, d / 2, 0],
+      ]) b.box((x0 + x1) / 2, (h + base) / 2, (near + far) / 2, x1 - x0, h - base, far - near, white)
+    }
     roofSlab(wing, sideW, d, h)
     const end = b.at(0, (sign * (d - endD)) / 2)
     // The auditorium hall takes the two lower floors of the front block.
     const base = sign > 0 ? auditoriumHall.top : 0
+    if (sign > 0) kit.walkCover('auditorium')
     end.box(0, (h + base) / 2, 0, lightW, h - base, endD, white)
     roofSlab(end, lightW, endD, h)
+    kit.walkCover(null)
   }
   const floors = 5,
     rise = h / floors
@@ -190,9 +205,8 @@ function atrium(b, w, d, h) {
 // grey walls, wooden double doors at the top of the seating and a white ceiling
 // with recessed lights. It fills the two lower floors of the library's front
 // block behind the auditorium portal, which opens onto the top cross aisle.
-export const auditoriumHall = { x0: -12.4, x1: 12.4, z0: 6.85, z1: 18.24, top: 10.32, landing: 1.5, door: [-3.5, 2.6] }
 
-function auditoriumInterior(b) {
+function auditoriumInterior(b, kit) {
   const { x0, x1, z0, z1, top, landing, door } = auditoriumHall
   const slate = '#56625f', upper = '#7c8784', red = '#9b1f27', seatRed = '#8e1d24', carpet = '#b3302d'
   const cx = (x0 + x1) / 2, w = x1 - x0
@@ -205,8 +219,10 @@ function auditoriumInterior(b) {
     b.box(x, 7.4, (z0 + z1) / 2, 0.06, 4.6, z1 - z0, upper)
     for (let z = z0 + 1.5; z < z1 - 1; z += 2.4) b.box(x + s * 0.06, 5.2, z, 0.08, 0.5, 0.3, '#f1ede0')
   }
+  kit.walkCover('auditorium')
   for (let x = x0 + 1.6; x < x1 - 1; x += 3.1)
     for (let z = z0 + 1.2; z < z1 - 0.6; z += 2.2) b.box(x, top - 0.04, z, 0.6, 0.04, 0.6, '#f6f3e6')
+  kit.walkCover(null)
   // Stage with a backdrop and lectern; red carpet before it.
   const stageD = 2.6
   b.box(cx, 0.6, z0 + 0.3 + stageD / 2, w, 1.0, stageD, '#7a5a40')
@@ -413,11 +429,20 @@ function curvedRoof(b, w, d, y, rise, kind) {
 export function buildLibrary(b, p, kit) {
   const { w, d, deck, bodyDepth, bodyZ, auditorium, skylight, entrance } = libraryLayout
   const body = b.at(0, bodyZ)
-  atrium(body, w - 1.47, bodyDepth - 1.47, deck)
+  atrium(body, w - 1.47, bodyDepth - 1.47, deck, kit)
   for (const [i, [face, span]] of edges(body, w, bodyDepth).entries()) {
     if (i === 0) continue
     libraryElevation(face, span, deck)
     roofEdge(face, span, deck, 0.54, '#c4bcb2', white)
+  }
+
+  const {x: doorX, width: doorWidth, height: doorHeight} = libraryPassage
+  function entryWall(wall, centerX, width, depth, height, z = 0) {
+    const lo = centerX - width / 2, hi = centerX + width / 2
+    wall.box(0, (height + doorHeight) / 2, z, width, height - doorHeight, depth, white)
+    for (const [a, c] of [[lo, Math.min(hi, doorX - doorWidth / 2)], [Math.max(lo, doorX + doorWidth / 2), hi]]) {
+      if (c > a) wall.box((a + c) / 2 - centerX, doorHeight / 2, z, c - a, doorHeight, depth, white)
+    }
   }
 
   // Green slit windows and four claret vaults distinguish the stair enclosures.
@@ -425,7 +450,8 @@ export function buildLibrary(b, p, kit) {
     const tower = b.at(x, z)
     const front = z > 0
     const bottom = front ? 0 : deck
-    tower.box(0, (base + bottom) / 2, 0, w - 0.29, base - bottom, d - 0.29, white)
+    if (front && x > 0) entryWall(tower, x, w - 0.29, d - 0.29, base)
+    else tower.box(0, (base + bottom) / 2, 0, w - 0.29, base - bottom, d - 0.29, white)
     if (front) {
       const face = tower.at(0, d / 2)
       for (let i = 0; i < 5; i++) {
@@ -442,8 +468,11 @@ export function buildLibrary(b, p, kit) {
 
   for (const side of [-1, 1]) {
     const flank = b.at(side * 22.15, 21.38)
-    flank.box(0, deck / 2, -0.5, 6.42, deck, 6.93, white)
-    libraryElevation(flank.at(0, 3.82), 6.99, deck, { bays: [[0, 4.42]] })
+    if (side > 0) entryWall(flank, 22.15, 6.42, 6.93, deck, -0.5)
+    else flank.box(0, deck / 2, -0.5, 6.42, deck, 6.93, white)
+    const face = flank.at(0, 3.82)
+    if (side > 0) entryWall(face, 22.15, 6.99, .83, doorHeight + .05, -.34)
+    libraryElevation(face, 6.99, deck, { bays: [[0, 4.42]], base: side > 0 ? doorHeight : 0 })
     roofSlab(flank, 6.88, 7.65, deck)
   }
 
@@ -473,19 +502,26 @@ export function buildLibrary(b, p, kit) {
   roofEdge(fore, 24.4, deck, 0.54, '#c4bcb2', white)
 
   const entry = b.at(entrance[0], d / 2 + 0.08)
-  entry.box(0, 1.71, 0.012, 5.45, 3.42, 0.19, white)
-  entryGlazing(entry.at(0, 0.12), 5.08, 0.42)
+  for (const side of [-1, 1]) {
+    entry.box(side * (doorWidth + 5.45) / 4, 1.71, 0.012, (5.45 - doorWidth) / 2, 3.42, 0.19, white)
+    entry.box(side * (doorWidth / 2 - .06), 1.6, .46, .09, 2.36, .82, '#658580')
+  }
   entry.box(0, 0.21, 0.65, 5.86, 0.42, 1.48, '#c2b9a8')
   entry.box(0, 3.64, 0.73, 5.9, 0.25, 1.78, stone)
   entranceSteps(entry.at(0, 1.25), 5.88, 0.42, 2)
+  // Foundation between the entry and the reading-court slab, level with the outdoor apron.
+  const passageStart = bodyZ + bodyDepth / 2 - 1.5
+  b.box(doorX, .11, (passageStart + d / 2) / 2, doorWidth, .22, d / 2 - passageStart, '#d8d5c9')
   fore.box(0, 0.12, 1.74, w, 0.2, 5.92, '#c3b4a2')
 
-  auditoriumInterior(b)
+  auditoriumInterior(b, kit)
   kit.owner('auditorium')
   auditoriumPortal(b.at(auditorium.x, auditorium.z))
   kit.owner(p.id)
 
   const ridge = b.at(skylight.x, skylight.z)
+  kit.walkCover('library')
   curvedRoof(ridge, skylight.w, skylight.d, deck + 0.12, skylight.rise, 'canopyGlass')
+  kit.walkCover(null)
   for (const { x, z, w, d } of libraryArrays) solarRow(b.at(x, z), w, deck, 7, d, 0.19)
 }

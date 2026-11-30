@@ -150,9 +150,9 @@ $('#app').innerHTML = `<header class="topbar">
       <div class="walk-top">
         <div class="walk-location">
           <div class="walk-origin">${icon('footprints', 19)}<div><strong>Walk mode</strong><span id="walk-origin"></span></div></div>
-          <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button></div>
+          <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button><button data-action="open-walk-jump" aria-haspopup="dialog">Jump to…</button></div>
         </div>
-        <div class="walk-buttons"><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-exit" aria-keyshortcuts="Escape">${icon('x', 17)}<span>Exit</span></button></div>
+        <div class="walk-buttons"><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-pause" aria-keyshortcuts="Escape" aria-haspopup="dialog">${icon('list', 17)}<span>Pause</span></button></div>
       </div>
       <section class="walk-wayfinding" aria-label="Walk directions">
         <div id="walk-guidance-panel" class="walk-card" hidden>
@@ -172,10 +172,10 @@ $('#app').innerHTML = `<header class="topbar">
       </div>
       <div class="walk-touch">
         <div id="walk-stick" class="walk-stick" aria-hidden="true"><div></div></div>
-        <div class="walk-buttons"><button data-action="walk-run" aria-pressed="false">Run</button><button data-action="walk-hop">Hop</button></div>
+        <div class="walk-buttons"><button data-action="walk-run" aria-pressed="false">Jog</button><button data-action="walk-hop">Hop</button></div>
       </div>
       <p class="walk-touch-hint">Joystick to move · Drag to look · Tap signs</p>
-      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Run</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><span id="walk-look"></span></div>
+      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><span id="walk-look"></span></div>
     </div>
     <div id="walk-message" role="status" hidden></div>
     <div id="announcer" role="status" class="sr"></div>
@@ -189,6 +189,26 @@ $('#app').innerHTML = `<header class="topbar">
     <p id="walk-route-status" role="status"></p>
     <button class="secondary" data-action="walk-tour">${icon('footprints', 16)} First day on campus tour</button>
     <p class="walk-modal-note">Central Library, Central Canteen, then Block D</p>
+  </div>
+</dialog>
+<dialog id="walk-jump-dialog" aria-labelledby="walk-jump-title">
+  <div class="modal-body">
+    <div class="modal-head"><h2 id="walk-jump-title">Jump to a place</h2><button class="icon-btn" data-action="close-walk-jump" aria-label="Close jump picker">${icon('x')}</button></div>
+    <div class="route-field"><label for="walk-jump-destination">Campus place</label><select id="walk-jump-destination"><option value="">Choose a place</option>${selectOptions('')}</select></div>
+    <p id="walk-jump-status" role="status"></p>
+    <button class="primary" data-action="jump-walk" disabled>${icon('map-pin', 16)} Jump</button>
+  </div>
+</dialog>
+<dialog id="walk-pause-dialog" aria-labelledby="walk-pause-title">
+  <div class="modal-body">
+    <div class="modal-head"><h2 id="walk-pause-title">Walk paused</h2></div>
+    <div class="walk-pause-actions">
+      <button class="primary" data-action="resume-walk" autofocus>Resume</button>
+      <button class="secondary" data-action="walk-view"><span>First person</span></button>
+      <button class="secondary" data-action="walk-cycle" aria-pressed="false" aria-keyshortcuts="B">Cycle mode</button>
+      <p id="walk-cycle-status" class="walk-modal-note" hidden>Cycle mode resumes outdoors.</p>
+      <button class="secondary" data-action="walk-exit">Exit Walk mode</button>
+    </div>
   </div>
 </dialog>
 <dialog id="walk-settings-dialog" aria-labelledby="walk-settings-title">
@@ -211,6 +231,8 @@ $('#app').innerHTML = `<header class="topbar">
 
 const walkRoutePicker = $('#walk-route-picker')
 const walkSettingsDialog = $('#walk-settings-dialog')
+const walkPauseDialog = $('#walk-pause-dialog')
+const walkJumpDialog = $('#walk-jump-dialog')
 const walkLandmarkDialog = $('#walk-landmark-dialog')
 const firstDayTour = ['library', 'cafeteria', 'block-d']
 
@@ -528,7 +550,8 @@ function onCameraChange(info = {}) {
   positionLabels()
 }
 let returnFocus, walkMessageTimer, walkNav, activeTour, walkLandmarkId
-let lastWalkUpdate = 0, minimapExpanded = false
+let lastWalkUpdate = 0, minimapExpanded = false, walkJumping = false
+let wasInterior = null
 function showWalkMessage(text) {
   if (walkRoutePicker.open) {
     $('#walk-route-status').textContent = text
@@ -715,9 +738,56 @@ function updateWalkSettings() {
     walkPace: Number($('#walk-pace').value),
   })
 }
+function pauseWalk() {
+  if (!state.walking || walkJumping || document.querySelector('dialog[open]')) return
+  scene.walking.setPaused(true)
+  walkPauseDialog.showModal()
+}
+function openWalkJump() {
+  scene.walking.releaseInput()
+  $('#walk-jump-destination').value = ''
+  $('#walk-jump-status').textContent = ''
+  $('[data-action="jump-walk"]').disabled = true
+  walkJumpDialog.showModal()
+  $('#walk-jump-destination').focus()
+}
+function jumpWalking() {
+  const id = $('#walk-jump-destination').value
+  if (!id || walkJumping) return
+  const name = byId(id).shortName
+  const destination = walkNav?.to
+  const tour = activeTour
+  walkJumping = true
+  $('#walk-hud').inert = true
+  $('#walk-message').textContent = `Traveling to ${name}…`
+  $('#walk-message').hidden = false
+  clearTimeout(walkMessageTimer)
+  if (!scene.jumpWalk(id, () => {
+    walkJumping = false
+    $('#walk-hud').inert = false
+    clearTimeout(walkMessageTimer)
+    $('#walk-message').hidden = true
+    if (walkJumpDialog.open) walkJumpDialog.close()
+    clearWalkGuidance(false)
+    $('#walk-origin').textContent = name
+    $('#viewport').focus({ preventScroll: true })
+    if (destination) routeFromHere(destination, tour)
+    refreshWalkHud(scene.walking.pose, performance.now(), true)
+    $('#announcer').textContent = `Now at ${name}.`
+  })) {
+    walkJumping = false
+    $('#walk-hud').inert = false
+    $('#walk-message').hidden = true
+    $('#walk-jump-status').textContent = 'No clear landing near this place.'
+  } else if (walkJumpDialog.open) walkJumpDialog.close()
+}
 function stopWalking(restoreFocus = true) {
   if (!state.walking) return
   state.walking = false
+  walkJumping = false
+  wasInterior = null
+  $('#walk-hud').inert = false
+  if (walkPauseDialog.open) walkPauseDialog.close()
   $('#app').classList.remove('walking')
   $('.map-area').classList.remove('walk-locked')
   $('#walk-hud').hidden = true
@@ -732,10 +802,17 @@ function stopWalking(restoreFocus = true) {
   returnFocus = null
   $('#announcer').textContent = 'Campus map'
 }
-function onWalkChange({ firstPerson, running, locked }) {
-  $('[data-action="walk-view"] span').textContent = firstPerson ? 'Third person' : 'First person'
+function onWalkChange({ firstPerson, running, locked, cycling, interior }) {
+  for (const text of document.querySelectorAll('[data-action="walk-view"] span'))
+    text.textContent = firstPerson ? 'Third person' : 'First person'
+  $('[data-action="walk-cycle"]').setAttribute('aria-pressed', String(cycling))
+  $('#walk-cycle-status').hidden = !cycling || !interior
+  $('[data-action="walk-hop"]').disabled = cycling && !interior
+  if (state.walking && !walkJumping && interior && interior !== wasInterior && cycling)
+    showWalkMessage('Walking indoors. Cycle mode resumes outdoors.')
+  wasInterior = interior
   $('[data-action="walk-run"]').setAttribute('aria-pressed', String(running))
-  $('#walk-look').textContent = locked ? 'Mouse to look · Esc to release' : 'Drag to look · Click to capture mouse'
+  $('#walk-look').textContent = locked ? 'Mouse to look · Esc to pause' : 'Drag to look · Click to capture mouse'
   $('.map-area').classList.toggle('walk-locked', locked)
 }
 function saveSelection() {
@@ -923,11 +1000,30 @@ document.addEventListener('click', (ev) => {
     case 'walk-here':
       startWalking({ placeId: state.selected }, byId(state.selected).shortName)
       break
+    case 'open-walk-jump':
+      openWalkJump()
+      break
+    case 'close-walk-jump':
+      walkJumpDialog.close()
+      break
+    case 'jump-walk':
+      jumpWalking()
+      break
+    case 'walk-pause':
+      pauseWalk()
+      break
+    case 'resume-walk':
+      walkPauseDialog.close()
+      break
+    case 'walk-cycle':
+      scene.walking.toggleCycle()
+      break
     case 'walk-exit':
       stopWalking()
       break
     case 'walk-view':
       scene.walking.toggleView()
+      if (walkPauseDialog.open) break
       $('#viewport').focus({ preventScroll: true })
       break
     case 'walk-run':
@@ -983,6 +1079,7 @@ document.addEventListener('click', (ev) => {
   }
 })
 document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'walk-jump-destination') $('[data-action="jump-walk"]').disabled = !ev.target.value
   if (walkRoutePicker.open && walkRoutePicker.contains(ev.target)) {
     const from = $('#walk-from').value, to = $('#walk-to').value
     $('#walk-route-status').textContent = ''
@@ -1010,10 +1107,11 @@ document.addEventListener('input', (ev) => {
   }
 })
 document.addEventListener('keydown', (ev) => {
-  if (document.querySelector('dialog[open]')) return
+  if (document.querySelector('dialog[open]') || walkJumping) return
   if (ev.key === 'Escape') {
     if (state.walking) {
-      if (!scene.walking.locked) stopWalking()
+      ev.preventDefault()
+      pauseWalk()
       return
     }
     toggleLayers(false)
@@ -1052,14 +1150,15 @@ document.addEventListener('keydown', (ev) => {
 $('#about').addEventListener('click', (e) => {
   if (e.target === $('#about')) $('#about').close()
 })
-for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog]) {
+for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog]) {
   dialog.addEventListener('close', () => {
-    if (state.walking) $('#viewport').focus({ preventScroll: true })
+    if (state.walking && dialog === walkPauseDialog) scene.walking.setPaused(false)
+    if (state.walking && !walkJumping) $('#viewport').focus({ preventScroll: true })
   })
 }
 sidebar()
 const opts = {
-  onSelect: pick, onCameraChange, onWalkChange, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, joystick: $('#walk-stick'),
+  onSelect: pick, onCameraChange, onWalkChange, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkUnlock: pauseWalk, joystick: $('#walk-stick'),
   onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
 }
 try {

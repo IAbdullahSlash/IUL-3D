@@ -323,7 +323,7 @@ function glassFronts(face, span, floor, roomW = 3.6) {
   }
 }
 
-function opdInteriors(b, main, wing) {
+function opdInteriors(b, main, wing, kit) {
   const { atrium } = outpatientLayout, { cream, runner, rail, granite } = opdInterior
   const fh = (main.h - 0.24) / main.levels
   const ax = atrium.x, az = atrium.z, S = atrium.ring, V = atrium.void
@@ -385,10 +385,12 @@ function opdInteriors(b, main, wing) {
   for (const [a, c] of [[wx0, ax - S], [ax + S, wx1]]) glassFronts(b.at((a + c) / 2, wz1, Math.PI), c - a - 0.4, 0.27)
   for (let x = wx0 + 3; x < wx1 - 3; x += 6.5) if (Math.abs(x - outpatientLayout.entrance[0]) > 4) waitingBench(b, x, wz0 + 0.45, 0, 4)
   // Skylight under the dome, seen from the atrium floor.
+  kit.walkCover('opd-atrium')
   b.part('round', ax, main.h + 0.25, az, 2 * V + 0.4, 0.05, 2 * V + 0.4, '#bcd3d8')
+  kit.walkCover(null)
 }
 
-export function buildOutpatient(b) {
+export function buildOutpatient(b, kit) {
   const { main, wing, core, front, entrance, atrium } = outpatientLayout
   const fh = (main.h - 0.24) / main.levels
   const S = atrium.ring
@@ -410,14 +412,18 @@ export function buildOutpatient(b) {
     2: [-door - 2.6, -door + 2.6, 3.1],
     0: [atrium.x - S - wing.x, atrium.x + S - wing.x],
   })
+  kit.walkCover('opd-lobby')
   for (let f = 1; f < wing.levels; f++) floorTier(wt, wing.w, wing.d, 0.24 + f * wfh, wfh, outpatientColors, 3.75)
   wardRoof(wt, wing.w, wing.d, wing.h, outpatientColors.stripe, outpatientColors.coping)
-  opdInteriors(b, main, wing)
+  kit.walkCover(null)
+  opdInteriors(b, main, wing, kit)
   // A ribbed glass dome over the atrium.
+  kit.walkCover('opd-atrium')
   const dome = b.at(atrium.x, atrium.z)
   dome.part('round', 0, main.h + 0.75, 0, 11.2, 1.5, 11.2, '#d9d3c4')
   dome.part('dome', 0, main.h + 1.5, 0, 10, 4.2, 10, '#9fb6bb')
   for (let i = 0; i < 8; i++) dome.box(0, main.h + 3.2, 0, 0.12, 3.4, 10.1, '#e7e3d8', i * Math.PI / 8, 0, 0)
+  kit.walkCover(null)
   plantRoom(b, core, main.h, '#9d8679')
   for (const x of [-17.3, -8.5, 12.2, 22.2]) rooftopVent(b.at(x, 5.58), main.h)
   // Covered entrance with its glass doors folded open.

@@ -39,15 +39,19 @@ Select **Walk** or press **2** to start at Gate 1. Select **Walk here** on a pla
 
 Use **Return to path** to recover your last position on the route. **Settings** lets you adjust movement speed, look sensitivity, and third-person camera distance. The **First day on campus tour** leads to the Central Library, Central Canteen, and Block D.
 
+**Jump to…** takes you to another campus entrance with a short fly-over. With reduced motion enabled, the jump is immediate. Inside the library, auditorium, and OPD, the camera moves closer and overhead covers are hidden where they would obscure the interior.
+
 | Control | Desktop | Touch |
 | --- | --- | --- |
 | Move | **WASD** or the up and down arrows | Joystick |
 | Look | Drag the view, click to capture the mouse, or use the left and right arrows | Drag the view |
-| Run or hop | Hold **Shift** or press **Space** | **Run** or **Hop** |
+| Jog or hop | Hold **Shift** while moving to build up to a jog, or press **Space** | **Jog** or **Hop** |
+| Cycle outdoors | **B**, or **Cycle mode** in the pause menu | **Cycle mode** in the pause menu |
 | Switch camera | **V**, scroll in or out, or select the camera button | Camera button |
 | Choose a route | **R** or **Route** | **Route** |
 | Inspect a sign | Click a building sign or entrance label, or look at it and press **E** | Tap a sign |
-| Return to the map | **Exit** or **2**. **Esc** releases the mouse first, if captured. | **Exit** |
+| Pause | **Esc** or **Pause** | **Pause** |
+| Return to the map | **Exit Walk mode** in the pause menu, or **2** | **Exit Walk mode** in the pause menu |
 
 Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible steps and courtyards. [Walk mode reference](https://lucknow-3d.vercel.app/)
 
