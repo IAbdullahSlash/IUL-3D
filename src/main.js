@@ -56,6 +56,7 @@ const inspectionNames = {
   emergency: 'Emergency frontage',
   forecourt: 'West forecourt',
   atrium: 'Atrium section',
+  interior: 'Interior',
 }
 const searchText = (value) =>
   value
@@ -278,6 +279,7 @@ function inspectionControls(p) {
   if (facadeViews[p.id].forecourt) modes.push('forecourt')
   if (p.kind !== 'gate' && p.kind !== 'spot') modes.push('roof')
   if (p.id === 'library' || facadeViews[p.id].atrium) modes.push('atrium')
+  if (facadeViews[p.id].interior) modes.push('interior')
   return `<div class="inspection" role="group" aria-label="Building views">${modes.map((mode) => `<button aria-pressed="${state.inspection === mode}" data-inspect="${mode}">${inspectionNames[mode]}</button>`).join('')}</div>`
 }
 function directory() {

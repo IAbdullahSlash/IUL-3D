@@ -54,6 +54,8 @@ export const facadeViews = {
     pitch: 0.16,
     width: 32,
     height: 22,
+    // Looking from behind the stage up the tiers, as the campus film does.
+    interior: { x: 0, z: 12.5, y: 3.6, yaw: Math.PI, pitch: 0.34, width: 28, height: 16, section: 4.2 },
   },
   medical: {
     x: 0, z: medicalLayout.wing.z, y: 14.8, yaw: -0.31, pitch: 0.34, width: 104, height: 54,

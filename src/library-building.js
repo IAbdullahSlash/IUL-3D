@@ -44,7 +44,9 @@ function atrium(b, w, d, h) {
     wing.box(0, h / 2, 0, sideW, h, d, white)
     roofSlab(wing, sideW, d, h)
     const end = b.at(0, (sign * (d - endD)) / 2)
-    end.box(0, h / 2, 0, lightW, h, endD, white)
+    // The auditorium hall takes the two lower floors of the front block.
+    const base = sign > 0 ? auditoriumHall.top : 0
+    end.box(0, (h + base) / 2, 0, lightW, h - base, endD, white)
     roofSlab(end, lightW, endD, h)
   }
   const floors = 5,
@@ -183,6 +185,66 @@ function atrium(b, w, d, h) {
   b.box(0.035, rise * 0.87 + 0.12, clockZ + 0.112, 0.023, 0.24, 0.02, '#555d54', 0, 0, -0.33)
 }
 
+// Central Auditorium hall, from the university campus film (0:33-0:38): tiered
+// rows of red upholstered seats in three blocks with red-carpeted aisles, slate
+// grey walls, wooden double doors at the top of the seating and a white ceiling
+// with recessed lights. It fills the two lower floors of the library's front
+// block behind the auditorium portal, which opens onto the top cross aisle.
+export const auditoriumHall = { x0: -12.4, x1: 12.4, z0: 6.85, z1: 18.24, top: 10.32, landing: 1.5, door: [-3.5, 2.6] }
+
+function auditoriumInterior(b) {
+  const { x0, x1, z0, z1, top, landing, door } = auditoriumHall
+  const slate = '#56625f', upper = '#7c8784', red = '#9b1f27', seatRed = '#8e1d24', carpet = '#b3302d'
+  const cx = (x0 + x1) / 2, w = x1 - x0
+  // Shell: stage wall, closing walls at the front corners, ceiling lights.
+  b.box(cx, (0.14 + top) / 2, z0 + 0.15, w, top - 0.14, 0.3, slate)
+  for (const x of [x0 - 0.15, x1 + 0.15]) b.box(x, (0.14 + top) / 2, (17.0 + z1) / 2, 0.3, top - 0.14, z1 - 17.0 + 0.1, slate)
+  // Side walls: dark slate dado, lighter panels above, on the side wings' faces.
+  for (const [x, s] of [[x0 + 0.04, 1], [x1 - 0.04, -1]]) {
+    b.box(x, 2.6, (z0 + z1) / 2, 0.06, 4.9, z1 - z0, slate)
+    b.box(x, 7.4, (z0 + z1) / 2, 0.06, 4.6, z1 - z0, upper)
+    for (let z = z0 + 1.5; z < z1 - 1; z += 2.4) b.box(x + s * 0.06, 5.2, z, 0.08, 0.5, 0.3, '#f1ede0')
+  }
+  for (let x = x0 + 1.6; x < x1 - 1; x += 3.1)
+    for (let z = z0 + 1.2; z < z1 - 0.6; z += 2.2) b.box(x, top - 0.04, z, 0.6, 0.04, 0.6, '#f6f3e6')
+  // Stage with a backdrop and lectern; red carpet before it.
+  const stageD = 2.6
+  b.box(cx, 0.6, z0 + 0.3 + stageD / 2, w, 1.0, stageD, '#7a5a40')
+  b.box(cx, 1.12, z0 + 0.3 + stageD / 2, w, 0.04, stageD, '#8b6a4c')
+  b.box(cx, 4.6, z0 + 0.32, w * 0.62, 5.2, 0.05, '#e7e2d6')
+  b.box(cx + 4, 1.6, z0 + 1.8, 0.8, 1.0, 0.6, '#5e4433')
+  const frontZ = z0 + 0.3 + stageD
+  b.box(cx, 0.2, frontZ + 0.6, w, 0.12, 1.2, carpet)
+  // Tiers: a top cross aisle at the portal's landing, then rows stepping down.
+  const rows = 8, rowD = 0.92, crossD = z1 - (z1 - 0.84)
+  const rise = (landing - 0.3) / rows
+  b.box(cx, (0.14 + landing) / 2, z1 - 0.42, w, landing - 0.14, 0.84, '#62686a')
+  b.box(cx, landing + 0.01, z1 - 0.42, w, 0.02, 0.84, carpet)
+  const aisles = [-4.6, 4.6]
+  for (let r = 0; r < rows; r++) {
+    const zr = z1 - 0.84 - (r + 0.5) * rowD, y = landing - (r + 1) * rise
+    b.box(cx, (0.14 + y) / 2, zr, w, y - 0.14, rowD, '#5d6264')
+    for (const a of aisles) b.box(a, y + 0.01, zr, 1.2, 0.02, rowD, carpet)
+    // Seats: three blocks between the aisles.
+    for (const [s0, s1] of [[x0 + 0.4, aisles[0] - 0.7], [aisles[0] + 0.7, aisles[1] - 0.7], [aisles[1] + 0.7, x1 - 0.4]]) {
+      const n = Math.floor((s1 - s0) / 0.56)
+      for (let i = 0; i < n; i++) {
+        const sx = s0 + (i + 0.5) * (s1 - s0) / n
+        b.box(sx, y + 0.45, zr - 0.05, 0.5, 0.14, 0.46, seatRed)
+        b.box(sx, y + 0.8, zr + 0.2, 0.5, 0.7, 0.12, red)
+      }
+      b.box((s0 + s1) / 2, y + 0.22, zr - 0.05, s1 - s0, 0.3, 0.3, '#3f3a38')
+    }
+  }
+  // Wooden double doors on the front wall, the portal door open.
+  for (const dx of [door[0], -9.2, 9.2]) {
+    const open = dx === door[0]
+    if (!open) b.box(dx, landing + 1.35, z1 - 0.04, 2.0, 2.7, 0.06, '#6e4a30')
+    b.box(dx, landing + 2.85, z1 - 0.06, 2.4, 0.18, 0.1, '#5a3c26')
+    for (const s of [-1, 1]) b.box(dx + s * 1.15, landing + 1.4, z1 - 0.06, 0.12, 2.8, 0.1, '#5a3c26')
+  }
+}
+
 function auditoriumPortal(b) {
   // The university campus film (00:31) and a 2026 reel frame (Instagram,
   // @integralunilko_official) show a white star-shaped surround with a maroon
@@ -192,13 +254,15 @@ function auditoriumPortal(b) {
   const red = '#8e3f38', granite = '#9b968c', steel = '#c9d0cd'
   const landing = 1.5
   // Back wall, landing and the white ledge above the doors.
-  b.box(0, 3.4, -0.38, 16.6, 6.8, 0.62, '#ede9db')
+  // Back wall, opened at the central doors onto the hall's top cross aisle.
+  const gap = auditoriumHall.door[1] / 2
+  for (const s of [-1, 1]) b.box(s * (8.3 + gap) / 2, 3.4, -0.38, 8.3 - gap, 6.8, 0.62, '#ede9db')
+  b.box(0, (landing + 3.1 + 6.8) / 2, -0.38, 2 * gap, 6.8 - landing - 3.1, 0.62, '#ede9db')
   b.box(0, landing / 2, 0.55, 16.2, landing, 1.9, granite)
   b.box(0, landing + 0.02, 0.55, 16.2, 0.04, 1.9, '#b3ada2')
   b.box(0, landing + 5.25, 0.55, 16.4, 0.32, 1.6, '#f3f1ea')
   // Central doors and side bays with silver collapsible grilles.
-  b.box(0, landing + 1.55, -0.02, 2.9, 3.1, 0.24, '#2f3a3a')
-  b.box(0, landing + 1.45, 0.12, 0.1, 2.9, 0.1, '#8a8f88')
+  for (const s of [-1, 1]) b.box(s * (gap + 0.05), landing + 1.55, 0.25, 0.08, 3.0, 1.2, '#3a4545', s * 0.3)
   for (const side of [-1, 1]) {
     const x = side * 5.3
     b.box(x, landing + 1.7, -0.04, 4.0, 3.4, 0.16, '#3d4746')
@@ -249,7 +313,7 @@ function auditoriumPortal(b) {
     const h = landing - (i + 1) * rise
     if (h <= 0) continue
     b.box(0, h / 2, 1.5 + i * tread + tread / 2, 16.2, h, tread + 0.02, granite)
-    b.box(0, h + 0.012, 1.5 + (i + 1) * tread - 0.05, 16.2, 0.03, 0.08, '#c3bdb1')
+    b.box(0, h + 0.012, 1.5 + (i + 1) * tread - 0.14, 16.2, 0.03, 0.26, '#c3bdb1')
   }
   const run = steps * tread
   for (const x of [-7.6, -2.4, 2.4, 7.6]) {
@@ -390,10 +454,19 @@ export function buildLibrary(b, p, kit) {
   })
   // The entrance wall sits back beneath the bridge. Four burgundy fins show
   // across the height of the glazed recess in the oblique campus photograph.
-  fore.box(0, deck * 0.383, -6.4, 24.3, deck * 0.766, 1.12, stone)
-  fore.box(0, deck * 0.375, -5.74, 13.2, deck * 0.63, 0.15, '#58686a')
+  // A doorway at the auditorium portal passes through the stone wall and glazing.
+  const [dx, dw] = auditoriumHall.door, dl = auditoriumHall.landing
+  const cut = (y, z, w, h, d, color, cx = 0) => {
+    const a = cx - w / 2, c = cx + w / 2, g0 = dx - dw / 2, g1 = dx + dw / 2
+    for (const [p, q] of [[a, Math.max(a, g0)], [Math.min(c, g1), c]]) if (q - p > 0.05) fore.box((p + q) / 2, y, z, q - p, h, d, color)
+    const b0 = y - h / 2, top = dl + 3.0
+    if (b0 < top && y + h / 2 > top) fore.box(dx, (top + y + h / 2) / 2, z, dw, y + h / 2 - top, d, color)
+  }
+  cut(deck * 0.383, -6.4, 24.3, deck * 0.766, 1.12, stone)
+  cut(deck * 0.375, -5.74, 13.2, deck * 0.63, 0.15, '#58686a')
   for (const x of [-6.38, -3.34, 0, 3.34, 6.38])
-    fore.box(x, deck * 0.383, -5.4, 0.27, deck * 0.645, 0.56, claret)
+    if (Math.abs(x - dx) > dw / 2 + 0.2) fore.box(x, deck * 0.383, -5.4, 0.27, deck * 0.645, 0.56, claret)
+  fore.box(dx, dl / 2, -4.2, dw, dl, 5.6, '#b7b1a6')
   for (const y of [5.9, 9.24, 13.10, 16.8])
     fore.box(0, y, -5.64, 13.2, 0.092, 0.14, '#a69a8d')
   roofSlab(fore.at(0, -3.66), 24.4, 7.2, deck)
@@ -407,6 +480,7 @@ export function buildLibrary(b, p, kit) {
   entranceSteps(entry.at(0, 1.25), 5.88, 0.42, 2)
   fore.box(0, 0.12, 1.74, w, 0.2, 5.92, '#c3b4a2')
 
+  auditoriumInterior(b)
   kit.owner('auditorium')
   auditoriumPortal(b.at(auditorium.x, auditorium.z))
   kit.owner(p.id)

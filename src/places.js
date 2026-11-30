@@ -55,7 +55,7 @@ export const places = [
     "The landscaped lawn and palms form a gathering space between the Administration Block, Block B and the canteen."),
   place("auditorium", "Central Auditorium", "Auditorium", "Amenities", "spot", "entrance",
     [-30.0, 46.3], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
-    "The auditorium’s red-framed canopy and star-shaped entrance are visible in the campus film. The modeled portal sits along the library frontage."),
+    "The auditorium's red-framed canopy and star-shaped entrance are visible in the campus film. Its central doors open onto the top of a tiered hall of red seats in three blocks, which the Interior view shows and walk mode can enter."),
   place("architecture", "Faculty of Architecture", "Architecture", "Academic", "spot", "entrance",
     [61.9, 126.9], [4, 4, 0.3], null, [81.000701, 26.956885], "Main avenue",
     "Overture Maps lists the Faculty of Architecture, Planning and Design at the east end of Block E. Directions use the block's field-side entrance."),

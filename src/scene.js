@@ -345,7 +345,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       const roof=mode==='roof'
       const defaultRoof=roof && !facade.roof
       // Buildings with their own section view (OPD) clip through it like the library.
-      const section=mode==='atrium' && facade.atrium
+      const section=(mode==='atrium'||mode==='interior') && facade[mode]
       const atrium=mode==='atrium' && !section
       const target=defaultRoof ? new THREE.Vector3(p.x,p.h*.46,p.z)
         : atrium ? localPosition(p,0,11,-2) : localPosition(p,detail.x,detail.y,detail.z)
