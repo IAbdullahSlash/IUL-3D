@@ -185,13 +185,20 @@ function floodlightMast(k, x, z, tx, tz) {
 }
 
 /**
- * Open-sided steel truss hall on the south-west edge of University Ground, from
- * 2026 campus reels (convocation, festival and Friday-prayer footage) and the
- * user's placement. Black lattice trusses on slender columns carry a low gabled
- * roof over red pavers; white bands with blue INTEGRAL UNIVERSITY letters hang
- * on the gables and the field-side eave. Ground-local metres, length along x.
+ * Open-sided steel truss hall in the strip outside the south-west edge of
+ * University Ground, between the field and the residential road, from 2026
+ * campus reels (convocation, festival and Friday-prayer footage) and the user's
+ * placement. Black lattice trusses on slender columns carry a low gabled roof
+ * over pink pavers; white bands with blue INTEGRAL UNIVERSITY letters hang on
+ * the gables and the field-side eave. Ground-local metres, length along x.
  */
-export const trussHall = { x: -14, z: 66, length: 72, span: 24, eave: 7, rise: 2.6, bay: 6 }
+export const trussHall = { x: 14, z: 94, length: 120, span: 22, eave: 7, rise: 2.6, bay: 6 }
+
+/** True when ground-local (u, v) lies within the hall footprint plus margin r. */
+export function inTrussHall(u, v, r = 0) {
+  const { x, z, length, span } = trussHall
+  return Math.abs(u - x) < length / 2 + 1.5 + r && Math.abs(v - z) < span / 2 + 1.5 + r
+}
 
 function steelTrussHall(k, at) {
   const { x, z, length, span, eave, rise, bay } = trussHall
@@ -199,9 +206,10 @@ function steelTrussHall(k, at) {
   const [cx, cz] = at(x, z)
   k.layer('terrain')
   // Pinkish pavers under the hall and a forecourt at the west gable.
-  k.box(cx - 6, 0.13, cz, length + 16, 0.05, span + 5, '#c08b80')
-  for (let i = 0; i < Math.round((length + 16) / 1.6); i++)
-    k.box(cx - 6 - (length + 16) / 2 + i * 1.6, 0.16, cz, 0.05, 0.012, span + 5, '#a8766c')
+  // The pavers sit above the perimeter walk and service road that pass beneath.
+  k.box(cx, 0.2, cz, length + 4, 0.06, span + 3, '#c08b80')
+  for (let i = 0; i < Math.round((length + 4) / 1.6); i++)
+    k.box(cx - (length + 4) / 2 + i * 1.6, 0.235, cz, 0.05, 0.012, span + 3, '#a8766c')
   k.layer('buildings')
   const n = Math.round(length / bay), pitch = Math.atan2(rise, half), rafter = Math.hypot(rise, half)
   for (let i = 0; i <= n; i++) {

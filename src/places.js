@@ -49,7 +49,7 @@ export const places = [
     "The tall white block beside Medical Drive has sage piers framing round-headed windows, and a full-height maroon pointed arch recessed into its long front and east end. Campus reels show this design on Block J, which is likely this building."),
   place("ground", "University Ground", "University Ground", "Grounds", "ground", "oval",
     [174, 133], [161, 162, 0.3], null, [81.001433, 26.956979], "Main avenue",
-    "The southeastern playing ground has an open grass outfield, a cricket wicket, courts and floodlights, with a line of flags along its frontage. A long open steel-truss hall with INTEGRAL UNIVERSITY signs stands on its south-west edge and hosts convocation and Friday prayers."),
+    "The southeastern playing ground has an open grass outfield, a cricket wicket, courts and floodlights, with a line of flags along its frontage. A long open steel-truss hall with INTEGRAL UNIVERSITY signs stands just outside its south-west edge and hosts convocation and Friday prayers."),
   place("garden", "Campus Lawn", "Campus Lawn", "Grounds", "garden", "garden",
     [-151, 32], [53, 46, 0.2], null, [80.998544, 26.957744], "Main avenue",
     "The landscaped lawn and palms form a gathering space between the Administration Block, Block B and the canteen."),
