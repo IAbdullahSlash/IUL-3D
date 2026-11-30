@@ -203,6 +203,42 @@ export function buildHostel(b, layout) {
     ribbedDome(b, dome, domeTower(b, dome, host, host ? host.floors : floors))
   }
   if (entrance) (layout.style === 'girls' ? canopyEntrance : entrancePortico)(b, entrance, floors)
+  if (layout.street) innerStreet(b, layout.street, stairs)
+}
+
+/** Small parked car pointing along local z. */
+function parkedCar(b, x, z, color, flip = 1) {
+  b.box(x, 0.55, z, 1.72, 0.62, 4.0, color)
+  b.box(x, 1.12, z - flip * 0.25, 1.5, 0.52, 2.1, color)
+  b.box(x, 1.14, z - flip * 0.25, 1.52, 0.36, 1.9, '#3a4750')
+  for (const sx of [-0.8, 0.8]) for (const sz of [-1.3, 1.3])
+    b.cylinder(x + sx, 0.32, z + sz, 0.62, 0.22, 0.62, '#23272a', 0, 0, Math.PI / 2)
+}
+
+// The graduation reel (Instagram, @integralitesx) shows the street between two
+// wings: red pavers where cars park beside one wing, grey pavers down the other
+// side and a raised kerb with terracotta pots along the far wall.
+function innerStreet(b, { x0, x1, z0, z1, kerb }, stairs) {
+  const len = z1 - z0, cz = (z0 + z1) / 2
+  const kx = x1 - kerb, split = x0 + (kx - x0) * 0.6
+  b.box((x0 + split) / 2, 0.17, cz, split - x0, 0.06, len, '#b5604c')
+  b.box((split + kx) / 2, 0.17, cz, kx - split, 0.06, len, '#a9a7a0')
+  for (let z = z0 + 0.6; z < z1; z += 1.2) {
+    b.box((x0 + split) / 2, 0.205, z, split - x0, 0.012, 0.05, '#9b4e3e')
+    b.box((split + kx) / 2, 0.205, z, kx - split, 0.012, 0.05, '#8f8d86')
+  }
+  b.box(split, 0.205, cz, 0.12, 0.014, len, '#d6d2c6')
+  const clear = z => !stairs.some(([sx, sz]) => sx > x0 && sx < x1 + 6 && Math.abs(z - sz) < 4.6)
+  b.box(x1 - kerb / 2, 0.24, cz, kerb, 0.2, len, '#b9b6ad')
+  b.box(kx + 0.06, 0.25, cz, 0.12, 0.22, len, '#d9d5ca')
+  for (let z = z0 + 2; z < z1 - 1; z += 2.8) {
+    if (!clear(z)) continue
+    b.cylinder(x1 - kerb / 2, 0.62, z, 0.62, 0.56, 0.62, '#b0563a')
+    b.part('crown', x1 - kerb / 2, 1.2, z, 0.95, 0.9, 0.95, z % 5.6 < 2.8 ? '#5c8a4c' : '#6a9655')
+  }
+  const colors = ['#c9c8c2', '#b7aa8e', '#e7e6e1', '#8d9296', '#c9c8c2', '#a59a85']
+  for (const [i, z] of [-42, -36.5, -24, -18.5, -6, 4, 9.5].entries())
+    parkedCar(b, x0 + 1.4, z, colors[i % colors.length], i % 3 ? 1 : -1)
 }
 
 /** Membrane barrel roof on a low colonnade, with ribs at regular bays. */

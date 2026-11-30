@@ -61,9 +61,12 @@ export const girlsHostel = {
     wing(12.5, -10, 13, 80, 9), wing(38, -14, 13, 72, 9),
     wing(-12, -45, 52, 12, 9),
   ],
-  stairs: [[-25.2, -26], [0, -18], [25.2, -30], [-25.2, 14], [25.2, 12]],
+  // A graduation reel walks the east gap as a paved street, clear end to end,
+  // so its two stair drums are set half into the east wing as rounded bays.
+  stairs: [[-25.2, -26], [0, -18], [33.2, -30], [-25.2, 14], [33.2, 12]],
   towers: [],
   entrance: [0, 51],
+  street: { x0: 19, x1: 31.5, z0: -52, z1: 22, kerb: 1.6 },
 }
 
 // "Integral Girls Old Hostel" follows Overture footprint a0e2ad9d.

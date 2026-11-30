@@ -112,7 +112,7 @@ This pass extended the model beyond the academic core using four additional sour
 
 | Place | Basis | Remaining uncertainty |
 | --- | --- | --- |
-| Girls Hostel | Overture place name, imagery outline about 89 × 102 m, university hostel photographs | Nine storeys are counted from the photographed frontage. The positions of the maroon bays and the semicircular stair towers (placed from roof shadows) are interpreted. |
+| Girls Hostel | Overture place name, imagery outline about 89 × 102 m, university hostel photographs, a graduation reel (@integralitesx `DgCDhlfTD6P`) | Nine storeys are counted from the photographed frontage. The reel walks a 12 m street between two long wings, with red pavers and parked cars on one side, grey pavers and a kerb of potted plants on the other, and an open end toward trees. The model places it in the east gap, the only gap of that width open at one end, and sets that gap's two stair towers half into the east wing so the street stays clear. Which gap it is, the car count and the other stair-tower positions (placed from roof shadows) are interpreted. |
 | Girls Old Hostel | Overture place name, footprint `a0e2ad9d`, 11.8 m height | The listing point falls on a neighbouring wing. Courtyard proportions are interpreted. |
 | Boys Hostel · South and North complexes | Imagery outlines, Commons and university photographs, reel aerials | The reel aerials show both complexes built to one design, facing each other across a palm lawn with their domed towers. The north complex is partly beyond the imagery crop, and its closed courtyard follows the aerials. The panel-row layout is interpreted. |
 | Boys Hostel Hall 4 | Overture place name | The plan is simplified to an L-shape. |
