@@ -46,7 +46,7 @@ export const places = [
     "The labeled aerial shows pale lavender walls, arched window bays and taller end towers behind the library. Its mapped footprint and entrance are provisional."),
   place("medical", "Medical Block", "Medical Block", "Academic", "academic", "medical",
     [98, -37], medicalLayout.size, "11258567-e6bb-4e00-9276-d144aaf3ebc1", [81.001097, 26.95829], "Medical drive",
-    "The teaching wing beside Medical Drive follows a stepped mapped footprint. Its window bands and covered entrance are reconstructed."),
+    "The tall white block beside Medical Drive has sage piers framing round-headed windows, and a full-height maroon pointed arch recessed into its long front and east end. Campus reels show this design on Block J, which is likely this building."),
   place("ground", "University Ground", "University Ground", "Grounds", "ground", "oval",
     [174, 133], [161, 162, 0.3], null, [81.001433, 26.956979], "Main avenue",
     "The southeastern playing ground has an open grass outfield and a cricket wicket, with a line of flags along its frontage."),

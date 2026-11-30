@@ -74,6 +74,16 @@ The annotated aerial identifies Block H. The field panorama shows its stepped wa
 
 The student navigation map identifies the Medical Block and OPD Building as separate destinations. Their mapped footprints have remotely estimated heights of 32.2 m and 22.4 m respectively. Their façade materials, floor divisions, canopies and door positions are interpretations. In the model, the hospital route reaches the west entrance apron, the Medical Block route reaches the drive-side porch, and the OPD route reaches the canopy on North Drive. [Destination pins](https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124) · [Footprint tiles](https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full)
 
+### Medical Block façade (Block J)
+
+Campus reels (Instagram, @integralunilko_official `Db0DmV6ywNq` and `Dbsj4UUzryN`, @integralitesx `DgH8a7atp_A` and `DgP-JDAu-VK`) show a white Phase 1 block of about ten storeys with a J board beside its door:
+
+- Sage-green piers and floor bands frame a grid of round-headed windows.
+- A full-height pointed arch with maroon glazing is recessed into the long front and into one end.
+- Small merlons line the parapet.
+
+The Medical Block footprint (`11258567`, 32.2 m) is the only mapped Phase 1 building of that height and length, so the model applies this design to it. That match is inferred: no source names the Medical Block as Block J, so the label keeps the navigation map's name. The arch positions, window count and the wing's treatment are estimated.
+
 ## Departments, offices and official links
 
 The university's public destinations include the [Central Library](https://library.iul.ac.in/), [IIMSR Hospital](https://www.iul.ac.in/iimsr/Hospital.aspx), [International Office](https://internationaloffice.iul.ac.in/) and [Admissions contact](https://www.iul.ac.in/admissioninfo/Contact.aspx). Published link records and program listings supply institutional names. Confirmed building names and filmed interiors are distinct from university-wide services whose block or room remains unverified. [Link record](https://github.com/TouchedByFire/Integral-AI-Initiative/blob/2c7002c71bd33a6752082e17fb1f8c07e3555eea/src/components/Footer.js) · [Published program listing](https://github.com/TouchedByFire/Integral-AI-Initiative/blob/2c7002c71bd33a6752082e17fb1f8c07e3555eea/src/data/programs.js) · [Admissions contact record](https://github.com/Arman11206/Campus-Saathi/blob/edc38dcbd33202cc1b2dd7c964178fad5d7c3ac7/documents/integral_university_info.txt#L384-L401)

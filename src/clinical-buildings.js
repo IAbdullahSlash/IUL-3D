@@ -14,7 +14,6 @@ const maroon = '#7a3a33'
 const westColors = { wall: '#dccfb2', stripe: '#86453b', frame: '#c9c2ae', glass: '#56686b', coping: maroon }
 const eastColors = { wall: '#d6c9ae', stripe: '#8a4a3f', frame: '#c4bea9', glass: '#536a70', coping: maroon }
 const linkColors = { wall: '#e2d8c3', stripe: '#9b6a5c', frame: '#c6c2b2', glass: '#527077', coping: maroon }
-const medicalColors = { wall: '#dedbd2', stripe: '#9aa39c', frame: '#c2c8c3', glass: '#42616d', coping: maroon }
 const outpatientColors = { wall: '#cfccc2', stripe: '#7e8482', frame: '#bfc3bd', glass: '#4c6d72', coping: maroon }
 const granite = { wall: '#c9c6bc', stripe: '#7d8381', frame: '#bcc0ba', glass: '#4f6a70', coping: maroon }
 
@@ -181,14 +180,79 @@ function plantRoom(b, room, roofY, stripe) {
   wardRoof(root, w, d, h, stripe)
 }
 
+// Campus reels show Block J (its door carries a J board) as a white slab of
+// about ten storeys: sage piers and floor bands frame a grid of round-headed
+// windows, a full-height maroon pointed arch is recessed into the long front
+// and the end, and small merlons line the parapet. It is the only mapped
+// Phase 1 block of that height, so the model applies it to this footprint.
+const blockJ = { wall: '#f2f1eb', sage: '#9fb3a7', glass: '#4a6772', surround: '#e2e5de', arch: '#7c4057' }
+
+function blockJFacade(face, span, bottom, top, levels, archAt = null) {
+  const { wall, sage, glass, surround, arch } = blockJ
+  const floor = (top - bottom) / levels
+  const count = Math.max(2, Math.round(span / 3.6)), bay = span / count
+  const archW = 6.4
+  for (let i = 0; i < count; i++) {
+    const x = (i + 0.5 - count / 2) * bay
+    if (archAt !== null && Math.abs(x - archAt) < archW / 2 + 0.4) continue
+    for (let f = 0; f < levels; f++) {
+      const y = bottom + f * floor + floor * 0.5
+      // The opening shape is a panel with an arched hole; glass sits behind it.
+      face.box(x, y, 0.03, bay * 0.46, floor * 0.6, 0.04, glass)
+      face.part('segmentOpening', x, y, 0.1, bay * 0.54, floor * 0.64, 0.08, surround)
+      face.box(x, y - floor * 0.33, 0.17, bay * 0.58, 0.08, 0.22, wall)
+    }
+  }
+  const gap = archAt === null ? null : [archAt - archW / 1.6, archAt + archW / 1.6]
+  for (let i = 0; i <= count; i++) {
+    const x = (i - count / 2) * bay
+    if (!gap || x < gap[0] || x > gap[1]) face.box(x, (bottom + top) / 2, 0.16, 0.26, top - bottom, 0.3, sage)
+  }
+  // Floor bands stop either side of the arch.
+  const runs = gap ? [[-span / 2 - 0.25, gap[0]], [gap[1], span / 2 + 0.25]] : [[-span / 2 - 0.25, span / 2 + 0.25]]
+  for (let f = 1; f <= levels; f++) for (const [a, c] of runs)
+    face.box((a + c) / 2, bottom + f * floor - 0.1, 0.2, c - a, 0.13, 0.36, sage)
+  if (archAt !== null) {
+    const h = top - bottom - floor * 0.6
+    face.box(archAt, bottom + h / 2, 0.02, archW, h, 0.04, arch)
+    for (let f = 1; f < levels; f++) face.box(archAt, bottom + f * floor, 0.06, archW, 0.06, 0.06, '#a7b4b0')
+    face.part('pointedOpening', archAt, bottom + h / 2, 0.12, archW / 0.8, h, 0.16, wall)
+  }
+  // Small merlons stand along the parapet.
+  const merlons = Math.round(span / 1.9)
+  face.box(0, top + 0.35, 0.05, span + 0.3, 0.7, 0.3, wall)
+  face.box(0, top + 0.72, 0.12, span + 0.34, 0.08, 0.34, sage)
+  for (let i = 0; i <= merlons; i++) face.box((i / merlons - 0.5) * span, top + 1.08, 0.05, 0.5, 0.65, 0.3, wall)
+}
+
+function blockJWard(b, zone, arches = {}) {
+  const { x, z, w, d, h, levels } = zone
+  const t = b.at(x, z)
+  t.box(0, 0.118, 0, w + 0.16, 0.236, d + 0.16, '#aeaa9f')
+  t.box(0, (h + 0.24) / 2, 0, w, h - 0.24, d, blockJ.wall)
+  edges(t, w, d).forEach(([face, span], i) => blockJFacade(face, span, 0.24, h, levels, arches[i] ?? null))
+  roofSlab(t, w + 0.1, d + 0.1, h)
+}
+
+/** "J" board beside a door, white strokes on dark teal. */
+function letterBoard(b, y) {
+  b.box(0, y, 0.05, 0.9, 1.0, 0.08, '#24484f')
+  b.box(0.12, y + 0.06, 0.1, 0.14, 0.62, 0.03, '#f4f4ef')
+  b.box(-0.02, y - 0.25, 0.1, 0.42, 0.13, 0.03, '#f4f4ef')
+  b.box(-0.17, y - 0.15, 0.1, 0.12, 0.25, 0.03, '#f4f4ef')
+}
+
 export function buildMedical(b) {
   const { main, wing, core, entrance } = medicalLayout
-  rectangularWard(b, main, medicalColors, 3.5)
-  rectangularWard(b, wing, linkColors, 3.72)
-  plantRoom(b, core, main.h, '#7899a7')
+  // The long north front and the east end carry the recessed arch.
+  blockJWard(b, { ...main, levels: 9 }, { 1: 0, 2: 0 })
+  blockJWard(b, { ...wing, levels: 8 })
+  plantRoom(b, core, main.h, blockJ.sage)
   for (const x of [-28.1, -17.4, -9.6]) rooftopVent(b.at(x, main.z - 0.14), main.h)
   waterTank(b.at(19.15, 9.5), wing.h)
-  coveredEntrance(b.at(entrance[0], wing.z + wing.d / 2), 7.3, 1.27, 3.55, '#7596a7', 0.21)
+  const door = b.at(entrance[0], wing.z + wing.d / 2)
+  coveredEntrance(door, 7.3, 1.27, 3.55, blockJ.sage, 0.21)
+  letterBoard(door.at(5.2, 0.3), 2.4)
 }
 
 export function buildOutpatient(b) {
