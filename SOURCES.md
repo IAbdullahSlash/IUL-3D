@@ -123,6 +123,7 @@ The building earlier modeled as a free-standing mosque is the Administration Blo
 | Kursi Road boundary | White square piers on a low plinth with dark iron railings, as in the official aerial of the Gate 1 frontage. See [Gate 1](#gate-1). | Tree cover hides the frontage in satellite imagery, so the railing line is offset from the mapped road edge and opened at gates, drives and buildings. |
 | Faculty of Architecture | The Overture listing falls inside the east end of Block E. | Directions still use Block E's field-side entrance. |
 | Hospital-side parking | The Commons view west from IIMS&R (*Gen View-5*) shows angled bays on banded pavers beside the drive along the ground. | Bay count and spacing. |
+| Block E lawn gazebos | A campus reel walks a paver path past a long white wing with blue bands, with canopy gazebos on the lawn, then reaches Block E's towered entrance. | Which wing it is, and the gazebos' count and spacing. A thatched Natural Farming Unit of the agriculture institute appears in another reel, but no source places it, so it is not modelled. |
 
 A Central Auditorium interior was considered and left out. The modeled library atrium already occupies the space behind the auditorium portal, and no plan of the hall was found. The campus film confirms only stepped rows of red seats.
 

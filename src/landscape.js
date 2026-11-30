@@ -4,7 +4,7 @@ import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import { hostelLawn } from './hostel-layouts.js'
 import {randomSequence} from './model-kit.js'
-import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
+import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, gazebo, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -111,6 +111,10 @@ function lawnLocal([u,v]){
   const {center:[cx,cz],yaw:a}=hostelLawn
   return [cx+Math.cos(a)*u+Math.sin(a)*v,cz-Math.sin(a)*u+Math.cos(a)*v]
 }
+// A reel walk past Block E shows canopy gazebos in a row on the lawn between a
+// long wing and the paver walk. The count and spacing are interpreted.
+const blockEGazebos={yaw:-.49,spots:[[-6.8,134],[7.7,140.3],[22.3,146.6]]}
+const nearGazebo=(x,z,r)=>blockEGazebos.spots.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<3.2+r)
 function inHostelLawn(x,z,r){
   const {center:[cx,cz],yaw:a,size:[w,d]}=hostelLawn,dx=x-cx,dz=z-cz
   const u=dx*Math.cos(a)-dz*Math.sin(a),v=dx*Math.sin(a)+dz*Math.cos(a)
@@ -394,7 +398,7 @@ export function landscape(k,scene,places,paths) {
     const [u,v]=localPoint(x,z,adminPlace)
     return u>adminPlace.w/2-1&&u<adminPlace.w/2+26+r&&Math.abs(v)<adminPlace.d/2+r
   }
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!inHostelLawn(x,z,r)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!inHostelLawn(x,z,r)&&!nearGazebo(x,z,r)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
@@ -427,6 +431,7 @@ export function landscape(k,scene,places,paths) {
     plantedTree(k,x,z,4.1+rand()*7.4,rand);planted.push([x,z])
   }
   hostelPalmLawn(k,rand)
+  for(const [gx,gz] of blockEGazebos.spots)gazebo(k,gx,gz,blockEGazebos.yaw)
   for (const p of places){
     k.transformPlace?.(p)
     if(p.kind==='ground'||p.id==='ground')field(k,p)

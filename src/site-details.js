@@ -359,3 +359,29 @@ export function ironRailing(k, a, b) {
   for (const y of [0.25, 0.95]) k.box((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, 0.04, 0.04, len, '#2b2f2d', yaw)
   for (let t = 0; t <= len; t += 2.5) k.box(a[0] + dx * t / len, 0.55, a[1] + dz * t / len, 0.07, 1.1, 0.07, '#2b2f2d', yaw)
 }
+
+/**
+ * Canopy gazebo with a steel frame, a two-tier grey-blue roof and facing
+ * benches round a table, as in the reel along the lawn beside Block E.
+ */
+export function gazebo(k, x, z, yaw = 0) {
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const at = (u, v, y) => [x + c * u + s * v, y, z - s * u + c * v]
+  const steel = '#3b4248', slate = '#4c6377'
+  k.layer('furniture')
+  for (const u of [-1.55, 1.55]) for (const v of [-1.55, 1.55]) k.cylinder(...at(u, v, 1.18), 0.08, 2.36, 0.08, steel)
+  for (const side of [-1, 1]) {
+    k.box(...at(0, side * 1.55, 2.34), 3.2, 0.08, 0.06, steel, yaw)
+    k.box(...at(side * 1.55, 0, 2.34), 0.06, 0.08, 3.2, steel, yaw)
+  }
+  k.part('cone', x, 2.95, z, 4.9, 1.2, 4.9, '#71818c', yaw + Math.PI / 8)
+  k.cylinder(x, 3.58, z, 0.5, 0.2, 0.5, steel)
+  k.part('cone', x, 3.88, z, 1.5, 0.5, 1.5, '#677885', yaw + Math.PI / 8)
+  k.box(x, 0.74, z, 1.3, 0.05, 0.8, '#5a6a72', yaw)
+  k.box(x, 0.37, z, 0.12, 0.72, 0.12, steel, yaw)
+  for (const side of [-1, 1]) {
+    k.box(...at(0, side * 0.95, 0.45), 1.7, 0.06, 0.42, slate, yaw)
+    k.box(...at(0, side * 1.22, 0.8), 1.7, 0.66, 0.05, slate, yaw)
+    for (const u of [-0.8, 0.8]) k.box(...at(u, side * 1.0, 0.4), 0.05, 0.8, 0.5, steel, yaw)
+  }
+}
