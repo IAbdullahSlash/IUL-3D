@@ -304,7 +304,6 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     model:world,
     walking,
     startWalk({placeId='gate', point, yaw, points}={}){
-      if(walking.active)return false
       cancelGroundPick()
       const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
       if(!walking.start(start.point,start.yaw,point?2.5:9))return false

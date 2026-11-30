@@ -145,7 +145,10 @@ $('#app').innerHTML = `<header class="topbar">
     <button class="mobile-open" data-action="drawer">${icon('list', 18)} Campus directory</button>
     <div id="walk-hud" class="walk-hud" role="region" aria-label="Walking controls" hidden>
       <div class="walk-top">
-        <div class="walk-origin">${icon('footprints', 19)}<div><strong>Walk mode</strong><span id="walk-origin"></span></div></div>
+        <div class="walk-location">
+          <div class="walk-origin">${icon('footprints', 19)}<div><strong>Walk mode</strong><span id="walk-origin"></span></div></div>
+          <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button></div>
+        </div>
         <div class="walk-buttons"><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-exit" aria-keyshortcuts="Escape">${icon('x', 17)}<span>Exit</span></button></div>
       </div>
       <div class="walk-touch">
@@ -159,7 +162,17 @@ $('#app').innerHTML = `<header class="topbar">
     <div id="announcer" role="status" class="sr"></div>
   </section>
 </main>
+<dialog id="walk-route-picker" aria-labelledby="walk-route-title">
+  <div class="modal-body">
+    <div class="modal-head"><h2 id="walk-route-title">Walk a route</h2><button class="icon-btn" data-action="close-walk-route" aria-label="Close route picker">${icon('x')}</button></div>
+    <div class="route-field"><label for="walk-from">Starting point</label><select id="walk-from"><option value="">Choose a starting point</option>${selectOptions('')}</select></div>
+    <div class="route-field"><label for="walk-to">Destination</label><select id="walk-to"><option value="">Choose a destination</option>${selectOptions('')}</select></div>
+    <p id="walk-route-status" role="status"></p>
+  </div>
+</dialog>
 <dialog id="about"><div class="modal-body"><div class="modal-head"><img src="/atlas.svg" width="36" height="36" alt=""><button class="icon-btn" data-action="close-about" aria-label="Close map information">${icon('x')}</button></div><p class="eyebrow">CAMPUS ATLAS</p><h2>About this map</h2><p>A 3D study of Integral University’s Phase 1 campus in Lucknow. Campus landmarks use public map positions. Building heights, façades, walking connections and activity are illustrative.</p><button class="secondary export-btn" data-action="export">${icon('box', 16)} Download 3D model (.glb)</button><p class="export-status" aria-live="polite"></p><div class="source-links"><a href="https://www.openstreetmap.org/search?query=Integral%20University%20Lucknow" target="_blank" rel="noreferrer">© OpenStreetMap contributors ${icon('arrow-up-right', 16)}</a><a href="https://overturemaps.org/" target="_blank" rel="noreferrer">Overture Maps Foundation ${icon('arrow-up-right', 16)}</a><a href="https://www.google.com/maps/search/?api=1&query=Integral+University+Lucknow" target="_blank" rel="noreferrer">View campus on Google Maps ${icon('arrow-up-right', 16)}</a><a href="/sources.html" target="_blank" rel="noreferrer">Model sources and credits ${icon('arrow-up-right', 16)}</a></div></div></dialog>`
+
+const walkRoutePicker = $('#walk-route-picker')
 
 function titleBar(kicker, title, subtitle) {
   return `<div class="sidebar-title"><div class="title-line"><span class="eyebrow"><i></i>${kicker}</span><button class="mobile-close icon-btn" data-action="drawer" aria-label="Close directory">${icon('x', 17)}</button></div><h1>${title}</h1><div class="subtitle">${icon('map-pin', 14)}${subtitle}</div></div>`
@@ -305,9 +318,11 @@ function selectOptions(selected) {
 }
 function planner() {
   const r = state.route
-  return `${titleBar('CAMPUS WAYFINDING', 'Directions', 'Phase 1 · Walking routes')}<div class="planner scroll"><div class="route-field"><label for="from">Starting point</label><select id="from">${selectOptions(state.from)}</select></div><button class="swap" data-action="swap">${icon('arrow-up-down', 14)} Swap places</button><div class="route-field"><label for="to">Destination</label><select id="to">${selectOptions(state.to)}</select></div><button class="primary" data-action="show-route" ${state.from === state.to ? 'disabled' : ''}>${icon('footprints', 18)} Show walking route ${icon('arrow-right', 16)}</button>
+  const disabled = state.from === state.to ? 'disabled' : ''
+  return `${titleBar('CAMPUS WAYFINDING', 'Directions', 'Phase 1 · Walking routes')}<div class="planner scroll"><div class="route-field"><label for="from">Starting point</label><select id="from">${selectOptions(state.from)}</select></div><button class="swap" data-action="swap">${icon('arrow-up-down', 14)} Swap places</button><div class="route-field"><label for="to">Destination</label><select id="to">${selectOptions(state.to)}</select></div><button class="primary" data-action="show-route" ${disabled}>${icon('route', 18)} Show walking route ${icon('arrow-right', 16)}</button>
+  ${fallback ? '' : `<button class="secondary" data-action="walk-route" ${disabled}>${icon('footprints', 16)} Walk this route</button>`}
   ${state.from === state.to ? '<p class="route-note">Choose two different places.</p>' : ''}
-  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>Approximate route through campus</p>${fallback || r.points.length < 2 ? '' : `<button class="secondary" data-action="walk-route">${icon('footprints', 16)} Walk this route</button>`}<ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
+  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>Approximate route through campus</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
 }
 function sidebar() {
   $('#sidebar').innerHTML =
@@ -471,20 +486,30 @@ function onCameraChange(info = {}) {
     $('.needle').style.transform = `rotate(${-info.heading}deg)`
   positionLabels()
 }
-let returnFocus, walkMessageTimer
-function startWalking(options, label = 'Gate 1') {
-  if (!scene?.startWalk || state.walking) return
-  const message = $('#walk-message')
-  clearTimeout(walkMessageTimer)
-  if (!scene.startWalk(options)) {
-    message.textContent = 'Choose a nearby path or open area to start walking.'
-    message.hidden = false
-    walkMessageTimer = setTimeout(() => { message.hidden = true }, 3600)
+let returnFocus, walkMessageTimer, walkStartId
+function showWalkMessage(text) {
+  if (walkRoutePicker.open) {
+    $('#walk-route-status').textContent = text
     return
   }
-  message.hidden = true
-  returnFocus = document.activeElement
+  const message = $('#walk-message')
+  clearTimeout(walkMessageTimer)
+  message.textContent = text
+  message.hidden = false
+  walkMessageTimer = setTimeout(() => { message.hidden = true }, 3600)
+}
+function startWalking(options, label = 'Gate 1') {
+  if (!scene?.startWalk) return false
+  if (!scene.startWalk(options)) {
+    showWalkMessage(options?.point ? 'Choose a nearby path or open area to start walking.' : 'Could not start walking here. Choose another starting point.')
+    return false
+  }
+  clearTimeout(walkMessageTimer)
+  $('#walk-message').hidden = true
+  if (!state.walking) returnFocus = document.activeElement
   state.walking = true
+  walkStartId = options?.point ? '' : (options?.placeId ?? 'gate')
+  if (walkRoutePicker.open) walkRoutePicker.close()
   $('#app').classList.add('walking')
   $('#walk-origin').textContent = label
   $('#walk-hud').hidden = false
@@ -492,11 +517,42 @@ function startWalking(options, label = 'Gate 1') {
   $('#viewport').setAttribute('aria-label', 'Walk mode. Use W, A, S, D to move and arrow keys to move or turn.')
   $('#viewport').focus({ preventScroll: true })
   $('#announcer').textContent = `Walk mode. ${label}`
+  return true
 }
 function startWalkFromMap() {
   if (state.route?.points.length > 1)
     startWalking({ placeId: state.from, points: state.route.points }, `To ${byId(state.to).shortName}`)
   else startWalking()
+}
+function chooseWalkRoute() {
+  scene.walking.releaseInput()
+  $('#walk-from').value = walkStartId
+  $('#walk-to').value = ''
+  $('#walk-route-status').textContent = ''
+  walkRoutePicker.showModal()
+  $(walkStartId ? '#walk-to' : '#walk-from').focus()
+}
+function startWalkingRoute(from, to) {
+  const route = getRoute(from, to)
+  if (!route) {
+    showWalkMessage('No walking route connects those places.')
+    return
+  }
+  if (route.points.length < 2) {
+    showWalkMessage(from === to ? 'Choose two different places.' : 'These places share an entrance. Choose a different destination.')
+    return
+  }
+  if (!startWalking({ placeId: from, points: route.points }, `To ${byId(to).shortName}`)) return
+  state.from = from
+  state.to = to
+  state.route = route
+  scene.setRoute(route.points)
+  if (state.page === 'route') {
+    const restoreRouteButton = returnFocus?.dataset.action === 'walk-route'
+    sidebar()
+    if (restoreRouteButton) returnFocus = $('[data-action="walk-route"]')
+  }
+  makeLabels()
 }
 function stopWalking(restoreFocus = true) {
   if (!state.walking) return
@@ -645,8 +701,16 @@ document.addEventListener('click', (ev) => {
       scene?.zoom(-1)
       break
     case 'walk':
-    case 'walk-route':
       startWalkFromMap()
+      break
+    case 'walk-route':
+      startWalkingRoute(state.from, state.to)
+      break
+    case 'choose-walk-route':
+      chooseWalkRoute()
+      break
+    case 'close-walk-route':
+      walkRoutePicker.close()
       break
     case 'walk-here':
       startWalking({ placeId: state.selected }, byId(state.selected).shortName)
@@ -711,6 +775,12 @@ document.addEventListener('click', (ev) => {
   }
 })
 document.addEventListener('change', (ev) => {
+  if (walkRoutePicker.open && walkRoutePicker.contains(ev.target)) {
+    const from = $('#walk-from').value, to = $('#walk-to').value
+    $('#walk-route-status').textContent = ''
+    if (from && to) startWalkingRoute(from, to)
+    return
+  }
   if (['from', 'to'].includes(ev.target.id)) {
     state[ev.target.id] = ev.target.value
     clearRoute()
@@ -731,6 +801,7 @@ document.addEventListener('input', (ev) => {
   }
 })
 document.addEventListener('keydown', (ev) => {
+  if (walkRoutePicker.open || $('#about').open) return
   if (ev.key === 'Escape') {
     if (state.walking) {
       if (!scene.walking.locked) stopWalking()
@@ -739,13 +810,19 @@ document.addEventListener('keydown', (ev) => {
     toggleLayers(false)
     closeDrawer()
   }
-  if ($('#about').open || ev.target.matches?.('input,select,textarea')) return
+  if (ev.target.matches?.('input,select,textarea')) return
   if (ev.key === '2' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
     if (state.walking) stopWalking()
     else startWalkFromMap()
     return
   }
-  if (state.walking) return
+  if (state.walking) {
+    if (ev.code === 'KeyR' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault()
+      chooseWalkRoute()
+    }
+    return
+  }
   if (ev.key === '/') {
     ev.preventDefault()
     if (!$('#search')) setPage('explore')
@@ -765,6 +842,9 @@ document.addEventListener('keydown', (ev) => {
 })
 $('#about').addEventListener('click', (e) => {
   if (e.target === $('#about')) $('#about').close()
+})
+walkRoutePicker.addEventListener('close', () => {
+  if (state.walking) $('#viewport').focus({ preventScroll: true })
 })
 sidebar()
 const opts = {

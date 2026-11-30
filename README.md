@@ -35,7 +35,7 @@ To make a standalone preview, run `npm run export:preview` and open `dist/campus
 
 ## Walk the campus
 
-Select **Walk** or press **2** to start at Gate 1. Select **Walk here** on a place to start near it, or double-click open ground on the map. When a route is displayed, **Walk** and **Walk this route** start at its origin with the line visible at ground level.
+Select **Walk** or press **2** to start at Gate 1. Select **Walk here** on a place to start near it, or double-click open ground on the map. In Walk mode, select **Route** and choose a starting point and destination. The atlas moves you to the starting point and draws the route on the ground. From **Directions**, you can also choose two places and select **Walk this route**.
 
 | Control | Desktop | Touch |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ Select **Walk** or press **2** to start at Gate 1. Select **Walk here** on a pla
 | Look | Drag the view, click to capture the mouse, or use the left and right arrows | Drag the view |
 | Run or hop | Hold **Shift** or press **Space** | **Run** or **Hop** |
 | Switch camera | **V**, scroll in or out, or select the camera button | Camera button |
+| Choose a route | **R** or **Route** | **Route** |
 | Return to the map | **Exit** or **2**. **Esc** releases the mouse first, if captured. | **Exit** |
 
 Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible steps and courtyards. [Walk mode reference](https://lucknow-3d.vercel.app/)

@@ -65,6 +65,11 @@ export function createWalkingView({
     jump = false
     resetJoystick()
   }
+  function releaseInput() {
+    lockRequest = null
+    resetInput()
+    if (locked()) document.exitPointerLock()
+  }
   function pointerLockChanged() {
     if (locked() && (!position || lockRequest !== input)) {
       document.exitPointerLock()
@@ -226,15 +231,18 @@ export function createWalkingView({
       space ??= createSpace()
       const start = space.spawn(point, searchRadius)
       if (!start) return false
+      if (position) releaseInput()
+      else {
+        zoom = defaultZoom
+        bindInput()
+      }
       position = start
       heading = yaw
       avatarHeading = Math.PI - yaw
       pitch = -0.105
-      zoom = defaultZoom
       armFraction = 1
       stride = { phase: 0, amount: 0 }
       avatar ??= createAvatar()
-      bindInput()
       updateCamera(0)
       report()
       return true
@@ -242,12 +250,12 @@ export function createWalkingView({
     stop() {
       if (!position) return
       input.abort()
-      resetInput()
+      releaseInput()
       running = false
       avatar.update(position, avatarHeading, stride, false)
       position = null
-      if (locked()) document.exitPointerLock()
     },
+    releaseInput,
     toggleView,
     toggleRun() {
       running = !running
