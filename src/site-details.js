@@ -134,7 +134,9 @@ function basketballCourt(k, x, z) {
 
 function tennisPair(k, x, z) {
   const y = 0.22
-  k.box(x, y - 0.05, z, 33, 0.1, 34, '#b5574a')
+  // The night aerial shows two blue courts on a pale surround; the reel
+  // close-up shows a green chain-link fence on a red kerb.
+  k.box(x, y - 0.05, z, 33, 0.1, 34, '#5c9478')
   for (const row of [-1, 1]) {
     const cz = z + row * 8.4
     k.box(x, y, cz, 23.8, 0.02, 11, '#355f98')
@@ -145,18 +147,40 @@ function tennisPair(k, x, z) {
     k.box(x, 0.68, cz, 0.04, 0.88, 11.9, '#3a4044')
     k.box(x, 1.13, cz, 0.06, 0.06, 11.9, '#f3f2ea')
   }
-  // Chain-link enclosure posts around the pair.
   for (const [w, d] of [[33, 0], [0, 34]]) for (const side of [-1, 1]) {
-    const n = Math.round((w || d) / 4.2)
+    const n = Math.round((w || d) / 3.4)
     for (let i = 0; i <= n; i++) {
       const px = w ? x - w / 2 + i * w / n : x + side * 16.5
       const pz = d ? z - d / 2 + i * d / n : z + side * 17
-      k.cylinder(px, 1.8, pz, 0.08, 3.6, 0.08, '#56605c')
+      k.cylinder(px, 1.9, pz, 0.08, 3.8, 0.08, '#3f7a4d')
     }
-    for (const y of [0.9, 2.2, 3.55]) {
-      if (w) k.box(x, y, z + side * 17, w, 0.05, 0.05, '#7d8984')
-      else k.box(x + side * 16.5, y, z, 0.05, 0.05, d, '#7d8984')
+    if (w) k.box(x, 0.32, z + side * 17, w + 0.3, 0.3, 0.22, '#c0563f')
+    else k.box(x + side * 16.5, 0.32, z, 0.22, 0.3, d + 0.3, '#c0563f')
+    for (const h of [0.5, 2.2, 3.75]) {
+      if (w) k.box(x, h, z + side * 17, w, 0.05, 0.05, '#4b8a5a')
+      else k.box(x + side * 16.5, h, z, 0.05, 0.05, d, '#4b8a5a')
     }
+  }
+}
+
+/**
+ * Floodlight mast: a slender pole carrying a square bank of lamps turned
+ * toward `tx, tz`, as in the reel views across University Ground.
+ */
+function floodlightMast(k, x, z, tx, tz) {
+  const yaw = Math.atan2(tx - x, tz - z), c = Math.cos(yaw), s = Math.sin(yaw)
+  const grey = '#8b918d', top = 21
+  k.cylinder(x, 0.4, z, 0.9, 0.8, 0.9, '#b4b2a6')
+  k.cylinder(x, top / 2, z, 0.34, top, 0.34, grey)
+  // Service platform with a rail just under the lamp bank.
+  k.box(x, top - 0.2, z, 3.6, 0.12, 1.4, '#6d7470', yaw)
+  k.box(x + s * 0.7, top + 0.35, z + c * 0.7, 3.6, 0.05, 0.05, grey, yaw)
+  const hx = x + s * 0.25, hz = z + c * 0.25
+  k.box(hx, top + 1.9, hz, 3.5, 3.0, 0.16, '#4f5653', yaw, 0.28)
+  for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) {
+    const u = (q - 1.5) * 0.82, v = (r - 1.5) * 0.7
+    const lx = hx + c * u + s * (0.14 + v * 0.276), lz = hz - s * u + c * (0.14 + v * 0.276)
+    k.box(lx, top + 1.9 + v * 0.96, lz, 0.62, 0.52, 0.12, '#efe9cd', yaw, 0.28)
   }
 }
 
@@ -174,6 +198,9 @@ export function groundSports(k, p) {
   goal(k, ...at(-6, -52), 0)
   goal(k, ...at(-6, 20), Math.PI)
   volleyballNet(k, ...at(-44, -58), 0)
+  // Masts stand at the corners of the ground and beside the courts, as in the
+  // night aerial; their exact positions are interpreted.
+  for (const [lx, lz] of [[-78, -79], [78, -79], [-78, 79], [79, 79], [79, 28]]) floodlightMast(k, ...at(lx, lz), p.x, p.z)
 }
 
 /**
