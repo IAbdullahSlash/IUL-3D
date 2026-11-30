@@ -249,13 +249,19 @@ for (const segment of segments) {
   }
 }
 
-/** The shortest pedestrian path between two modeled entrances. */
-export function getRoute(fromId, toId) {
-  const from = placeById.get(fromId), to = placeById.get(toId);
-  if (!from || !to) return null;
-  const start = key(from.entrance), finish = key(to.entrance);
-  if (start === finish) return {points:[from.entrance],distance:0,steps:[`You are at ${to.name}.`]};
-  const unvisited = new Set(graph.keys()), distances = new Map([[start,0]]), previous = new Map();
+const pointFor = node => node.split(',').map(Number);
+const routeEdges = [...graph].flatMap(([node, edges]) => edges
+  .filter(edge => node < edge.to)
+  .map(edge => ({ a: pointFor(node), b: pointFor(edge.to), node, ...edge })));
+
+export function projectOntoSegment(point, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], lengthSq = dx * dx + dz * dz;
+  const t = lengthSq ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / lengthSq)) : 0;
+  return { point: [a[0] + t * dx, a[1] + t * dz], t };
+}
+
+function shortestRoute(starts, finish) {
+  const unvisited = new Set(graph.keys()), distances = new Map(starts), previous = new Map();
   while (unvisited.size) {
     let nearest, best = Infinity;
     for (const node of unvisited) {
@@ -272,22 +278,59 @@ export function getRoute(fromId, toId) {
       }
     }
   }
-  if (!previous.has(finish)) return null;
+  if (!distances.has(finish)) return null;
   const nodes = [finish], legs = [];
   let current = finish;
-  while (current !== start) {
+  while (previous.has(current)) {
     const step = previous.get(current);
     nodes.unshift(step.node);
     legs.unshift(step);
     current = step.node;
   }
-  const points = nodes.map(node => node.split(',').map(Number));
+  return { nodes, legs, distance: distances.get(finish) };
+}
+
+/** The shortest pedestrian path between two modeled entrances. */
+export function getRoute(fromId, toId) {
+  const from = placeById.get(fromId), to = placeById.get(toId);
+  if (!from || !to) return null;
+  const start = key(from.entrance), finish = key(to.entrance);
+  if (start === finish) return {points:[from.entrance],distance:0,steps:[`You are at ${to.name}.`]};
+  const route = shortestRoute([[start, 0]], finish);
+  if (!route) return null;
+  const points = route.nodes.map(pointFor);
   const instructions = [];
-  for (const leg of legs) {
+  for (const leg of route.legs) {
     if (instructions.at(-1)?.name === leg.name) instructions.at(-1).length += leg.distance;
     else instructions.push({name:leg.name,length:leg.distance});
   }
   const steps = instructions.map(leg => `Follow ${leg.name} for ${Math.round(leg.length)} m.`);
   steps.push(`Arrive at ${to.name}.`);
-  return {points, distance:Math.round(distances.get(finish)), steps};
+  return {points, distance:Math.round(route.distance), steps};
+}
+
+/** Connect to a reachable point along a pedestrian edge, in either direction. */
+export function getRouteFromPoint(origin, toId, canReach, maxDistance = 72) {
+  const to = placeById.get(toId);
+  if (!to || !origin.every(Number.isFinite)) return null;
+  const nearby = routeEdges.map(edge => {
+    const { point, t } = projectOntoSegment(origin, edge.a, edge.b);
+    return { edge, point, t, gap: dist(origin, point) };
+  }).filter(({ gap }) => gap <= maxDistance).sort((a, b) => a.gap - b.gap);
+
+  for (const { edge, point, t, gap } of nearby) {
+    if (!canReach(point)) continue;
+    const starts = [];
+    for (const [node, endpoint, fraction] of [[edge.node, edge.a, t], [edge.to, edge.b, 1 - t]]) {
+      const suffix = edge.distance * fraction;
+      const sample = Math.min(1, 2 / (suffix || 1));
+      const next = [point[0] + (endpoint[0] - point[0]) * sample, point[1] + (endpoint[1] - point[1]) * sample];
+      if (suffix < 0.08 || canReach(next, point)) starts.push([node, gap + suffix]);
+    }
+    const route = shortestRoute(starts, key(to.entrance));
+    if (!route) continue;
+    const points = [origin, point, ...route.nodes.map(pointFor)].filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.04);
+    return { points, distance: Math.round(route.distance) };
+  }
+  return null;
 }
