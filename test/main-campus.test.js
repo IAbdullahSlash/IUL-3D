@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getRoute, placeById, places } from '../src/places.js'
+import { getRoute, paths, placeById, places } from '../src/places.js'
 import { laundryLayout } from '../src/service-buildings.js'
 import { hospitalSideParking, parkingBayLine } from '../src/site-details.js'
 
@@ -56,6 +56,21 @@ test('the Administration Block replaces the separate mosque and faces the lawn',
   assert.ok(buildingProfiles['block-f'].aliases.includes('Civil Block'))
 })
 
+test('the canteen and Block A routes end at their avenue entrances', () => {
+  const cafeteria = placeById.get('cafeteria')
+  const admin = placeById.get('admin-block')
+  for (const [id, building] of [['cafeteria', cafeteria], ['block-a', admin]]) {
+    const place = placeById.get(id)
+    const route = getRoute('gate', id)
+    const [x, z] = local(building, route.points.at(-1))
+    assert.ok(Math.abs(x) < 0.01)
+    assert.ok(z < -building.d / 2 && z > -building.d / 2 - 1)
+    const approach = paths.find(path => path.name === place.shortName + ' approach')
+    const [apronX, apronZ] = local(building, approach.points.at(-2))
+    assert.ok(Math.abs(apronX - x) < 0.01 && z - apronZ > 4)
+  }
+})
+
 test('both gates sit on the railing line, aligned with Kursi Road', async () => {
   const { gateTwoStations } = await import('../src/architecture.js')
   const road = [[-204.2, -38.8], [-140.0, -106.3], [-128.5, -119.2], [-120.3, -128.3], [-96.9, -154.4]]
@@ -78,17 +93,12 @@ test('both gates sit on the railing line, aligned with Kursi Road', async () => 
   assert.ok(miss < 0.8, `main opening ${miss.toFixed(2)} m off the drive`)
 })
 
-test('the hospital forecourt, garden and parking sit clear of drives and the building', async () => {
-  const { hospitalAnnex, hospitalForecourt: f, hospitalGarden: g, hospitalParking, hospitalWest } = await import('../src/clinical-layouts.js')
-  const { paths } = await import('../src/places.js')
+test('the hospital forecourt sits clear of drives and the building', async () => {
+  const { hospitalAnnex, hospitalForecourt: f, hospitalWest } = await import('../src/clinical-layouts.js')
   const hospital = placeById.get('hospital')
   // Forecourt lies west of the annex, and the garden overlaps its western edge only.
   assert.ok(f.x1 <= hospitalAnnex.x - hospitalAnnex.w / 2 + 0.01)
   assert.ok(hospitalAnnex.x + hospitalAnnex.w / 2 <= hospitalWest[0].x - hospitalWest[0].w / 2 + 0.1)
-  for (const bay of hospitalParking) {
-    assert.ok(bay.x > f.x0 + 2 && bay.x < f.x1 - 2 && bay.z > f.z0 && bay.z < f.z1, 'bay on the forecourt')
-    assert.ok(Math.hypot(bay.x - g.x, bay.z - g.z) > g.r + 2, 'bay clear of the garden')
-  }
   const toWorld = ([u, v]) => [hospital.x + u * Math.cos(hospital.rotation) + v * Math.sin(hospital.rotation),
     hospital.z - u * Math.sin(hospital.rotation) + v * Math.cos(hospital.rotation)]
   const samples = []

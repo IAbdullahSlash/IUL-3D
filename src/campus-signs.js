@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
 import { Font } from 'three/addons/loaders/FontLoader.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
-import { canteenLayout, gymLayout, gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
+import { canteenLayout } from './canteen-layout.js'
+import { gymLayout, gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDPortico, blockDYaw } from './block-d-layout.js'
 import { adminLayout } from './admin-block.js'
@@ -270,8 +271,9 @@ export function addCampusSigns(world, places) {
     const cafe = byId.get('cafeteria')
     if (cafe) {
       const bx = cafe.w / 2 + 0.13
-      board('cafeteria', 'INTEGRAL UNIVERSITY', bx, 3.24, canteenLayout.door, 2.3, 0.42, '#ffffff', '#1e2e5c', Math.PI / 2)
-      board('cafeteria', 'CENTRAL CANTEEN', bx, 2.78, canteenLayout.door, 2.3, 0.36, '#ffffff', '#1e2e5c', Math.PI / 2)
+      board('cafeteria', 'INTEGRAL UNIVERSITY', bx, 3.52, canteenLayout.sideDoor.z, 2.3, 0.42, '#ffffff', '#1e2e5c', Math.PI / 2)
+      board('cafeteria', 'CENTRAL CANTEEN', bx, 3.12, canteenLayout.sideDoor.z, 2.3, 0.25, '#ffffff', '#1e2e5c', Math.PI / 2)
+      board('cafeteria', 'CENTRAL CANTEEN', canteenLayout.northDoor.x, 3.73, -cafe.d / 2 - 0.14, 4.2, 0.48, '#ffffff', '#1e2e5c', Math.PI)
     }
   }
   board(

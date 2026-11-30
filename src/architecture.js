@@ -1,5 +1,6 @@
 import {randomSequence} from './model-kit.js'
 import {landmarkBuilding} from './landmark-buildings.js'
+import {canteenLayout} from './canteen-layout.js'
 
 const sandstone = ['#e8ccb0','#ead9bb','#dfc7a4','#e3c7ae','#ebd9bc']
 const brick = ['#b76b52','#ac614b','#bc7960','#a86450']
@@ -107,32 +108,53 @@ function glassFront(k,x,z,w,d,h) {
 // pavilion with a white dado, green-tinted glazing in aluminium frames, a blue
 // ribbed fascia under a curved blue metal roof, and a navy INTEGRAL UNIVERSITY
 // CENTRAL CANTEEN board over open glass doors and red-tiled steps flanked by
-// potted conifers. Canteen-local +x faces Block D; the door side is interpreted.
-// The door sits north of the 9 m annex (footprint 63a72316) at the south-east corner.
-export const canteenLayout = { eaves: 4.15, rise: 1.85, door: -6, dado: 1.0, fingerPost: [1.7, -29.9] }
+// potted conifers. The north gable also opens onto the avenue footpath.
 
 function canteen(k,p) {
   const {x,z,w,d}=p, L=canteenLayout
   const box=(lx,y,lz,bw,bh,bd,c,yaw=0)=>k.box(x+lx,y,z+lz,bw,bh,bd,c,yaw)
   const white='#eeefea', alu='#c9cfcd', glassUp='#72ab98', glassLow='#adc3bd', blue='#3b7dbf'
-  box(0,.06,0,w+3,.12,d+3,'#c4beb1')
-  box(0,L.eaves/2,0,w-.6,L.eaves,d-.6,'#d9dcd6')
-  // Perimeter: dado, glass bays and fascia on all four sides.
-  const faces=[[w/2,0,Math.PI/2,d],[-w/2,0,-Math.PI/2,d],[0,d/2,0,w],[0,-d/2,Math.PI,w]]
-  for(const [fx,fz,yaw,span] of faces){
+  const floor = 0.22
+  box(0,floor/2,0,w+3,floor,d+3,'#c4beb1')
+  box(0,floor+.017,0,w-.25,.034,d-.25,'#d6cbb7')
+  const faces=[
+    [w/2,0,Math.PI/2,d,{...L.sideDoor, u:-L.sideDoor.z}],
+    [-w/2,0,-Math.PI/2,d],
+    [0,d/2,0,w],
+    [0,-d/2,Math.PI,w,{...L.northDoor,u:-L.northDoor.x}],
+  ]
+  for(const [fx,fz,yaw,span,door] of faces){
     const c=Math.cos(yaw), s=Math.sin(yaw)
-    const at=(u,y,v,bw,bh,bd,col)=>box(fx+c*u+s*v,y,fz-s*u+c*v,bw,bh,bd,col,yaw)
-    at(0,L.dado/2,-.02,span,L.dado,.24,white)
-    at(0,L.dado+.03,.08,span+.05,.06,.1,'#9ea5a3')
-    const bays=Math.max(2,Math.round(span/2.25)), bay=span/bays
-    for(let i=0;i<bays;i++){
-      const u=-span/2+(i+.5)*bay
-      if(yaw===Math.PI/2&&Math.abs(-u-L.door)<bay*.9)continue
-      at(u,2.5,-.12,bay-.1,1.4,.05,glassUp)
-      at(u,1.45,-.12,bay-.1,.75,.05,glassLow)
+    const at=(u,y,v,bw,bh,bd,col,angle=0)=>box(fx+c*u+s*v,y,fz-s*u+c*v,bw,bh,bd,col,yaw+angle)
+    const bays=door
+      ? [[-span/2,door.u-door.width/2],[door.u+door.width/2,span/2]]
+      : [[-span/2,span/2]]
+    for(const [start,end] of bays){
+      const length=end-start, center=(start+end)/2
+      at(center,L.dado/2,-.02,length,L.dado,.24,white)
+      at(center,L.dado+.03,.08,length,.06,.1,'#9ea5a3')
+      const count=Math.max(1,Math.round(length/2.25)), bay=length/count
+      for(let i=0;i<count;i++){
+        const u=start+(i+.5)*bay
+        at(u,2.575,-.1,bay,1.45,.08,glassUp)
+        at(u,1.43,-.1,bay,.86,.08,glassLow)
+      }
+      for(let i=0;i<=count;i++)at(start+i*bay,(L.dado+3.3)/2,-.04,.09,3.3-L.dado,.1,alu)
+      for(const y of [1.86,3.25])at(center,y,-.04,length,.07,.1,alu)
     }
-    for(let i=0;i<=bays;i++)at(-span/2+i*bay,(L.dado+3.3)/2,-.04,.09,3.3-L.dado,.1,alu)
-    for(const y of [1.86,3.25])at(0,y,-.04,span,.07,.1,alu)
+    if(door){
+      const {u,width,height}=door, head=floor+height
+      at(u,(head+3.3)/2,-.08,width,3.3-head,.1,glassUp)
+      at(u,head,.015,width+.15,.12,.14,alu)
+      for(const side of [-1,1]){
+        const jamb=u+side*width/2
+        const leaf=width/2-.08
+        at(jamb,floor+height/2,0,.11,height,.2,alu)
+        at(jamb-side*.07,floor+height/2,-leaf/2,.085,height-.12,leaf,alu)
+        at(jamb-side*.07,floor+height/2,-leaf/2,.07,height-.3,leaf-.16,glassLow)
+        at(jamb-side*.15,floor+1.05,-leaf+.23,.1,.26,.09,'#607371')
+      }
+    }
     // Blue ribbed fascia.
     at(0,(3.3+L.eaves)/2,.02,span+.3,L.eaves-3.3,.12,blue)
     const ribs=Math.round(span/.45)
@@ -142,14 +164,8 @@ function canteen(k,p) {
   k.part('vault',x,L.eaves,z,w+.5,L.rise*2,d+.5,blue)
   const seams=Math.round(d/2.4)
   for(let i=0;i<=seams;i++)k.part('vault',x,L.eaves+.04,z-d/2-.2+i*(d+.4)/seams,w+.62,L.rise*2+.1,.1,'#5b95cc')
-  // Entrance on the +x side: navy board, open glass doors, red steps and potted conifers.
-  const ex=w/2, ez=L.door
-  box(ex+.08,3.0,ez,.08,1.05,2.6,'#1e2e5c',0)
-  box(ex-.05,1.6,ez,.06,2.2,2.4,'#384a4e')
-  for(const sd of [-1,1]){
-    box(ex+.5,1.55,ez+sd*1.55,.9,2.1,.05,glassLow,sd*0.35)
-    box(ex+.5,1.55,ez+sd*1.55,.95,2.15,.02,alu,sd*0.35)
-  }
+  // Red steps and potted conifers on the Block D side.
+  const ex=w/2, ez=L.sideDoor.z
   for(let i=0;i<3;i++){
     const h=L.dado-.2-i*.28
     if(h<=0)continue

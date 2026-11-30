@@ -40,6 +40,10 @@ function walkEntry(place, points) {
     return { point: [origin[0] + 0.25 * dx, origin[1] + 0.25 * dz], yaw: Math.atan2(dx, -dz) }
   }
   const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`)
+  if (approach?.points.length > 2) {
+    const point = approach.points.at(-2)
+    return { point, yaw: Math.atan2(origin[0] - point[0], point[1] - origin[1]) }
+  }
   const front = approach?.points[0] ?? origin
   const dx = front[0] - origin[0], dz = front[1] - origin[1]
   const length = Math.hypot(dx, dz)
