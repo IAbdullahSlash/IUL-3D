@@ -10,7 +10,7 @@ import { facadeViews } from './campus-signs.js'
 import { places, getRoute, getRouteFromPoint } from './places.js'
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
-import { buildGuidance, guidanceCue, locateOnRoute } from './walk-guidance.js'
+import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
 import { drawWalkMinimap } from './walk-minimap.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -157,6 +157,7 @@ $('#app').innerHTML = `<header class="topbar">
       <section class="walk-wayfinding" aria-label="Walk directions">
         <div id="walk-guidance-panel" class="walk-card" hidden>
           <strong id="walk-instruction"></strong><span id="walk-remaining"></span>
+          <button id="walk-arrival-details" data-action="walk-arrival-details" aria-haspopup="dialog" hidden>Place details</button>
           <button id="walk-next-stop" data-action="next-walk-stop" hidden>Next stop</button>
           <button data-action="clear-walk-guidance">End directions</button>
         </div>
@@ -602,6 +603,7 @@ function clearWalkGuidance(restoreMap) {
   activeTour = null
   $('#walk-guidance-panel').hidden = true
   scene.setWalkTurn(null)
+  scene.setWalkDestination(null)
   scene.setRoute(restoreMap && state.route ? state.route.points : null)
 }
 function installWalkGuidance(route, to, safe = scene.walking.pose) {
@@ -609,6 +611,7 @@ function installWalkGuidance(route, to, safe = scene.walking.pose) {
   $('#walk-origin').textContent = `To ${byId(to).shortName}`
   $('#walk-guidance-panel').hidden = false
   scene.setWalkTurn(null)
+  scene.setWalkDestination(to)
   scene.setRoute(route.points.length > 1 ? route.points : null)
   refreshWalkHud(scene.walking.pose, performance.now(), true)
 }
@@ -663,17 +666,23 @@ function refreshWalkHud(pose, time, force = false) {
   const untilTurn = turn ? Math.max(0, turn.station - location.station) : 0
   const name = byId(nav.to).shortName
   const complete = nav.arrived && activeTour?.index === firstDayTour.length - 1
-  const cue = nav.arrived ? (complete ? 'Tour complete' : `Arrived at ${name}`)
+  const reached = `You’ve reached ${nav.to === 'library' ? 'the ' : ''}${name}`
+  const nextTurn = turn && turnInstruction(turn, location.station, places)
+  if (nav.arrived || Math.abs(nav.progress - (nav.renderedProgress ?? 0)) >= .15) {
+    nav.renderedProgress = nav.progress
+    scene.setWalkRouteProgress(nav.progress, nav.arrived)
+  }
+  const cue = nav.arrived ? (complete ? 'Tour complete' : reached)
     : location.gap > 7 ? 'Return to the route'
-    : turn ? (untilTurn <= 4 ? turn.label : `${turn.label} in ${Math.round(untilTurn)} m`)
-    : `Continue to ${name}`
-  const announcement = nav.arrived ? cue : turn && untilTurn < 12 && location.gap <= 7 ? turn.label : null
+    : nextTurn || `Continue to ${name}`
+  const announcement = nav.arrived ? cue : turn && untilTurn < 12 && location.gap <= 7 ? turnInstruction(turn, turn.station, places) : null
   if (announcement && announcement !== nav.announcement) $('#announcer').textContent = announcement
   nav.announcement = announcement
   $('#walk-instruction').textContent = cue
   $('#walk-remaining').textContent = nav.arrived
-    ? (complete ? `Arrived at ${name}` : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : '')
+    ? (complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : '')
     : `${Math.max(1, Math.round(remaining))} m remaining${activeTour ? ` · Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''}`
+  $('#walk-arrival-details').hidden = !nav.arrived
   $('#walk-next-stop').hidden = !nav.arrived || !activeTour || complete
   const arrow = !nav.arrived && location.gap <= 7 && untilTurn < 26 ? turn : null
   if (arrow !== nav.arrow) {
@@ -696,6 +705,7 @@ function showWalkLandmark(id) {
     return item
   }))
   list.hidden = !landmarkUnits.length
+  $('[data-action="route-to-landmark"]').hidden = walkNav?.arrived && walkNav.to === id
   walkLandmarkDialog.showModal()
 }
 function updateWalkSettings() {
@@ -860,6 +870,9 @@ document.addEventListener('click', (ev) => {
       break
     case 'choose-walk-route':
       chooseWalkRoute()
+      break
+    case 'walk-arrival-details':
+      if (walkNav?.arrived) showWalkLandmark(walkNav.to)
       break
     case 'walk-tour':
       routeFromHere(firstDayTour[0], { index: 0 })

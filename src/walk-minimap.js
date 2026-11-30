@@ -60,24 +60,25 @@ export function drawWalkMinimap(canvas, pose, route, expanded) {
     ctx.fillStyle = '#f6d474'
     ctx.fill()
   }
-  if (expanded) {
-    ctx.font = '600 16px sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    const labels = []
-    for (const place of places.filter(p => landmarks.has(p.id))
-      .sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))) {
-      const [x, z] = xy([place.x, place.z])
-      const halfWidth = ctx.measureText(place.shortName).width / 2 + 4
-      if (x < halfWidth || x > size - halfWidth || z < 27 || z > size - 10 ||
-        Math.hypot(x - center, z - center) < 30 ||
-        labels.some(l => Math.abs(l.z - z) < 20 && Math.abs(l.x - x) < l.halfWidth + halfWidth)) continue
-      ctx.fillStyle = '#193027'
-      ctx.fillRect(x - halfWidth, z - 9, halfWidth * 2, 18)
-      ctx.fillStyle = '#fff'
-      ctx.fillText(place.shortName, x, z)
-      labels.push({ x, z, halfWidth })
-    }
+  ctx.font = `600 ${expanded ? 23 : 32}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const labels = []
+  const labelHeight = expanded ? 27 : 37
+  for (const place of places.filter(p => landmarks.has(p.id) || p.kind === 'academic' || p.kind === 'hostel')
+    .sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))) {
+    const [x, z] = xy([place.x, place.z])
+    const halfWidth = ctx.measureText(place.shortName).width / 2 + 6
+    if (x < halfWidth || x > size - halfWidth || z < labelHeight || z > size - labelHeight / 2 ||
+      Math.hypot(x - center, z - center) < 39 ||
+      (x + halfWidth > size * .64 && z < size * .36) ||
+      labels.some(l => Math.abs(l.z - z) < labelHeight && Math.abs(l.x - x) < l.halfWidth + halfWidth)) continue
+    ctx.fillStyle = '#193027'
+    ctx.fillRect(x - halfWidth, z - labelHeight / 2, halfWidth * 2, labelHeight)
+    ctx.fillStyle = '#fff'
+    ctx.fillText(place.shortName, x, z)
+    labels.push({ x, z, halfWidth })
+    if (labels.length >= (expanded ? 5 : 2)) break
   }
   ctx.save()
   ctx.translate(center, center)

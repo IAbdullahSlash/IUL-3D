@@ -10,6 +10,8 @@ import {campusPaths as paths,siteGroundY,siteOutline} from './campus-site.js'
 import {addCampusSigns, facadeViews, localPosition} from './campus-signs.js'
 import {walkSpaceFromScene} from './walk-space.js'
 import {createWalkingView} from './walking.js'
+import {createWalkSignposts} from './walk-signposts.js'
+import {walkedFraction} from './walk-guidance.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -122,6 +124,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let mapWidth=0,mapHeight=0
   let movement=null,route=null,routeEnabled=true,buildingView=null
   const mapBackground=world.background, mapFog=world.fog
+  const walkSigns=createWalkSignposts(world,places)
+  let walkDestination=null
   const walkBackground=new THREE.Color('#d6e6e9')
   const walkFog=new THREE.Fog(walkBackground,115,385)
   const walking=createWalkingView({
@@ -202,7 +206,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       if(!dirty && t-previous<1000/30-1)return
       const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
       walking.update(dt)
-      onWalkPosition(walking.pose,t)
+      const walkPose=walking.pose
+      onWalkPosition(walkPose,t)
+      updateWalkSigns(walkPose)
       if(!reducedMotion.matches)actors.update(Math.min(dt,.12))
       previous=t;dirty=false
       renderer.render(world,walking.camera)
@@ -237,12 +243,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(e)rayAt(e,walking.camera)
     else raycaster.setFromCamera(pointer.set(0,0),walking.camera)
     raycaster.near=0
-    raycaster.far=28
-    const hits=raycaster.intersectObjects([...signage.boards,...kit.ownerMeshes].filter(m=>m.visible),false)
+    raycaster.far=35
+    const signs=[...signage.boards,...walkSigns.labels]
+    const hits=raycaster.intersectObjects([...signs,...kit.ownerMeshes].filter(m=>m.visible),false)
     // The first opaque building surface limits interaction to the visible sign.
     const hit=hits[0]
     const id=hit?.object.userData.placeId
-    if(!id || !byId.has(id) || !signage.boards.includes(hit.object))return false
+    if(!id || !byId.has(id) || !signs.includes(hit.object))return false
     onWalkInspect(id)
     return true
   }
@@ -289,6 +296,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     }
     dirty=true
   }
+  function updateWalkSigns(pose){
+    walkSigns.update(pose,walkDestination,point=>walking.groundHeight(point)??.24)
+  }
+  function setWalkDestination(id){
+    walkDestination=id
+    if(walking.active)updateWalkSigns(walking.pose)
+    dirty=true
+  }
   function clearRoute(){
     if(!route)return
     world.remove(route);route.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
@@ -301,15 +316,25 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     route=new THREE.Group();route.name='Walking route'
     route.userData.excludeFromExport=true
     const tint=new THREE.MeshBasicMaterial({color:'#00836e',depthTest:false})
+    let station=0
     for(let i=0;i<points.length;i++){
       const [x,z]=points[i]
       if(i>0){
         const [px,pz]=points[i-1],dx=x-px,dz=z-pz
-        const line=new THREE.Mesh(new THREE.BoxGeometry(1.65,.14,Math.hypot(dx,dz)),tint)
-        line.position.set((x+px)/2,.50,(z+pz)/2);line.rotation.y=Math.atan2(dx,dz);line.renderOrder=5;route.add(line)
+        const length=Math.hypot(dx,dz)
+        if(length>=.04){
+          const line=new THREE.Mesh(new THREE.BoxGeometry(1.65,.14,length),tint)
+          line.position.set((x+px)/2,.50,(z+pz)/2);line.rotation.y=Math.atan2(dx,dz)
+          line.userData.segment={px,pz,x,z,length,station}
+          line.renderOrder=5;route.add(line)
+          station+=length
+        }
       }
-      const dot=new THREE.Mesh(new THREE.CylinderGeometry(i===0||i===points.length-1?2:.825,i===0||i===points.length-1?2:.825,.23,20),tint)
-      dot.position.set(x,.51,z);dot.renderOrder=5;route.add(dot)
+      const radius=i===0||i===points.length-1?2:.825
+      const dot=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.23,20),tint)
+      dot.position.set(x,.51,z);dot.renderOrder=5
+      dot.userData.station=station
+      route.add(dot)
     }
     route.visible=routeEnabled;world.add(route)
     groundRoute(walking.active)
@@ -318,11 +343,31 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(!route)return
     route.children[0].material.depthTest=active
     for(const part of route.children){
-      const line=part.geometry.type==='BoxGeometry'
-      part.position.y=active ? .243 : (line ? .50 : .51)
-      if(active)part.scale.set(line ? .32 : .47,.24,line ? 1 : .47)
+      const line=part.userData.segment
+      part.position.y=active ? .26 : (line ? .50 : .51)
+      if(active)part.scale.set(line ? .32 : .36,.24,line ? 1 : .36)
       else part.scale.setScalar(1)
     }
+    setWalkRouteProgress(0)
+  }
+  function setWalkRouteProgress(progress, arrived=false){
+    if(!route)return
+    const active=walking.active
+    for(const part of route.children){
+      const segment=part.userData.segment
+      if(!segment){
+        part.visible=!active || (!arrived && part.userData.station>=progress)
+        continue
+      }
+      const {px,pz,x,z,length,station}=segment
+      const fraction=active ? walkedFraction(progress,station,length) : 0
+      part.visible=!active || (!arrived && fraction<1)
+      part.scale.z=1-fraction
+      const center=(1+fraction)/2
+      part.position.x=THREE.MathUtils.lerp(px,x,center)
+      part.position.z=THREE.MathUtils.lerp(pz,z,center)
+    }
+    dirty=true
   }
 
   function closeBuildingView(){
@@ -339,7 +384,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   return {
     model:world,
     walking,
-    setWalkTurn,
+    setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points}={}){
       cancelGroundPick()
       const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
@@ -352,11 +397,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       controls.enabled=false
       world.background=walkBackground;world.fog=walkFog
       groundRoute(true)
+      updateWalkSigns(walking.pose)
       previous=performance.now()
       return true
     },
     stopWalk(){
       walking.stop()
+      walkSigns.hide()
       setWalkTurn(null)
       controls.enabled=true
       world.background=mapBackground;world.fog=mapFog
@@ -443,7 +490,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
       renderer.domElement.removeEventListener('dblclick',walkAt)
-      walkArrow.geometry.dispose();arrowMaterial.dispose()
+      walkSigns.dispose();walkArrow.geometry.dispose();arrowMaterial.dispose()
       walking.dispose();controls.dispose();closeBuildingView();actors.dispose();signage.dispose();clearRoute();grounds.dispose();kit.dispose()
       sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()
     }

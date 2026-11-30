@@ -226,6 +226,7 @@ export function createWalkingView({
     get active() { return !!position },
     get locked() { return locked() },
     get pose() { return position ? { ...position, heading } : null },
+    groundHeight(point) { return space?.spawn(point, 0)?.y },
     canReach([x, z], from) {
       if (!position) return false
       const ground = space.spawn([x, z], 0)

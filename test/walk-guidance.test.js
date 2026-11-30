@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getRoute, getRouteFromPoint, placeById } from '../src/places.js'
-import { buildGuidance, guidanceCue, locateOnRoute } from '../src/walk-guidance.js'
+import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction, walkedFraction } from '../src/walk-guidance.js'
 
 test('a live route joins a pedestrian edge without changing the current position', () => {
   const landmarkRoute = getRoute('gate', 'block-d')
@@ -42,4 +42,22 @@ test('crossing paths retain progress on the current leg', () => {
   const route = buildGuidance([[0, 0], [0, -32], [26, -32], [26, -12], [-3, -12]])
   assert.equal(locateOnRoute(route, [0, -12], 8).station, 12)
   assert.ok(locateOnRoute(route, [0, -12], 100).station > 90)
+})
+
+test('turn cues name a nearby entrance and avoid distant or non-building landmarks', () => {
+  const turn = { point: [0, 0], station: 135, label: 'Turn left' }
+  const places = [
+    { kind: 'garden', entrance: [0, 1], shortName: 'Campus Lawn' },
+    { kind: 'academic', entrance: [15, 0], shortName: 'Block D' },
+    { kind: 'academic', entrance: [25, 0], shortName: 'Block E' },
+  ]
+  assert.equal(turnInstruction(turn, 15, places), 'Turn left at Block D · 120 m')
+  assert.equal(turnInstruction(turn, 133, places), 'Turn left at Block D')
+  assert.equal(turnInstruction(turn, 15, [places[0], places[2]]), 'Turn left in 120 m')
+})
+
+test('route progress clips only the portion of each segment already walked', () => {
+  assert.equal(walkedFraction(10, 12, 10), 0)
+  assert.equal(walkedFraction(17, 12, 10), 0.5)
+  assert.equal(walkedFraction(24, 12, 10), 1)
 })

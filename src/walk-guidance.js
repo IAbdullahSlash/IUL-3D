@@ -44,3 +44,22 @@ export function guidanceCue(route, location, point) {
   const turn = route.turns.find(turn => turn.station > location.station + 0.65)
   return { remaining, arrived, turn }
 }
+
+export function turnInstruction(turn, station, places) {
+  let landmark, nearest = 23
+  for (const place of places) {
+    if (place.kind === 'spot' || place.kind === 'ground' || place.kind === 'garden' || place.kind === 'parking') continue
+    const separation = distance(turn.point, place.entrance)
+    if (separation >= nearest) continue
+    nearest = separation
+    landmark = place.shortName
+  }
+  const meters = Math.max(0, Math.round(turn.station - station))
+  if (landmark) return `${turn.label} at ${landmark}${meters > 4 ? ` · ${meters} m` : ''}`
+  return meters > 4 ? `${turn.label} in ${meters} m` : turn.label
+}
+
+/** The fraction of a route segment already walked. */
+export function walkedFraction(station, start, length) {
+  return Math.min(1, Math.max(0, (station - start) / length))
+}
