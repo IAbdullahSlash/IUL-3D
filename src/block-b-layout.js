@@ -7,6 +7,7 @@ export const frontEdge = frontWing.z + frontWing.d / 2
 export const balconyFloor = 4.05
 export const entryDoors = [-4.35, 3.1]
 export const blockBEntrance = [frontWing.x + entryDoors[1], frontEdge + 1.35]
+export const porchCars = [[frontWing.x + 17.25, frontEdge - 1.65], [frontWing.x + 22.35, frontEdge - 1.9]]
 
 export const rearWings = [
   { x: -52, z: -7.7, w: 12, d: 48.4, h: rearRoofHeight },

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
-import { frontageLine } from './site-details.js';
+import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
+import { frontageLine, parkingBayLine } from './site-details.js';
 
 const GROUND = 0.24;
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
@@ -287,6 +289,27 @@ function mobile(parts, lane, start, speed, offset, walker, seed) {
   };
 }
 
+function ambulance() {
+  const parts = [];
+  const box = (color, ...args) => addPart(parts, 'box', color, ...args);
+  const white = 0xe6e0d5, red = 0xb64745;
+  box(white, 0, 1.26, -0.38, 2.15, 1.87, 4.38);
+  box(white, 0, 0.81, 1.96, 2.09, 0.97, 1.19);
+  box(GLASS, 0, 1.76, 1.819, 1.79, 0.61, 0.083);
+  box(GLASS, 0, 1.58, -2.58, 1.58, 0.65, 0.1);
+  box(red, 0, 2.232, 1.36, 1.35, 0.18, 0.25);
+  for (const side of [-1, 1]) {
+    box(red, side * 1.085, 0.94, -0.12, 0.062, 0.195, 4.74);
+    box(GLASS, side * 1.085, 1.63, 0.52, 0.061, 0.56, 1.54);
+    box(red, side * 1.083, 1.54, -1.23, 0.06, 0.14, 0.65);
+    box(red, side * 1.084, 1.54, -1.23, 0.06, 0.6, 0.14);
+    box(0xf4e9cc, side * 0.77, 0.85, 2.57, 0.36, 0.17, 0.068);
+    for (const z of [-1.53, 1.51])
+      addPart(parts, 'wheel', RUBBER, side * 0.96, 0.34, z, 0.24, 0.68, 0.68);
+  }
+  return parts;
+}
+
 function stopped(parts, x, z, yaw) {
   return { parts, x, z, yaw, parked: true, bob: 0, swing: 0, locate() {} };
 }
@@ -324,6 +347,25 @@ export function createActors(scene, { paths, places }) {
     }
   }
 
+  // Parked cars stay; only moving traffic inside the campus is limited to bikes.
+  const lot = places.find(place => place.id === 'parking');
+  if (lot) {
+    const bay = 3.05; // spacing between the parking-lot stripes
+    const columns = Math.floor((lot.w - 2) / bay);
+    const yaw = lot.rotation || 0;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let i = 0; i < columns; i++) {
+      for (const side of [-1, 1]) {
+        if ((i + side + 1) % 4 === 1) continue;
+        const k = vehicles.length;
+        const dx = -lot.w / 2 + 1 + (i + 0.5) * bay;
+        const dz = side * (lot.d / 2 - 3.2);
+        const x = lot.x + c * dx + s * dz;
+        const z = lot.z - s * dx + c * dz;
+        vehicles.push(stopped(vehicle('car', k), x, z, yaw + (side === -1 ? Math.PI : 0)));
+      }
+    }
+  }
   function parkAtBuilding(place, [x, z], localYaw, parts) {
     const c = Math.cos(place.rotation), s = Math.sin(place.rotation);
     const actor = stopped(parts, place.x + c * x + s * z,
@@ -331,9 +373,21 @@ export function createActors(scene, { paths, places }) {
     actor.placeId = place.id;
     vehicles.push(actor);
   }
+  const blockB = places.find(place => place.id === 'block-b');
+  if (blockB) {
+    for (const offset of porchCars) parkAtBuilding(blockB, offset, 0, vehicle('car', 3));
+  }
   const blockD = places.find(place => place.id === 'block-d');
   if (blockD) {
     blockDParkedBikes.forEach(({ offset, yaw }, i) => parkAtBuilding(blockD, offset, yaw, motorbike(i)));
+  }
+  const hospital = places.find(place => place.id === 'hospital');
+  if (hospital) {
+    for (const bay of hospitalAmbulanceBays) parkAtBuilding(hospital, bay, Math.PI / 2, ambulance());
+    // Reel aerials show the west forecourt bays nearly full.
+    hospitalParking.forEach(({ x, z, yaw }, i) => {
+      if (i % 6 !== 4) parkAtBuilding(hospital, [x, z], yaw, vehicle('car', i + 5));
+    });
   }
   // The official aerial of the Gate 1 frontage shows rows of motorbikes, cars and
   // autos parked between Kursi Road and the railing on both sides of the gate.
@@ -360,6 +414,17 @@ export function createActors(scene, { paths, places }) {
           t += 0.95;
         }
       }
+    }
+  }
+  // The Commons view west from IIMS&R (Gen View-5, CC BY 3.0) shows cars in angled
+  // bays on the hospital side of the drive along the ground's north edge.
+  {
+    const [a, b] = parkingBayLine();
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    const ux = dx / len, uz = dz / len, yaw = Math.atan2(dx, dz);
+    for (let t = 9, k = 0; t < len - 9; t += 2.75, k++) {
+      if (k % 5 === 3) continue;
+      vehicles.push(stopped(vehicle('car', k + 2), a[0] + ux * t, a[1] + uz * t, yaw + Math.PI / 3));
     }
   }
   const students = batchActors(scene, pedestrians);
