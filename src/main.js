@@ -321,6 +321,7 @@ function unitRow(unit) {
 function results() {
   const q = searchText(state.query)
   const departmentPage = state.page === 'units'
+  const savedPage = state.page === 'saved'
   const matches = departmentPage ? [] : filteredPlaces()
   const showUnits =
     departmentPage || (q && state.page === 'explore' && state.filter === 'All')
@@ -337,20 +338,19 @@ function results() {
       )
     : []
   $('#list-title').textContent =
-    state.page === 'saved'
-      ? 'SAVED PLACES'
+    savedPage
+      ? 'SAVED ITEMS'
       : q
         ? 'SEARCH RESULTS'
         : departmentPage
           ? 'DIRECTORY ENTRIES'
           : 'PLACE DIRECTORY'
-  $('#count').textContent = String(
-    matches.length + matchingUnits.length,
-  ).padStart(2, '0')
-  const rows = matches.map(row).join('') + matchingUnits.map(unitRow).join('')
-  const spots = state.page === 'saved' && !fallback && viewpoints.length ? viewpointRows(q) : ''
-  $('#results').innerHTML = spots + (rows || (!spots ?
-    `<div class="empty">${icon(state.page === 'saved' ? 'bookmark' : 'search', 26)}<strong>${state.page === 'saved' && !saved.size ? 'No saved places yet' : 'No matches'}</strong><p>${state.page === 'saved' && !saved.size ? 'Open a place and use its bookmark to keep it here.' : 'Try a building, department or office name.'}</p></div>` : ''))
+  const spots = savedPage && !fallback ? viewpointRows(q) : null
+  $('#count').textContent = String(matches.length + matchingUnits.length + (spots?.count ?? 0)).padStart(2, '0')
+  const rows = (spots?.markup ?? '') + matches.map(row).join('') + matchingUnits.map(unitRow).join('')
+  const nothingSaved = savedPage && !saved.size && (fallback || !viewpoints.length)
+  const emptyHint = nothingSaved ? 'Bookmark a place to keep it here.' : savedPage ? 'Try another saved name.' : 'Try a building, department or office name.'
+  $('#results').innerHTML = rows || `<div class="empty">${icon(savedPage ? 'bookmark' : 'search', 26)}<strong>${nothingSaved ? 'Nothing saved yet' : 'No matches'}</strong><p>${emptyHint}</p></div>`
 }
 function footer() {
   return `<div class="side-foot">${state.page === 'explore' ? `<button class="directory-link" data-page="units">${icon('building-2', 16)} Departments &amp; offices ${icon('chevron-right', 15)}</button>` : ''}<button class="primary" data-page="route">${icon('route', 18)}<span>Plan a route</span>${icon('arrow-right', 17)}</button></div>`
@@ -401,8 +401,9 @@ function inspectionControls(p) {
   return `<div class="inspection" role="group" aria-label="Building views">${modes.map((mode) => `<button aria-pressed="${state.inspection === mode}" data-inspect="${mode}">${inspectionNames[mode]}</button>`).join('')}</div>`
 }
 function directory() {
-  return `${titleBar(state.page === 'saved' ? 'YOUR COLLECTION' : 'CAMPUS EXPLORER', state.page === 'saved' ? 'Saved places' : 'Integral University', 'Lucknow, Uttar Pradesh')}
-   <div class="directory-tools"><label class="search">${icon('search', 17)}<input id="search" placeholder="Search buildings and offices" aria-label="Search campus places" value="${esc(state.query)}"><kbd>/</kbd></label>
+  const savedPage = state.page === 'saved'
+  return `${titleBar(savedPage ? 'YOUR COLLECTION' : 'CAMPUS EXPLORER', savedPage ? 'Saved' : 'Integral University', 'Lucknow, Uttar Pradesh')}
+   <div class="directory-tools"><label class="search">${icon('search', 17)}<input id="search" placeholder="${savedPage ? 'Search saved items' : 'Search buildings and offices'}" aria-label="${savedPage ? 'Search saved items' : 'Search campus places'}" value="${esc(state.query)}"><kbd>/</kbd></label>
    <div class="chips" aria-label="Filter places">${['All', 'Blocks', 'Spots'].map((f, i) => `<button data-filter="${f}" aria-pressed="${state.filter === f}" class="${state.filter === f ? 'selected' : ''}">${i ? icon(i === 1 ? 'building-2' : 'map-pin', 13) : ''}${f === 'All' ? 'All places' : f}</button>`).join('')}</div></div>
    <div class="list-heading"><span id="list-title"></span><span id="count"></span></div><div id="results" class="scroll"></div>${footer()}`
 }
@@ -611,11 +612,14 @@ function showWalkMessage(text) {
 }
 function startWalking(options, label = 'Gate 1') {
   if (!scene?.startWalk) return false
+  const lastPose = walkRecording.active ? scene.walking.snapshot : null
   if (!scene.startWalk(options)) {
     showWalkMessage(options?.view ? 'This viewpoint is blocked or outside the campus model.' : options?.point ? 'Choose a nearby path or open area to start walking.' : 'Could not start walking here. Choose another starting point.')
     return false
   }
-  stopWalkRecording()
+  stopWalkRecording(lastPose)
+  walkJumping = false
+  $('#walk-hud').inert = false
   clearTimeout(walkMessageTimer)
   $('#walk-message').hidden = true
   if (!state.walking) returnFocus = document.activeElement
@@ -834,20 +838,22 @@ function openWalkJump() {
   $('#walk-jump-destination').focus()
 }
 function viewpointRows(query = '') {
-  const rows = viewpoints.map(({ name }, index) => {
-    if (query && !searchText(name).includes(query)) return ''
-    return `<div class="walk-viewpoint-row"><button class="secondary" data-action="open-viewpoint" data-viewpoint="${index}">${esc(name)}</button><button class="icon-btn" data-action="remove-viewpoint" data-viewpoint="${index}" aria-label="${esc('Remove ' + name)}">${icon('x', 16)}</button></div>`
-  }).join('')
-  return rows ? `<section class="walk-viewpoint-list" aria-label="Saved viewpoints"><h3>Saved viewpoints</h3>${rows}</section>` : ''
+  const rows = []
+  for (const [index, { name }] of viewpoints.entries()) {
+    if (query && !searchText(name).includes(query)) continue
+    rows.push(`<div class="walk-viewpoint-row"><button class="secondary" data-action="open-viewpoint" data-viewpoint="${index}">${esc(name)}</button><button class="icon-btn" data-action="remove-viewpoint" data-viewpoint="${index}" aria-label="${esc('Remove ' + name)}">${icon('x', 16)}</button></div>`)
+  }
+  const markup = rows.length ? `<section class="walk-viewpoint-list" aria-label="Saved viewpoints"><h3>Saved viewpoints</h3>${rows.join('')}</section>` : ''
+  return { markup, count: rows.length }
 }
 function refreshWalkSpots() {
-  $('#walk-saved-viewpoints').innerHTML = viewpointRows()
+  $('#walk-saved-viewpoints').innerHTML = viewpointRows().markup
   $('[data-action="record-walk"]').textContent = walkRecording.active ? 'Stop recording' : 'Start recording'
   $('[data-action="replay-walk"]').disabled = !walkRecording.latest || walkRecording.active
   $('#walk-recording-badge').hidden = !state.walking || !walkRecording.active
 }
-function stopWalkRecording() {
-  const saved = walkRecording.stop()
+function stopWalkRecording(pose) {
+  const saved = walkRecording.stop(pose)
   refreshWalkSpots()
   return saved
 }
@@ -892,15 +898,18 @@ async function shareWalkSpot() {
   }
 }
 function startWalkReplay() {
+  const hud = $('#walk-hud')
   const finished = () => {
     walkReplaying = false
     $('#walk-replay-bar').hidden = true
-    $('#walk-hud').inert = false
+    hud.hidden = !state.walking
+    hud.inert = false
     if (state.walking) $('#viewport').focus({ preventScroll: true })
   }
   if (!scene.startWalkReplay(walkRecording.latest, finished)) return
   walkReplaying = true
-  $('#walk-hud').inert = true
+  hud.inert = true
+  hud.hidden = true
   walkSpotsDialog.close()
   $('#walk-replay-bar').hidden = false
   $('[data-action="cancel-walk-replay"]').focus()
@@ -929,7 +938,7 @@ function jumpWalking() {
   const name = byId(id).shortName
   const destination = walkNav?.to
   const tour = activeTour, stairsFree = walkNav?.stairsFree
-  stopWalkRecording()
+  stopWalkRecording(scene.walking.snapshot)
   walkJumping = true
   $('#walk-hud').inert = true
   $('#walk-message').textContent = `Traveling to ${name}…`
@@ -957,7 +966,7 @@ function jumpWalking() {
 function stopWalking(restoreFocus = true) {
   if (!state.walking) return
   state.walking = false
-  stopWalkRecording()
+  stopWalkRecording(scene.walking.snapshot)
   walkJumping = false
   wasInterior = null
   $('#walk-hud').inert = false
@@ -1140,14 +1149,16 @@ document.addEventListener('click', (ev) => {
       $('#viewport').focus({ preventScroll: true })
       refreshWalkHud(scene.walking.pose, performance.now(), true)
       break
-    case 'walk-recover':
+    case 'walk-recover': {
+      const lastPose = scene.walking.snapshot
       if (scene.walking.recover(walkNav?.safe)) {
-        stopWalkRecording()
+        stopWalkRecording(lastPose)
         showWalkMessage(walkNav ? 'Returned to the path.' : 'Returned to your walk starting point.')
         $('#viewport').focus({ preventScroll: true })
         refreshWalkHud(scene.walking.pose, performance.now(), true)
       } else showWalkMessage('No clear return point is available.')
       break
+    }
     case 'walk-settings':
       scene.walking.releaseInput()
       walkSettingsDialog.showModal()
@@ -1216,7 +1227,7 @@ document.addEventListener('click', (ev) => {
       break
     case 'record-walk':
       if (walkRecording.active) {
-        $('#walk-spots-status').textContent = stopWalkRecording() ? 'Walk ready to replay.' : 'Walk at least 2 m to record a replay.'
+        $('#walk-spots-status').textContent = stopWalkRecording(scene.walking.snapshot) ? 'Walk ready to replay.' : 'Walk at least 2 m to record a replay.'
       } else if (scene.walking.snapshot) {
         walkRecording.start(scene.walking.snapshot)
         refreshWalkSpots()

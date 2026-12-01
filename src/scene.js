@@ -15,9 +15,10 @@ import {walkedFraction} from './walk-guidance.js'
 import {createWalkAtmosphere} from './walk-atmosphere.js'
 import {createWalkAudio} from './walk-audio.js'
 import {createWalkQuality,initialWalkQuality,qualityLevels} from './walk-quality.js'
-import {replayPoint} from './walk-viewpoints.js'
+import {replayBearing,replayPoint} from './walk-viewpoints.js'
 import {walkInteriorAt} from './walk-travel.js'
 import {createWalkDebug} from './walk-debug.js'
+import {angleDelta} from './walk-motion.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -166,7 +167,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const onVisibility=()=>{
     quality.reset()
     if(document.hidden)walkAudio.silence()
-    else markDirty()
+    else{
+      previous=performance.now()
+      markDirty()
+    }
   }
   document.addEventListener('visibilitychange',onVisibility)
   const center=new THREE.Vector3()
@@ -278,7 +282,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         }
       }
       if(walking.paused || reducedMotion.matches)quality.reset()
-      if(!dirty && reducedMotion.matches && !walking.moving && !walkDebug?.enabled){
+      if(!dirty && reducedMotion.matches && !walking.moving && !walkContact){
         if(!walking.paused)onWalkPosition(walking.pose,t)
         if(walking.paused)walkAudio.silence()
         else walkAudio.update(walking.pose,walking.interior,walking.riding)
@@ -302,7 +306,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       updateWalkSigns(walkPose)
       syncWalkTarget()
       syncCover(walking.interior)
-      if(walkDebug?.enabled)walkDebug.update(walkPose,walking.debugNearby(walkPose),t<contactUntil?walkContact:null)
+      if(walkDebug?.enabled){
+        if(t>=contactUntil)walkContact=null
+        walkDebug.update(walkPose,walking.debugNearby,walkContact)
+      }
       previous=t;dirty=false
       renderer.render(world,walking.camera)
       if(!walking.paused && !reducedMotion.matches && quality.sample(t))reduceGraphics()
@@ -483,44 +490,53 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
 
   function renderWalkReplay(t){
-    replay.started??=t
-    const elapsed=t-replay.started
-    const fraction=Math.min(1,elapsed/replay.duration)
+    const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.25)
+    replay.elapsed+=dt*1000
+    const fraction=Math.min(1,replay.elapsed/replay.duration)
     if(fraction===1){stopWalkReplay();return false}
     const easing=fraction*fraction*(3-2*fraction)
-    const traveled=easing*replay.route.distance
-    const pose=replayPoint(replay.route,traveled)
-    const next=replayPoint(replay.route,traveled+2.6)
+    const traveled=easing*replay.recording.distance
+    const pose=replayPoint(replay.recording,traveled)
+    const ahead=replayPoint(replay.recording,traveled+3.5)
     const interior=walkInteriorAt(pose)
-    const desired=interior || reducedMotion.matches ? 1.62 : 4.15
-    const height=walking.replayHeight(pose,desired)
-    flyCamera.position.set(pose.x,pose.y+height,pose.z)
-    if(Math.hypot(next.x-pose.x,next.z-pose.z)>.08)flyLook.set(next.x,next.y+1.45,next.z)
-    else{
-      const prior=replayPoint(replay.route,traveled-2.6)
-      flyLook.set(2*pose.x-prior.x,pose.y+1.45,2*pose.z-prior.z)
-    }
-    flyCamera.lookAt(flyLook)
+    const eye=pose.y+1.62
+    const ceiling=pose.y+walking.replayHeight(pose,reducedMotion.matches?1.62:4.15)
+    const desired=interior || walkInteriorAt(ahead) ? eye : ceiling
+    replay.y=THREE.MathUtils.clamp(THREE.MathUtils.damp(replay.y??desired,desired,7,dt),Math.min(eye,ceiling),ceiling)
+    const bearing=replayBearing(replay.recording,traveled,replay.heading??pose.heading)
+    replay.heading??=bearing
+    replay.heading+=angleDelta(bearing,replay.heading)*(1-Math.exp(-9*dt))
+    const pitch=-.08-Math.max(0,replay.y-eye)*.085
+    replay.pitch=THREE.MathUtils.damp(replay.pitch??pitch,pitch,7,dt)
+    flyCamera.position.set(pose.x,replay.y,pose.z)
+    flyCamera.rotation.set(replay.pitch,-replay.heading,0,'YXZ')
     syncCover(interior)
     atmosphere.update(pose)
     renderer.render(world,flyCamera)
     return true
   }
-  function startWalkReplay(route,onEnd){
-    if(!walking.active || replay || walkFlight || !route)return false
+  function startWalkReplay(recording,onEnd){
+    if(!walking.active || replay || walkFlight || !recording)return false
     walking.setPaused(true)
+    walking.hideAvatar()
     walkAudio.silence()
     walkSigns.hide()
     walkDebug?.hide()
     syncWalkTarget()
     flyCamera.copy(walking.camera)
-    replay={route,onEnd,duration:THREE.MathUtils.clamp(route.distance*145,4500,24000)}
+    replay={recording,onEnd,elapsed:0,showArrow:walkArrow.visible,
+      duration:THREE.MathUtils.clamp(recording.distance*145,4500,24000)}
+    if(route)route.visible=false
+    walkArrow.visible=false
+    previous=performance.now()
     return true
   }
   function stopWalkReplay(){
     if(!replay)return
-    const {onEnd}=replay
+    const {onEnd,showArrow}=replay
     replay=null
+    if(route)route.visible=routeEnabled
+    walkArrow.visible=showArrow
     walking.setPaused(false)
     syncCover(walking.interior)
     atmosphere.update(walking.pose)
@@ -537,7 +553,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
 
   function jumpWalk(id,onArrival){
     const place=byId.get(id)
-    if(!walking.active || !place || walkFlight)return false
+    if(!walking.active || !place || walkFlight || replay)return false
     const {point,yaw}=walkEntry(place)
     const spawn=walking.findSpawn(point,9)
     if(!spawn)return false
@@ -578,6 +594,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     walking,jumpWalk,startWalkReplay,stopWalkReplay,
     setWalkDebug(enabled){
       walkDebug?.setEnabled(enabled)
+      walkContact=null
       markDirty()
     },
     setWalkHour(hour){atmosphere.setHour(hour,walking.pose)},
@@ -585,8 +602,16 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points, view}={}){
       cancelGroundPick()
-      const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
-      if(view ? !walking.startView(view) : !walking.start(start.point,start.yaw,point?2.5:9))return false
+      if(view){
+        if(!walking.startView(view))return false
+      }else{
+        const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
+        if(!walking.start(start.point,start.yaw,point?2.5:9))return false
+      }
+      walkFlight=null
+      walking.setPaused(false)
+      walkContact=null
+      walkDebug?.hide()
       quality.reset()
       walkAudio.silence()
       if(movement){

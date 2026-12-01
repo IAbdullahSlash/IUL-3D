@@ -62,14 +62,14 @@ export function createWalkDebug(world) {
       if (!value) { clear(); group.visible = false }
     },
     hide() { group.visible = false; previous = undefined },
-    update(pose, nearby, contact) {
+    update(pose, getNearby, contact) {
       if (!enabled || !pose) return
       group.visible = true
       if (previous && contact === lastHit && Math.hypot(pose.x - previous.x, pose.y - previous.y, pose.z - previous.z) < .45) return
       previous = pose
       lastHit = contact
       clear()
-      for (const solid of nearby) if (solid !== contact) draw(solid, normal, pose)
+      for (const solid of getNearby(pose)) if (solid !== contact) draw(solid, normal, pose)
       if (contact) draw(contact, hit, pose)
     },
     dispose() {

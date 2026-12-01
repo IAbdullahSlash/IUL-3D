@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, replayPoint, saveViewpoints } from '../src/walk-viewpoints.js'
+import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, replayBearing, replayPoint, saveViewpoints } from '../src/walk-viewpoints.js'
 import { createWalkSpace } from '../src/walk-space.js'
 
 const view = { x: -124.42634121, y: 1.52, z: .00000002, heading: -1.4672715, pitch: .3142, zoom: 3.21 }
@@ -32,6 +32,17 @@ test('a replay samples actual traveled distance and preserves its endpoints', ()
   assert.equal(recording.latest.distance, 4)
   assert.equal(replayPoint(recording.latest, 1).x, view.x + 1)
   assert.equal(replayPoint(recording.latest, 4).z, view.z + 2)
+})
+
+test('a replay includes the last short step and still faces forward at the finish', () => {
+  const recording = createWalkRecording()
+  recording.start(view)
+  recording.append({ ...view, z: view.z - 2.5 })
+  assert.equal(recording.stop({ ...view, z: view.z - 2.6 }), true)
+  const route = recording.latest
+  const end = replayPoint(route, route.distance)
+  assert.equal(end.z, view.z - 2.6)
+  assert.equal(replayBearing(route, route.distance, Math.PI), 0)
 })
 
 test('collision diagnostics report the blocking solid and restoration validates exact positions', () => {

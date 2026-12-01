@@ -1624,6 +1624,10 @@ dialog::backdrop {
   margin: 6px 0 0;
   font-size: 13px;
 }
+#walk-saved-viewpoints {
+  max-height: min(210px, 32vh);
+  overflow-y: auto;
+}
 #results .walk-viewpoint-list {
   margin: 5px 10px 12px;
 }

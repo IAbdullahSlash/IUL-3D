@@ -1,4 +1,5 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
+import { angleDelta } from './walk-motion.js'
 
 const alphaCorrection = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
 const screenAxis = new Vector3(0, 0, 1)
@@ -14,11 +15,6 @@ export function sensorAngles({ alpha, beta, gamma }, screenAngle = 0) {
   const horizontal = Math.hypot(aim.x, aim.z)
   const heading = horizontal < .01 ? Math.atan2(up.x, -up.z) : Math.atan2(aim.x, -aim.z)
   return { heading, pitch: Math.atan2(aim.y, horizontal) }
-}
-
-export function angleDelta(now, previous) {
-  const angle = now - previous
-  return Math.atan2(Math.sin(angle), Math.cos(angle))
 }
 
 export function createWalkGyro(onMove, onStatus = () => {}) {

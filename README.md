@@ -59,7 +59,7 @@ On a phone, double-tap a nearby open surface to walk to the marker. Steering man
 
 Open **Pause → Viewpoints & replay** to copy a link to your exact position and view, save a named viewpoint to this browser, or record a walk and replay it as a short fly-through. Saved viewpoints also appear under **Saved**. The latest recording is kept in the current tab.
 
-In development, enable **Show collision boxes** in Walk settings or open the atlas with `?walkDebug=1`. Blue outlines show nearby geometry and red highlights the last obstacle. The test suite traverses modeled approaches and authored walk-in interiors using the same collision geometry as the scene.
+In development, enable **Show collision boxes** in Walk settings or open the atlas with `?walkDebug=1`. Blue outlines show nearby geometry and red highlights the last collision, including overhead obstructions. The tests walk from Gate 1 to every destination and back, and traverse the modeled walk-in interiors and hostel porches in both directions using the scene's collision geometry.
 
 Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible steps and courtyards. [Walk mode reference](https://lucknow-3d.vercel.app/)
 

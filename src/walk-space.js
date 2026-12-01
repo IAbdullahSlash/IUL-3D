@@ -240,8 +240,11 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     if (!position.grounded || position.y > floor + epsilon) {
       position.velocity -= dt * 15
       const y = Math.max(floor, position.y + position.velocity * dt)
-      if (clear(position.x, y, position.z)) position.y = y
-      else position.velocity = Math.min(0, position.velocity)
+      const hit = obstructionAt(position.x, y, position.z, footRadius, bodyHeight)
+      if (hit) {
+        onContact?.(hit)
+        position.velocity = Math.min(0, position.velocity)
+      } else position.y = y
       position.grounded = position.y <= floor + epsilon
     }
     if (position.grounded) position.velocity = 0

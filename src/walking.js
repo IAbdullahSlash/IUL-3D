@@ -1,9 +1,9 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { walkDelta } from './walk-space.js'
 import { walkInteriorAt, walkingSpeed } from './walk-travel.js'
-import { easeWalkHeight, walkBob } from './walk-motion.js'
+import { angleDelta, easeWalkHeight, walkBob } from './walk-motion.js'
 import { bindWalkTouch } from './walk-touch.js'
-import { createWalkGyro, angleDelta } from './walk-gyro.js'
+import { createWalkGyro } from './walk-gyro.js'
 import { validWalkView } from './walk-viewpoints.js'
 
 const defaultZoom = 4.9
@@ -284,6 +284,7 @@ export function createWalkingView({
   return {
     camera,findSpawn,placeWalker,
     get snapshot() { return position ? { x: position.x, y: position.y, z: position.z, heading, pitch, zoom } : null },
+    hideAvatar() { avatar.update(position, avatarHeading, stride, false) },
     startView(view) {
       if (!validWalkView(view)) return false
       const spawn = getSpace().restore(view)

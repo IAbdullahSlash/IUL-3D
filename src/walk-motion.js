@@ -10,3 +10,8 @@ export function easeWalkHeight(current, height, dt, grounded, reducedMotion) {
 export function walkBob(phase, amount) {
   return Math.sin(phase * 2) * Math.min(1, amount) * .025
 }
+
+export function angleDelta(now, previous) {
+  const angle = now - previous
+  return Math.atan2(Math.sin(angle), Math.cos(angle))
+}

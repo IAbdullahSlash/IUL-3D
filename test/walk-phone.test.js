@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { angleDelta, sensorAngles } from '../src/walk-gyro.js'
+import { sensorAngles } from '../src/walk-gyro.js'
+import { angleDelta } from '../src/walk-motion.js'
 import { createWalkQuality, initialWalkQuality } from '../src/walk-quality.js'
 import { isDoubleTap, joystickAxes } from '../src/walk-touch.js'
 

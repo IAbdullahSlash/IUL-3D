@@ -96,6 +96,18 @@ test('a hop returns to the surface and can clear a shallow curb', () => {
   assert.equal(position.grounded, true)
 })
 
+test('hitting a ceiling during a hop reports the obstruction and lands cleanly', () => {
+  const ceiling = { ...flat, x: 0, z: 0, hw: 1, hd: 1, base: 1.7, top: 1.9 }
+  const space = createWalkSpace(bounds, [ceiling])
+  const position = space.spawn([0, 0], 0)
+  const contacts = []
+  for (let i = 0; i < 50; i++)
+    space.advance(position, 0, 0, 1 / 60, i === 0, [], hit => contacts.push(hit))
+  assert.deepEqual(contacts, [ceiling])
+  assert.equal(position.grounded, true)
+  assert.equal(position.y, -.19)
+})
+
 test('diagonal movement keeps the same speed and follows the camera bearing', () => {
   const [x, z] = walkDelta(Math.PI / 2, 1, 1, 3)
   assert.ok(x > 2 && z > 2)
