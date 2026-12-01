@@ -20,7 +20,7 @@ const hostelPlans = {
   'girls-hostel': girlsHostel, 'girls-old-hostel': girlsOldHostel,
 }
 import {
-  hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
+  hospitalAmbulanceBays, hospitalConnectors, hospitalEast, hospitalLayout, hospitalTower, hospitalWest,
   medicalLayout, outpatientLayout,
 } from './clinical-layouts.js'
 
@@ -682,6 +682,24 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
         const [x, z] = local(blockD, ...offset)
         const bike = { x, z, rotation: blockD.rotation + yaw }
         prism(rect(bike, 0, 0, 0.55, 1.86), 0.19, 0.96, '#4c555a', ['#525a57', '#6f4746'])
+      }
+      const hospital = places.find(p => p.id === 'hospital')
+      for (const bay of hospitalAmbulanceBays) {
+        const [x, z] = local(hospital, ...bay)
+        const van = { x, z, rotation: hospital.rotation + Math.PI / 2 }
+        prism(rect(van, 0, 0, 2.15, 4.7), 0.22, 2.15, '#dedbd0', ['#ab9c8a', '#e4dfd4'])
+      }
+      for(const lot of places.filter(p=>p.kind==='parking')){
+        const paints=['#697d83','#bcaa84','#dfddd1','#8a5c51','#54737a']
+        for(let i=0;i<Math.floor(lot.w/3.6)-1;i++){
+          for(const side of [-1,1]){
+            if((i+side)%4===0)continue
+            const [x,z]=local(lot,-lot.w*.45+i*3.6,side*(lot.d/2-3))
+            const car={x,z,rotation:lot.rotation}, paint=paints[(i+side+5)%5]
+            prism(rect(car,0,0,1.8,4),.18,1,paint,['#6d786e',paint])
+            prism(rect(car,0,-.07,1.5,2.1),1,1.5,paint,['#587072','#7c8e8b'])
+          }
+        }
       }
     }
     for(const actor of actors){
