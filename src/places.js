@@ -2,9 +2,9 @@ import { blockBEntrance, rearRoofHeight } from './block-b-layout.js'
 import { blockDEntrance } from './block-d-layout.js'
 import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { canteenLayout } from './canteen-layout.js'
-import { libraryLayout } from './library-layout.js'
+import { examinationCell, libraryLayout } from './library-layout.js'
 import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
-import { laundryLayout } from './service-buildings.js'
+import { gymLayout, laundryLayout } from './service-buildings.js'
 import { adminLayout } from './admin-block.js'
 import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel, hostelPorchDepth } from './hostel-layouts.js'
 
@@ -22,6 +22,8 @@ function place(id, name, shortName, category, kind, style, center, size, footpri
     lon:pin?.[0], lat:pin?.[1], approach, description};
 }
 
+const libraryPlacement = { x: -15, z: 24, rotation: -0.466 };
+
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
@@ -29,22 +31,22 @@ export const places = [
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
-    "Two short stairways lead under the blue-and-white nameboard on the lawn side. Behind the entrance wing are a palm courtyard, rooftop solar arrays and a curved, stepped terrace."),
+    "Two short stairways lead through the lawn-side wing into the palm courtyard. The rear of the block has rooftop solar arrays and a curved, stepped terrace."),
   place("block-d", "Academic Block D", "Block D", "Academic", "academic", "courtyard",
     [-37, 86], [54, 41, 17.7], "1edf92fe-8cea-41e7-a33c-82a0519f0c2f", [80.999438, 26.957193], "Main avenue",
-    "Twin stair towers frame the covered entrance beside the canteen. Blue-framed windows face the recessed balconies. Solar panels and water tanks sit around an open roof courtyard."),
+    "Twin stair towers frame the covered entrance beside the canteen. Walk through the portico to the courtyard. Solar panels and water tanks sit on the roof."),
   place("block-e", "Academic Block E", "Block E", "Academic", "academic", "lecture",
     [27, 120], [blockELayout.d, blockELayout.w, 22.3], "d0785220-9deb-45a7-8c30-43ed92888088", [81.000316, 26.957178], "Ground perimeter",
-    "Pointed stair towers face the playing ground. Recessed galleries with blue diamond panels face Block D, and solar racks surround the open roof court."),
+    "Pointed stair towers face the playing ground. The field-side entrance leads to a courtyard with recessed galleries and blue diamond panels."),
   place("block-f", "Academic Block F", "Block F", "Academic", "academic", "labs",
     [59, 60], [blockFLayout.w, blockFLayout.d, 23.7], "7147528d-e820-43a2-8506-997ae0901490", [81.000523, 26.95757], "Main avenue",
-    "Panelled galleries wrap around the teaching wing. A central roof court separates the tilted solar panels, small service roofs and water tanks."),
+    "Panelled galleries wrap around the teaching wing. The avenue entrance opens into the central courtyard. Solar panels, service roofs and water tanks line the roof."),
   place("library", "Central Library · Block C", "Central Library", "Academic", "library", "library",
-    [-15, 24], [libraryLayout.w, libraryLayout.d, 30], "6f50f3b0-132b-4717-a203-019352ee6355", [81.000028, 26.957692], "Main avenue",
+    [libraryPlacement.x, libraryPlacement.z], [libraryLayout.w, libraryLayout.d, 30], "6f50f3b0-132b-4717-a203-019352ee6355", [81.000028, 26.957692], "Main avenue",
     "Recessed window bands, claret stair roofs and a glazed barrel skylight distinguish the Central Library. The atrium section shows its galleries, stairs, shelves and reading tables."),
-  place("block-n", "Academic Block N", "Block N", "Academic", "academic", "lecture",
+  place("block-n", "Medical Academic Block N", "Block N", "Academic", "academic", "lecture",
     [16, -19], [blockNLayout.w, blockNLayout.d, blockNLayout.deck], "0cdfb3ae-6234-4c3c-9318-61b14800b840", null, "North drive",
-    "The labeled aerial shows pale lavender walls, arched window bays and taller end towers behind the library. Its mapped footprint and entrance are provisional."),
+    "The university prospectus labels the lavender building behind the library Medical Academic Block N and lists Anatomy on the first floor. The fitted map footprint and the walk-in lobby on North Drive are interpreted."),
   place("medical", "Medical Block", "Medical Block", "Academic", "academic", "medical",
     [98, -37], medicalLayout.size, "11258567-e6bb-4e00-9276-d144aaf3ebc1", [81.001097, 26.95829], "Medical drive",
     "The tall white block beside Medical Drive has sage piers framing round-headed windows, and a full-height maroon pointed arch recessed into its long front and east end. Campus reels show this design on Block J, which is likely this building."),
@@ -57,18 +59,18 @@ export const places = [
   place("auditorium", "Central Auditorium", "Auditorium", "Amenities", "spot", "entrance",
     [-30.0, 46.3], [4, 4, 0.3], null, [80.999788, 26.957624], "Main avenue",
     "The auditorium's red-framed canopy and star-shaped entrance are visible in the campus film. Its central doors open onto the top of a tiered hall of red seats in three blocks, which the Interior view shows and walk mode can enter."),
-  place("architecture", "Faculty of Architecture", "Architecture", "Academic", "spot", "entrance",
-    [61.9, 126.9], [4, 4, 0.3], null, [81.000701, 26.956885], "Main avenue",
-    "Overture Maps lists the Faculty of Architecture, Planning and Design at the east end of Block E. Directions use the block's field-side entrance."),
+  place("examination-cell", "Examination Cell", "Examination Cell", "Academic", "spot", "entrance",
+    entranceFromOffset(libraryPlacement, [examinationCell.x, examinationCell.z]), [3, 3, 0.3], null, null, "Main avenue",
+    "The campus tour shows a separate entrance at the foot of the library’s west stair tower. Its sign lists the Examination Cell on the sixth floor. Directions end at the entrance."),
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
     "The single-storey canteen between the lawn and Academic Block D has green-tinted glazing over a white dado under a curved blue metal roof. Use the north gate at the end of the avenue footpath. Glass doors and red steps also face Block D."),
   place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
     [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
-    "White walls with green trim, pointed arched windows and a curved two-storey glazed entrance face the Campus Lawn. The building houses university administration and the campus masjid."),
-  place("gym", "Campus Gym", "Gym", "Amenities", "gym", "gym",
+    "White walls and a curved canopy face the Campus Lawn. The building houses university administration and the campus masjid. Walk inside from the avenue door shared with Block A."),
+  place("gym", "University Gymnasium", "Gym", "Amenities", "gym", "gym",
     [24, -72], [23, 11, 6], "a2652029-6fd4-4f82-a2da-11ed28afd7fa", [81.000277, 26.958642], "Medical drive",
-    "A small campus gym beside the northern parking area."),
+    "The Integral University Sports Academy gymnasium faces the drive by the northern parking area. Its training floor has rows of treadmills and stationary bikes, mirrors, trophy shelves and blue-grey rubber tiles."),
   place("laundry", "Campus Laundry", "Laundry", "Amenities", "service", "service",
     laundryLayout.center, laundryLayout.size, "d007c6b3-e27f-42b0-9d41-9847bb064d53", [81.000566, 26.958665], "Medical drive",
     "A long service shed under parallel corrugated roof ridges, tagged as a laundry in OpenStreetMap. Roller shutters face the drive.",
@@ -163,16 +165,18 @@ const entranceOffsets = {
   'block-n': blockNLayout.entrance,
   library: libraryLayout.entrance,
   auditorium: libraryLayout.auditorium.entrance,
+  'examination-cell': examinationCell.entrance,
   hospital: hospitalLayout.entrance,
   medical: medicalLayout.entrance,
   opd: outpatientLayout.entrance,
   'admin-block': adminLayout.entrance,
-  gym: [0, 6.35],
+  gym: [gymLayout.entryX, 7.1],
   laundry: [-laundryLayout.size[0] * .27, laundryLayout.size[1] / 2 + 2.3],
   'barrel-hall': [barrelHall.size[0] / 2 + 1, barrelHall.entryZ],
   // End the route on the path just before the raised porch.
   'boys-hostel-south': [boysHostelSouth.entrance[0], boysHostelSouth.entrance[1] + hostelPorchDepth + 2.9],
   'boys-hostel-north': [boysHostelNorth.entrance[0], boysHostelNorth.entrance[1] + hostelPorchDepth + 2.9],
+  'boys-hall-4': [boysHall4.entrance[0], boysHall4.entrance[1] + hostelPorchDepth + 2.9],
   'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
   'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
 };
@@ -193,30 +197,29 @@ function nearestPoint(target, path) {
   }
   return best;
 }
-const entranceBuildings = { auditorium: 'library', 'block-a': 'admin-block' };
+const entranceBuildings = { auditorium: 'library', 'examination-cell': 'library', 'block-a': 'admin-block' };
 const approachBends = {
-  'block-a': [entranceOffsets['block-a'][0], entranceOffsets['block-a'][1] - 4.8],
-  cafeteria: [entranceOffsets.cafeteria[0], entranceOffsets.cafeteria[1] - 4.8],
-  'boys-hostel-south': [-8, entranceOffsets['boys-hostel-south'][1]],
+  'block-a': [[entranceOffsets['block-a'][0], entranceOffsets['block-a'][1] - 4.8]],
+  cafeteria: [[entranceOffsets.cafeteria[0], entranceOffsets.cafeteria[1] - 4.8]],
+  'boys-hostel-south': [[-8, entranceOffsets['boys-hostel-south'][1]]],
   // Approach along the lawn side of the west corner tower.
-  'boys-hostel-north': [-boysHostelNorth.size[0] / 2 - 7, entranceOffsets['boys-hostel-north'][1]],
+  'boys-hostel-north': [[-boysHostelNorth.size[0] / 2 - 7, entranceOffsets['boys-hostel-north'][1]]],
+  'boys-hall-4': [[27, -21], [27, entranceOffsets['boys-hall-4'][1]]],
 };
 for (const item of places) {
   const path = paths.find(p => p.name === item.approach);
   const offset = entranceOffsets[item.id];
   const front = placeById.get(entranceBuildings[item.id]) ?? item;
   const knownEntrance = offset ? entranceFromOffset(front, offset) : null;
-  const bend = approachBends[item.id];
-  const landing = bend ? entranceFromOffset(front, bend) : null;
-  const roadPoint = nearestPoint(landing ?? knownEntrance ?? [item.x,item.z],path);
+  const bends = (approachBends[item.id] ?? []).map(point => entranceFromOffset(front, point));
+  const roadPoint = nearestPoint(bends[0] ?? knownEntrance ?? [item.x,item.z],path);
   const dx = roadPoint[0]-item.x, dz = roadPoint[1]-item.z;
   const c = Math.cos(item.rotation), s = Math.sin(item.rotation);
   const u = dx*c-dz*s, v = dx*s+dz*c;
   const scale = Math.min(1,(item.w/2)/Math.abs(u),(item.d/2)/Math.abs(v));
   item.entrance = knownEntrance ?? [item.x+dx*scale,item.z+dz*scale];
-  if (item.id === 'architecture') item.entrance = [...placeById.get('block-e').entrance];
-  if (Math.hypot(item.entrance[0]-roadPoint[0],item.entrance[1]-roadPoint[1])>0.01 && item.id !== 'architecture') {
-    const points = landing ? [roadPoint, landing, item.entrance] : [roadPoint, item.entrance];
+  if (Math.hypot(item.entrance[0]-roadPoint[0],item.entrance[1]-roadPoint[1])>0.01) {
+    const points = [roadPoint, ...bends, item.entrance];
     paths.push(lane(item.shortName+' approach','walk',2.8,points));
   }
 }
@@ -273,7 +276,7 @@ export function projectOntoSegment(point, a, b) {
 // Known staircase entrances end at the apron in the route graph. They still
 // require stairs to reach the doorway even if the approach itself is flat.
 const stairEntrances = new Set(['library', 'auditorium', 'block-b', 'block-d', 'block-e', 'block-f',
-  'block-n', 'architecture', 'admin-block', 'hospital', 'girls-hostel']);
+  'block-n', 'examination-cell', 'admin-block', 'hospital', 'girls-hostel']);
 
 export function hasStairEntrance(id) {
   return stairEntrances.has(id);

@@ -58,8 +58,8 @@ function walkEntry(place, points) {
   const length = Math.hypot(dx, dz)
   const facade = facadeViews[place.id]
   // A short approach starts on its pavement, inside the roadside curb.
-  if ((facade || place.id === 'architecture') && (length >= 6 || !approach)) {
-    const building = byId.get(place.id === 'architecture' ? 'block-e' : (facade.building ?? place.id))
+  if (facade && (length >= 6 || !approach)) {
+    const building = byId.get(facade.building ?? place.id)
     const c = Math.cos(building.rotation), s = Math.sin(building.rotation)
     const dx = origin[0] - building.x, dz = origin[1] - building.z
     const x = c * dx - s * dz, z = s * dx + c * dz

@@ -2,7 +2,7 @@
 export const hospitalLayout = {
   size: [132, 59, 25.1],
   entrance: [-19.5, 33.15],
-  porch: { x: -19.5, z: 29.91, w: 16.4 },
+  porch: { x: -19.5, z: 29.91, w: 16.4, vestibule: { width: 8.2, head: 3.68, depth: 5.6 } },
   sign: { x: -31.8, z: 7.35, y: 24.2, w: 35.7 },
   emergency: { wallZ: 28.83, z: 30.462, y: 4.93, x: 47.3, bloodBankX: 56.95 },
   stairs: { x: 34.7, z: 25.30, w: 9.05, d: 7.05, levels: 6, rise: 4.13 },
@@ -39,6 +39,7 @@ export const medicalLayout = {
   main: {x: -0.23, z: -4.51, w: 80.46, d: 17.82, h: 29.5, levels: 8},
   wing: {x: -2.41, z: 9.2, w: 59.82, d: 9.78, h: 25.88, levels: 7},
   core: {x: 26.1, z: -5.1, w: 8.6, d: 8.7, h: 32.2},
+  vestibule: { width: 4.85, head: 3.58, depth: 5.3 },
 }
 export const outpatientLayout = {
   size: [77.8, 38.2, 22.4],

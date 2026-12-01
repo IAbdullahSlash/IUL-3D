@@ -24,10 +24,28 @@ test('the laundry follows its mapped shed and stays clear of the gym', () => {
   assert.ok(getRoute('gate', 'laundry'))
 })
 
-test('the Faculty of Architecture pin sits inside Block E', () => {
-  const [u, v] = local(placeById.get('block-e'), [placeById.get('architecture').x, placeById.get('architecture').z])
-  const e = placeById.get('block-e')
-  assert.ok(Math.abs(u) < e.w / 2 && Math.abs(v) < e.d / 2)
+test('the directory keeps the published Phase 3 Architecture address', async () => {
+  const { universityUnits } = await import('../src/campus-directory.js')
+  assert.equal(placeById.has('architecture'), false)
+  const architecture = universityUnits.find(unit => unit.name === 'Faculty of Architecture, Planning and Design')
+  assert.equal(architecture?.location, 'Academic Block B · Phase 3')
+  assert.match(architecture.source, /Prospectus\.pdf#page=82$/)
+})
+
+test('published department addresses retain their blocks, floors and citations', async () => {
+  const { buildingProfiles, universityUnits } = await import('../src/campus-directory.js')
+  const unit = (id, name) => buildingProfiles[id].units.find(item => item.name === name)
+  assert.equal(placeById.get('block-n').name, 'Medical Academic Block N')
+  assert.equal(unit('block-n', 'Department of Anatomy')?.location, 'First floor')
+  assert.match(unit('block-n', 'Department of Anatomy').source, /Prospectus\.pdf#page=98$/)
+  assert.equal(unit('block-b', 'Department of Computer Application')?.location, 'First floor')
+  assert.ok(buildingProfiles['block-b'].aliases.includes('Block I'))
+  assert.match(unit('block-d', 'Directorate of International Affairs').source, /Admissioninfointernational\/Contact\.aspx$/)
+  assert.equal(unit('examination-cell', 'Examinations Office').location, 'Sixth floor')
+  const nursing = universityUnits.find(item => item.name === 'Integral College of Nursing')
+  assert.match(nursing.location, /^Block G/)
+  assert.equal(nursing.placeId, undefined)
+  assert.ok(getRoute('gate', 'examination-cell'))
 })
 
 test('the hospital-side parking bay lies between the ground and the hospital', () => {

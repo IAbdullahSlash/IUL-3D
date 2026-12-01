@@ -3,7 +3,7 @@ import {
   hospitalPavilion, hospitalTower, hospitalWest,
   medicalLayout, outpatientLayout,
 } from './clinical-layouts.js'
-import { edges, entranceSteps, entryGlazing, roofEdge, roofSlab, waterTank, windowBay } from './block-details.js'
+import { edges, entranceSteps, entryGlazing, openEntryGlazing, passageFloor, roofEdge, roofSlab, waterTank, windowBay, wingWithVestibule } from './block-details.js'
 
 const redTrim = '#a25d5a'
 const lightConcrete = '#e9e5db'
@@ -17,17 +17,22 @@ const linkColors = { wall: '#e2d8c3', stripe: '#9b6a5c', frame: '#c6c2b2', glass
 const outpatientColors = { wall: '#cfccc2', stripe: '#7e8482', frame: '#bfc3bd', glass: '#4c6d72', coping: maroon }
 const granite = { wall: '#c9c6bc', stripe: '#7d8381', frame: '#bcc0ba', glass: '#4f6a70', coping: maroon }
 
-function floorTier(b, w, d, bottom, h, colors, pitch = 3.72) {
+function floorTier(b, w, d, bottom, h, colors, pitch = 3.72, vestibule) {
   const { wall, stripe, frame, glass } = colors
   if (bottom === 0.24) b.box(0, 0.118, 0, w + 0.16, 0.236, d + 0.16, '#aeaa9f')
-  b.box(0, bottom + h / 2, 0, w, h, d, wall)
-  for (const [facade, span] of edges(b, w, d)) {
+  if (vestibule) wingWithVestibule(b, w, d, bottom, bottom + h, wall, vestibule)
+  else b.box(0, bottom + h / 2, 0, w, h, d, wall)
+  for (const [edge, [facade, span]] of edges(b, w, d).entries()) {
+    const entrance = edge === 0 ? vestibule : null
     const count = Math.max(2, Math.round((span - 1.1) / pitch))
     const bay = (span - 0.6) / count
     for (let i = 0; i < count; i++) {
       const x = (i + 0.5 - count / 2) * bay
-      windowBay(facade, x, bottom + h * 0.54, bay * 0.73, h * 0.51, 3, glass, frame)
-      if (i < count - 1) facade.box(x + bay / 2, bottom + h / 2, 0.095, 0.18, h - 0.55, 0.27, wall)
+      if (!entrance || Math.abs(x - entrance.x) >= entrance.width / 2 + bay * .38)
+        windowBay(facade, x, bottom + h * 0.54, bay * 0.73, h * 0.51, 3, glass, frame)
+      const pier = x + bay / 2
+      if (i < count - 1 && (!entrance || Math.abs(pier - entrance.x) >= entrance.width / 2 + .1))
+        facade.box(pier, bottom + h / 2, 0.095, 0.18, h - 0.55, 0.27, wall)
     }
     facade.box(0, bottom + h - 0.32, 0.18, span + 0.8, 0.57, 0.48, stripe)
     facade.box(0, bottom + h + 0.025, 0.25, span + 0.84, 0.112, 0.4, '#ded5c7')
@@ -50,12 +55,12 @@ function steppedWard(b, tiers, colors) {
   }
 }
 
-function rectangularWard(b, zone, colors, pitch) {
+function rectangularWard(b, zone, colors, pitch, vestibule) {
   const { x, z, w, d, h, levels } = zone
   const t = b.at(x, z)
   const floorHeight = (h - 0.24) / levels
   for (let i = 0; i < levels; i++)
-    floorTier(t, w, d, 0.24 + i * floorHeight, floorHeight, colors, pitch)
+    floorTier(t, w, d, 0.24 + i * floorHeight, floorHeight, colors, pitch, i === 0 ? vestibule : undefined)
   wardRoof(t, w, d, h, colors.stripe, colors.coping)
 }
 
@@ -132,11 +137,17 @@ export function buildHospital(b) {
   const [, ...links] = hospitalConnectors
   westAnnex(b)
   forecourt(b)
-  for (const link of links) rectangularWard(b, link, linkColors)
+  for (const [i, link] of links.entries())
+    rectangularWard(b, link, linkColors, 3.72, i === 0 ? { ...porch.vestibule, x: porch.x - link.x } : undefined)
   glazedCorner(b)
   hospitalStairs(b)
 
-  coveredEntrance(b.at(porch.x, porch.z), porch.w, 2.6, 3.64, redTrim, 0.28)
+  const lobby = b.at(porch.x, porch.z)
+  coveredEntrance(lobby, porch.w, 2.6, 3.64, redTrim, 0.28, false)
+  openEntryGlazing(lobby.at(0, -.09), 7.8, .34, 2.91)
+  passageFloor(lobby, porch.vestibule.width, -porch.vestibule.depth - .24, 2.2, .34)
+  for (const x of [-2.9, 2.9]) lobby.box(x, 3.6, -3.2, .38, .08, 1.52, '#fff3d3')
+  waitingBench(lobby, 3.42, -3.42, Math.PI / 2, 4)
   b.box(entrance[0], 0.116, entrance[1], 18.4, 0.2, 5.69, '#bcae9d')
   entranceSteps(b.at(porch.x, porch.z + 2.15), 13.8, 0.34, 2)
   ogeePortal(b.at(porch.x, porch.z + 1.6), 9.6, 11.4)
@@ -187,7 +198,7 @@ function plantRoom(b, room, roofY, stripe) {
 // Phase 1 block of that height, so the model applies it to this footprint.
 const blockJ = { wall: '#f2f1eb', sage: '#9fb3a7', glass: '#4a6772', surround: '#e2e5de', arch: '#7c4057' }
 
-function blockJFacade(face, span, bottom, top, levels, archAt = null) {
+function blockJFacade(face, span, bottom, top, levels, archAt = null, entrance) {
   const { wall, sage, glass, surround, arch } = blockJ
   const floor = (top - bottom) / levels
   const count = Math.max(2, Math.round(span / 3.6)), bay = span / count
@@ -196,6 +207,7 @@ function blockJFacade(face, span, bottom, top, levels, archAt = null) {
     const x = (i + 0.5 - count / 2) * bay
     if (archAt !== null && Math.abs(x - archAt) < archW / 2 + 0.4) continue
     for (let f = 0; f < levels; f++) {
+      if (!f && entrance && Math.abs(x - entrance.x) < entrance.width / 2 + bay * .31) continue
       const y = bottom + f * floor + floor * 0.5
       // The opening shape is a panel with an arched hole; glass sits behind it.
       face.box(x, y, 0.03, bay * 0.46, floor * 0.6, 0.04, glass)
@@ -206,7 +218,8 @@ function blockJFacade(face, span, bottom, top, levels, archAt = null) {
   const gap = archAt === null ? null : [archAt - archW / 1.6, archAt + archW / 1.6]
   for (let i = 0; i <= count; i++) {
     const x = (i - count / 2) * bay
-    if (!gap || x < gap[0] || x > gap[1]) face.box(x, (bottom + top) / 2, 0.16, 0.26, top - bottom, 0.3, sage)
+    const base = entrance && Math.abs(x - entrance.x) < entrance.width / 2 + .14 ? bottom + floor : bottom
+    if (!gap || x < gap[0] || x > gap[1]) face.box(x, (base + top) / 2, 0.16, 0.26, top - base, 0.3, sage)
   }
   // Floor bands stop either side of the arch.
   const runs = gap ? [[-span / 2 - 0.25, gap[0]], [gap[1], span / 2 + 0.25]] : [[-span / 2 - 0.25, span / 2 + 0.25]]
@@ -240,12 +253,13 @@ function blockJFacade(face, span, bottom, top, levels, archAt = null) {
   for (let i = 0; i <= merlons; i++) face.box((i / merlons - 0.5) * span, top + 1.08, 0.05, 0.5, 0.65, 0.3, wall)
 }
 
-function blockJWard(b, zone, arches = {}) {
+function blockJWard(b, zone, arches = {}, vestibule) {
   const { x, z, w, d, h, levels } = zone
   const t = b.at(x, z)
   t.box(0, 0.118, 0, w + 0.16, 0.236, d + 0.16, '#aeaa9f')
-  t.box(0, (h + 0.24) / 2, 0, w, h - 0.24, d, blockJ.wall)
-  edges(t, w, d).forEach(([face, span], i) => blockJFacade(face, span, 0.24, h, levels, arches[i] ?? null))
+  if (vestibule) wingWithVestibule(t, w, d, .24, h, blockJ.wall, vestibule)
+  else t.box(0, (h + 0.24) / 2, 0, w, h - 0.24, d, blockJ.wall)
+  edges(t, w, d).forEach(([face, span], i) => blockJFacade(face, span, 0.24, h, levels, arches[i] ?? null, i === 0 ? vestibule : undefined))
   roofSlab(t, w + 0.1, d + 0.1, h)
 }
 
@@ -258,15 +272,18 @@ function letterBoard(b, y) {
 }
 
 export function buildMedical(b) {
-  const { main, wing, core, entrance } = medicalLayout
+  const { main, wing, core, entrance, vestibule } = medicalLayout
   // The long north front and the east end carry the recessed arch.
   blockJWard(b, { ...main, levels: 9 }, { 1: 0, 2: 0 })
-  blockJWard(b, { ...wing, levels: 8 })
+  blockJWard(b, { ...wing, levels: 8 }, {}, { ...vestibule, x: entrance[0] - wing.x })
   plantRoom(b, core, main.h, blockJ.sage)
   for (const x of [-28.1, -17.4, -9.6]) rooftopVent(b.at(x, main.z - 0.14), main.h)
   waterTank(b.at(19.15, 9.5), wing.h)
   const door = b.at(entrance[0], wing.z + wing.d / 2)
-  coveredEntrance(door, 7.3, 1.27, 3.55, blockJ.sage, 0.21)
+  coveredEntrance(door, 7.3, 1.27, 3.55, blockJ.sage, 0.21, false)
+  openEntryGlazing(door.at(0, -.08), 4.61, .25, 2.82)
+  passageFloor(door, vestibule.width, -vestibule.depth, 1.27, .25)
+  for (const z of [-1.46, -3.77]) door.box(0, 3.51, z, .3, .07, 1.24, '#fff5d7')
   letterBoard(door.at(5.2, 0.3), 2.4)
 }
 

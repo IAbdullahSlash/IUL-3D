@@ -3,9 +3,13 @@ import test from 'node:test'
 import { Scene } from 'three'
 import { siteOutline } from '../src/campus-site.js'
 import { assembleCampus } from '../src/campus-model.js'
-import { boysHostelNorth, boysHostelSouth } from '../src/hostel-layouts.js'
+import { frontEdge, frontWing, entryDoors } from '../src/block-b-layout.js'
+import { blockDLocal } from '../src/block-d-layout.js'
+import { boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from '../src/hostel-layouts.js'
+import { examinationCell } from '../src/library-layout.js'
 import { modelParts } from '../src/model-kit.js'
 import { getRoute, places, placeById } from '../src/places.js'
+import { gymLayout } from '../src/service-buildings.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
 
 const scene = new Scene()
@@ -60,10 +64,22 @@ for (const id of ['laundry', 'boys-hostel-south', 'boys-hostel-north']) {
 const throughDoors = [
   ['library', 'Central Library reading court', [[20.6, 30], [20.6, 22], [20.6, 3], [9.5, 3]]],
   ['library', 'Central Auditorium seats', [[-3.5, 30], [-3.5, 17.87], [-4.6, 17.87], [-4.6, 10.8]]],
+  ['library', 'Examination Cell entrance lobby', [examinationCell.entrance, [examinationCell.x, examinationCell.z - 1.9]]],
   ['opd', 'OPD lobby and atrium', [[-7.6, -25], [-7.6, -16.5], [0, -16.5], [0, -7]]],
   ['cafeteria', 'Central Canteen from its north gate', [[0, -26.75], [0, -20], [0, -16]]],
   ['cafeteria', 'Central Canteen from the Block D side', [[13.7, -6], [8, -6], [6, -6]]],
   ['barrel-hall', 'the barrel-roof hall', [[16.25, 4], [13, 4], [0, 4]]],
+  ...entryDoors.map((door, index) => ['block-b', `Block B palm courtyard from the ${index ? 'east' : 'west'} stair`,
+    [[frontWing.x + door, frontEdge + 1.35], [frontWing.x + door, frontEdge - 11.5]]]),
+  ['block-d', 'Block D courtyard', [[0, 29.45], [0, 7.2]].map(([x, z]) => blockDLocal(x, z))],
+  ['block-e', 'Block E courtyard', [[39.05, 0], [7.4, 0]]],
+  ['block-f', 'Block F courtyard', [[.4, 22], [.4, 3.3]]],
+  ['block-n', 'Medical Academic Block N entrance lobby', [[0, -15.35], [0, -8.1]]],
+  ['admin-block', 'the Administration Block avenue entrance shared by Block A', [[0, -24.65], [0, -17.85]]],
+  ['hospital', 'Integral Hospital public entrance lobby', [[-19.5, 33.15], [-19.5, 25.8]]],
+  ['medical', 'the Medical Block entrance lobby', [[-2.4, 15.65], [-2.4, 10.1]]],
+  ['gym', 'University Gymnasium training floor', [[gymLayout.entryX, 7.1], [gymLayout.entryX, -.4], [-1.4, -.4]]],
+  ['girls-hostel', 'Girls Hostel entrance lobby', [[0, girlsHostel.entrance[1] + 5], [0, girlsHostel.entrance[1] - 3]]],
 ]
 for (const [id, name, points] of throughDoors) {
   test(`Can walk inside ${name} and back out`, () => {
@@ -73,7 +89,8 @@ for (const [id, name, points] of throughDoors) {
   })
 }
 
-for (const [id, layout] of [['boys-hostel-south', boysHostelSouth], ['boys-hostel-north', boysHostelNorth]]) {
+for (const [id, layout] of [['boys-hostel-south', boysHostelSouth], ['boys-hostel-north', boysHostelNorth],
+  ['boys-hall-4', boysHall4], ['girls-old-hostel', girlsOldHostel]]) {
   test(`Can walk into and out of the ${id} entrance porch`, () => {
     const [x, z] = layout.entrance
     const points = [placeById.get(id).entrance, ...localPoints(id, [[x, z + 1.6]])]

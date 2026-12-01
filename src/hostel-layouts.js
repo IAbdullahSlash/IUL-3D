@@ -67,6 +67,7 @@ export const girlsHostel = {
   stairs: [[-25.2, -26], [0, -18], [33.2, -30], [-25.2, 14], [33.2, 12]],
   towers: [],
   entrance: [0, 51],
+  entranceLobby: { width: 4.9, depth: 4.7, head: 3.8 },
   street: { x0: 19, x1: 31.5, z0: -52, z1: 22, kerb: 1.6 },
 }
 

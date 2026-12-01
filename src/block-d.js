@@ -3,17 +3,17 @@ import {
   blockDPortico, blockDPorticoRoof, blockDStairLevels, blockDTanks, blockDTower, blockDWings, blockDYaw,
 } from './block-d-layout.js'
 import { solarRow } from './roof-details.js'
-import { roofEdge, roofSlab, windowBay } from './block-details.js'
+import { openEntryGlazing, passageFloor, roofEdge, roofSlab, windowBay, wingWithPassages } from './block-details.js'
 import { stairTower } from './stair-tower.js'
 
 const white = '#f0eee6'
 const plaster = '#e6e1d4'
 const trim = '#5997b8'
 const sash = '#7caaba'
-const dark = '#35454c'
 const slab = '#b8b6aa'
 const base = 0.23
 const floorRise = 4.15
+const portalWidth = 4.2
 
 function gallery(b, span, open = true) {
   const n = Math.round(span / 4.1)
@@ -35,6 +35,7 @@ function gallery(b, span, open = true) {
 }
 
 function wings(court) {
+  court.box(0, .065, -.97, 18.6, .17, 19.25, '#c5beb0')
   for (const [i, wing] of blockDWings.entries()) {
     const { x, z, w, d } = wing
     const b = court.at(x, z)
@@ -48,6 +49,8 @@ function wings(court) {
       b.box(0, blockDDeck / 2, 0, w, blockDDeck, d - 2.38, plaster)
       gallery(b.at(0, d / 2), w)
       gallery(b.at(0, -d / 2, Math.PI), w, false)
+    } else if (i === 3) {
+      wingWithPassages(b, w, d, 0, blockDDeck, plaster, [{ x: 0, width: portalWidth, head: 3.46 }])
     } else {
       b.box(0, blockDDeck / 2, 0, w, blockDDeck, d, plaster)
     }
@@ -71,7 +74,7 @@ function wings(court) {
   roofEdge(court.at(0, 8.68, Math.PI), 18.6, blockDDeck)
   const rearOfPorch = court.at(0, 8.65, Math.PI)
   for (let f = 0; f < 4; f++) {
-    for (const px of [-6.35, -2.1, 2.1, 6.35])
+    for (const px of (f ? [-6.35, -2.1, 2.1, 6.35] : [-6.35, 6.35]))
       windowBay(rearOfPorch, px, 2.30 + f * floorRise, 3.89, 1.66, 3, '#446c70')
   }
 }
@@ -85,18 +88,21 @@ function portico(court) {
   for (const side of [-1, 1])
     back.box(side * (w + 4.2) / 4, (deck + landing) / 2, -0.85, (w - 4.2) / 2, deck - landing, 1.7, plaster)
   back.box(0, (deck + 4.2) / 2, -0.85, 4.2, deck - 4.2, 1.7, plaster)
-  back.box(0, 2.53, -1.70, 4.2, 3.58, 0.22, dark)
   back.box(0, 3.81, 0.11, 4.25, 0.73, 0.12, '#445d66')
   for (const x of [-1.48, 0, 1.48]) back.box(x, 3.81, 0.194, 0.065, 0.78, 0.085, sash)
-  const doors = back.at(1.09, 0.14)
-  windowBay(doors, 0, 2.47, 1.94, 1.63, 1, '#304951')
-  doors.box(0, 1.17, 0.14, 1.93, 0.73, 0.09, sash)
+  openEntryGlazing(back.at(0, .08), 4.04, landing, 2.64)
   back.box(-2.09, 2.44, 0.062, 0.15, 3.34, 0.16, sash)
   back.box(2.09, 2.44, 0.062, 0.15, 3.34, 0.16, sash)
   for (const x of [-6.45, -4.13, 4.18, 6.45]) windowBay(back, x, 2.46, 1.93, 1.79)
   for (const x of [-6.06, -3.05, 3.1, 6.11]) windowBay(back, x, 5.7, 1.79, 0.55)
 
   face.box(0, landing / 2, -2.12, w, landing, 4.5, '#a7a49a')
+  // Continue the portico landing into the courtyard, stepping down at its far end.
+  passageFloor(court, portalWidth, 11.15, blockDFront - 4.25, landing)
+  passageFloor(court, portalWidth, 10.3, 11.15, .65)
+  passageFloor(court, portalWidth, 9.45, 10.3, .47)
+  passageFloor(court, portalWidth, 8.50, 9.45, .29)
+  for (const z of [14.0, 17.5]) court.box(0, 3.37, z, .28, .07, 1.12, '#fbf3d9')
   for (let i = 0; i < 4; i++) {
     const top = landing - i * 0.15
     face.box(0, top / 2, 0.22 + i * 0.49, w + i * 0.10, top, 0.52, '#b0ada2')

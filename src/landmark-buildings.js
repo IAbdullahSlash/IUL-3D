@@ -4,7 +4,7 @@ import { buildHospital, buildMedical, buildOutpatient } from './clinical-buildin
 import { buildLibrary } from './library-building.js'
 import { buildBlockA, buildBlockE, buildBlockF, buildBlockN } from './teaching-blocks.js'
 import { buildBarrelHall, buildHostel } from './hostels.js'
-import { buildLaundry } from './service-buildings.js'
+import { buildGym, buildLaundry } from './service-buildings.js'
 import { buildAdminBlock } from './admin-block.js'
 import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
 
@@ -90,6 +90,9 @@ export function landmarkBuilding(kit, p) {
       break
     case 'laundry':
       buildLaundry(b)
+      break
+    case 'gym':
+      buildGym(b, p)
       break
     case 'barrel-hall':
       buildBarrelHall(b, barrelHall)

@@ -1,4 +1,4 @@
-import { entranceSteps, entryGlazing, roofSlab, waterTank } from './block-details.js'
+import { entranceSteps, openEntryGlazing, passageFloor, roofSlab, waterTank, wingWithPassages } from './block-details.js'
 
 // The Administration Block follows Overture footprint 1fcf6b71 (18.7 m estimated
 // height) beside the Campus Lawn. A campus member identified it, including the
@@ -20,7 +20,7 @@ export const adminLayout = {
   canopy: { span: 16, depth: 4.2 },
   bays: [-20, 20],
   entrance: [16.9, 0],
-  avenueEntry: { x: 0, width: 4.6, height: 3.32, recess: 1.65 },
+  avenueEntry: { x: 0, width: 4.6, height: 3.32, recess: 1.65, vestibuleDepth: 6.2 },
 }
 
 const white = '#f5f4ee'
@@ -45,16 +45,21 @@ export function buildAdminBlock(b, layout = adminLayout) {
   const { floors, floorHeight: fh, portico, bays, avenueEntry } = layout
   const top = floors * fh + 0.3
   b.box(0, 0.15, 0, w + 0.9, 0.3, d + 0.9, '#c8c3b5')
-  const { x: entryX, width: entryWidth, height: entryHeight, recess } = avenueEntry
+  const { x: entryX, width: entryWidth, height: entryHeight, recess, vestibuleDepth } = avenueEntry
   const entry = b.at(entryX, -d / 2, Math.PI)
-  b.box(0, top / 2 + 0.15, recess / 2, w, top, d - recess, white)
+  const passageZ = -d / 2 + recess
+  b.box(0, top / 2 + .15, (recess + vestibuleDepth) / 2, w, top, d - recess - vestibuleDepth, white)
+  wingWithPassages(b.at(0, passageZ + vestibuleDepth / 2), w, vestibuleDepth, .30, top + .15, white,
+    [{ x: entryX, width: entryWidth, head: 3.7 }])
+  passageFloor(b.at(entryX, 0), entryWidth, passageZ, passageZ + vestibuleDepth, .35)
+  for (const z of [passageZ + 1.8, passageZ + 4.5]) b.box(entryX, 3.63, z, .29, .07, 1.2, '#faf1d5')
   b.box(0, (top + entryHeight) / 2 + 0.15, (recess - d) / 2, w, top - entryHeight, recess, white)
   for (const side of [-1, 1]) {
     const span = (w - entryWidth) / 2 + side * entryX
     entry.box(side * (entryWidth + span) / 2, entryHeight / 2 + 0.15, -recess / 2,
       span, entryHeight, recess, white)
   }
-  entryGlazing(entry.at(0, -recess), entryWidth - 0.28, 0.3, 2.88)
+  openEntryGlazing(entry.at(0, -recess), entryWidth - 0.28, 0.3, 2.88)
   entry.box(0, 0.15, 0.58, entryWidth + 1.3, 0.3, 1.45, '#c8c3b5')
   entry.box(0, entryHeight + 0.2, 0.52, entryWidth + 1.38, 0.28, 1.45, white)
   entry.box(0, entryHeight + 0.2, 1.27, entryWidth + 1.38, 0.12, 0.1, green)

@@ -43,6 +43,45 @@ export function entryGlazing(b, width, sill = 0.32, height = 2.76) {
     b.box(x * width, sill + 1.05, 0.28, 0.04, 0.35, 0.078, '#c7c9bc')
 }
 
+export function openEntryGlazing(b, width, sill, height = 2.76) {
+  const y = sill + height / 2
+  const frame = '#a4b8b7'
+  b.box(0, sill + height, 0.11, width + 0.16, 0.11, 0.18, frame)
+  for (const side of [-1, 1]) {
+    const x = side * width / 2
+    b.box(x, y, 0.11, 0.09, height, 0.18, frame)
+    b.box(x - side * 0.07, y - 0.02, -0.63, 0.065, height - 0.1, 1.3, '#567576')
+    b.box(x - side * 0.07, y + 0.58, -0.63, 0.11, 0.075, 1.32, frame)
+    b.box(x - side * 0.12, sill + 1.05, -1.13, 0.08, 0.31, 0.06, '#c7c9bc')
+  }
+}
+
+// Retain the wing's envelope and upper floors around ground-level passages.
+// Openings are ordered from left to right in the wing's local frame.
+export function wingWithPassages(b, width, depth, base, top, color, openings) {
+  let edge = -width / 2
+  const wall = (left, right, bottom) =>
+    b.box((left + right) / 2, (bottom + top) / 2, 0, right - left, top - bottom, depth, color)
+  for (const gap of openings) {
+    const left = gap.x - gap.width / 2, right = gap.x + gap.width / 2
+    wall(edge, left, base)
+    wall(left, right, gap.head)
+    edge = right
+  }
+  wall(edge, width / 2, base)
+}
+
+export function wingWithVestibule(b, width, depth, base, top, color, opening) {
+  b.box(0, (base + top) / 2, -opening.depth / 2, width, top - base, depth - opening.depth, color)
+  wingWithPassages(b.at(0, (depth - opening.depth) / 2), width, opening.depth, base, top, color, [opening])
+}
+
+export function passageFloor(b, width, minZ, maxZ, top, color = '#d9d3c3') {
+  const depth = maxZ - minZ, center = (maxZ + minZ) / 2
+  b.box(0, top / 2, center, width, top, depth, color)
+  for (const side of [-1, 1]) b.box(side * (width / 2 - .14), top - .005, center, .24, .01, depth, '#9b9f96')
+}
+
 export function entranceSteps(b, width, rise, count = 3) {
   const tread = 0.43
   for (let i = 0; i < count; i++) {

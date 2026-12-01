@@ -40,7 +40,6 @@ export function createWalkSignposts(world, places) {
   group.userData.excludeFromExport = true
   world.add(group)
   const ring = new THREE.RingGeometry(.51, .66, 32).rotateX(-Math.PI / 2)
-  const points = places.filter(place => place.id !== 'architecture')
   const drawn = new Map()
   let active = []
   let previous, previousDestination
@@ -57,7 +56,7 @@ export function createWalkSignposts(world, places) {
       Math.hypot(pose.x - previous.x, pose.z - previous.z) < .25) return
     previous = pose
     previousDestination = destination
-    const nearby = points.map(place => {
+    const nearby = places.map(place => {
       const [x, z] = place.entrance
       return { place, distance: Math.hypot(x - pose.x, z - pose.z) }
     }).filter(entry => entry.distance < signDistance)

@@ -197,75 +197,6 @@ function canteen(k,p) {
   box(fx,2.35,fz-.3,.04,1.5,.55,'#c9363a')
 }
 
-// University Gymnasium from a 2023 campus tour (YouTube, Birju Vlogs, 4:18-4:42):
-// a single-storey shed with white lower walls, blue-and-white ribbed cladding
-// under a blue gable roof, a band of coloured sport-pictogram panels along the
-// front, and a white entrance block at one end with blue trim, an I.U.S.A
-// UNIVERSITY GYMNASIUM board, aluminium glass doors and a green bench. It faces
-// the Medical drive (+z) beside University Parking.
-export const gymLayout = { entryW: 6.2, wall: 3.3, clad: 1.9, ridge: 1.5, band: [3.45, 1.15] }
-
-function gymnasium(k,p) {
-  const {x,z,w,d}=p, L=gymLayout
-  const box=(lx,y,lz,bw,bh,bd,c,yaw=0,pitch=0,roll=0)=>k.box(x+lx,y,z+lz,bw,bh,bd,c,yaw,pitch,roll)
-  const white='#f2f2ee', blue='#2f74b9', sky='#4f93cf'
-  const shedW=w-L.entryW, sx=-w/2+shedW/2, eave=L.wall+L.clad
-  box(0,.08,0,w+3,.16,d+3,'#c3bfb4')
-  // Shed: white walls, ribbed cladding, blue gable roof.
-  box(sx,L.wall/2,0,shedW,L.wall,d,white)
-  box(sx,L.wall+L.clad/2,0,shedW,L.clad,d,'#e9eef2')
-  for(const side of [-1,1]){
-    const n=Math.round(shedW/0.7)
-    for(let i=0;i<n;i++)if(i%2)box(sx-shedW/2+(i+.5)*shedW/n,L.wall+L.clad/2,side*(d/2+.03),shedW/n,L.clad,.04,sky)
-  }
-  const half=d/2+.4, pitch=Math.atan2(L.ridge,half), rafter=Math.hypot(L.ridge,half)
-  for(const side of [-1,1])box(sx,eave+L.ridge/2,side*half/2,shedW+.5,.12,rafter,blue,0,side*pitch)
-  for(const gx of [sx-shedW/2,sx+shedW/2])
-    for(let i=0;i<5;i++){
-      const t=(i+.5)/5, hh=L.ridge*(1-Math.abs(t*2-1))
-      if(hh>.05)box(gx,eave+hh/2,-half+t*2*half,.06,hh,2*half/5,i%2?white:sky)
-    }
-  // Grey glazed windows on the front and back.
-  for(const side of [-1,1])
-    for(let i=0;i<4;i++){
-      const wx=sx-shedW/2+(i+.5)*shedW/4
-      box(wx,1.75,side*(d/2+.03),2.0,1.5,.05,'#7b8a8e')
-      box(wx,1.0,side*(d/2+.05),2.1,.08,.08,'#d6d9d6')
-    }
-  // Sport-pictogram band along the front, with the I.U.S.A board in the middle.
-  const [by,bh]=L.band, colors=['#d93c3c','#f2c318','#2f9d4a','#2d6fc0','#e2503d','#f0c419','#3aa356','#d5404a']
-  const panels=Math.floor(shedW/1.25)
-  for(let i=0;i<panels;i++){
-    const px=sx-shedW/2+(i+.5)*shedW/panels
-    if(Math.abs(px-sx)<2.4)continue
-    box(px,by+bh/2,d/2+.09,shedW/panels-.06,bh,.04,colors[i%colors.length])
-    box(px,by+bh/2,d/2+.12,.34,.5,.02,'#ffffff')
-  }
-  box(sx,by+bh/2,d/2+.1,4.8,bh,.04,'#f4f4f0')
-  box(sx,by+bh-.08,d/2+.12,4.8,.16,.02,'#2b3f6b')
-  box(sx,by+.06,d/2+.12,4.8,.1,.02,blue)
-  box(0,by-.07,d/2+.1,w,.1,.06,blue)
-  // Entrance block at the +x end.
-  const ex=w/2-L.entryW/2, eh=4.7
-  box(ex,eh/2,.4,L.entryW,eh,d+.8,white)
-  box(ex,eh+.15,.4,L.entryW+.2,.3,d+1,white)
-  box(ex,eh-.25,d/2+.83,L.entryW+.22,.12,.06,blue)
-  for(const s of [-1,1])box(ex+s*(L.entryW/2+.05),eh/2,d/2+.82,.08,eh,.06,blue)
-  box(ex,3.6,d/2+.84,3.6,.95,.04,'#f6f6f2')
-  box(ex,4.0,d/2+.86,3.6,.16,.02,'#26365f')
-  box(ex,1.45,d/2+.82,2.3,2.7,.05,'#5b6d72')
-  for(const fx of [-1.15,0,1.15])box(ex+fx,1.45,d/2+.86,.07,2.7,.05,'#c7cdcc')
-  for(const fy of [.12,1.5,2.8])box(ex,fy,d/2+.86,2.32,.07,.05,'#c7cdcc')
-  box(ex,.06,d/2+1.6,2.6,.12,1.4,'#2f8a55')
-  // Grilled side window, green bench and a potted plant.
-  box(ex+2.2,1.9,d/2+.82,1.3,1.6,.05,'#6c7b80')
-  for(let i=0;i<6;i++)box(ex+1.6+i*.24,1.9,d/2+.86,.03,1.6,.03,'#d8dad6')
-  box(sx+shedW/2-1.6,.45,d/2+1.1,1.8,.08,.45,'#3aa55a')
-  box(sx+shedW/2-1.6,.75,d/2+.9,1.8,.45,.06,'#3aa55a')
-  k.cylinder(x+ex-2.4,.3,z+d/2+1.3,.5,.6,.5,'#b9563c')
-  k.part('cone',x+ex-2.4,1.3,z+d/2+1.3,.8,1.7,.8,'#3f7a45')
-}
-
 export function academicBuilding(k,p,index) {
   const {x,z,w,d,h}=p
   const rnd=randomSequence(913+index*1237), v=index%5
@@ -290,10 +221,6 @@ export function academicBuilding(k,p,index) {
   k.box(x,.01,z,w+3,.24,d+3,'#c9c0aa')
   if(p.id==='cafeteria'){
     canteen(k,p)
-    k.owner(null);return
-  }
-  if(p.id==='gym'){
-    gymnasium(k,p)
     k.owner(null);return
   }
   const shape=/courtyard|quadrangle/.test(text)?'court':/u-shape|u-wing/.test(text)?'u':/l-shape|l-wing/.test(text)?'l':null

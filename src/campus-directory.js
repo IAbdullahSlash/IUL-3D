@@ -1,6 +1,7 @@
 // The map pins and visual references identify buildings. University-wide listings
 // deliberately carry no placeId where a published block assignment is unavailable.
 const university = 'https://www.iul.ac.in'
+const prospectus = university + '/PDF/Prospectus.pdf'
 const tedx =
   'https://github.com/GPA95/TEDxIUL/blob/96ad3bea66e9dc98f7d424876bf0baf58e7f1780'
 const aerial = tedx + '/src/assets/IUL-Drone.png'
@@ -10,12 +11,9 @@ const fieldPanorama =
   'https://github.com/Sambhavpratapsingh/Integral_Clone/blob/5f4eedeabf89f6fae1979013ed722b1a6b19e1b8/integral/img/bottom-slide.jpg'
 const auditoriumListing =
   'https://github.com/CHACHA0044/prowar/blob/c197e8f12bbc159af6ef0db5ee08541c349488c3/PROBlemSTATEMENT.md#L69-L73'
-const computerApplication =
-  'https://github.com/SHAAZyusuf/INTEGRAL-UNIVERSITY/blob/1beb3a93b82fee21a7f2ec0f7a2cf601de0a3d7e/IntegralSite-main/index.html#L91-L102'
 const campusPins =
   'https://github.com/MohdZaid2005/integralnavigations/blob/0c5bff4a7d1246a3bb811719a41e58949342b794/script.js#L104-L124'
-const architecturePin =
-  'https://github.com/taqi-ai/Lucknow-LENS/blob/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full/tile_10_-24.json'
+const campusTour = 'https://www.youtube.com/watch?v=Gr7n__xX_Xs'
 const reference = (title, url) => ({ title, url })
 const team =
   'https://github.com/TouchedByFire/Integral-AI-Initiative/blob/2c7002c71bd33a6752082e17fb1f8c07e3555eea/src/pages/Team.js#L35-L42'
@@ -24,6 +22,9 @@ const unit = (name, detail, source, aliases = []) => ({
   detail,
   source,
   aliases,
+})
+const published = (name, location, page, aliases = [], detail = 'Location published in the 2024 university prospectus.') => ({
+  ...unit(name, detail, `${prospectus}#page=${page}`, aliases), location,
 })
 const profile = (aliases, units, references) => ({ aliases, units, references })
 const photograph = reference('Annotated campus aerial', aerial)
@@ -41,12 +42,21 @@ export const buildingProfiles = {
     ],
   ),
   'block-b': profile(
-    ['B Block', 'Academic Block B'],
-    [],
+    ['B Block', 'Academic Block B', 'Academic Block I', 'Block I'],
+    [
+      published('Department of Mechanical Engineering', 'Ground floor', 67, ['ME']),
+      published('Department of Electrical Engineering', 'Ground floor', 68, ['EE']),
+      published('Department of Computer Science & Engineering', 'First floor', 64, ['CSE', 'Computer Science and Engineering']),
+      published('Department of Computer Application', 'First floor', 70, ['MCA', 'BCA', 'Academic Block I'],
+        'The 2024 prospectus lists the department in Block B. The department contact page uses the Block I name for its first-floor address.'),
+      published('Department of Bioengineering', 'Second floor', 60),
+      published('Department of Biosciences', 'Second floor', 77),
+    ],
     [
       reference('Lawn-side entrance and nameboards · TEDxIUL aerial', aerial),
       reference('Stepped roof and courtyards · second aerial',
         'https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.jpeg'),
+      reference('Department contact using the Block I name', university + '/CA/Contact.aspx'),
     ],
   ),
   library: profile(
@@ -71,7 +81,14 @@ export const buildingProfiles = {
   ),
   'block-d': profile(
     ['D Block', 'Academic Block D'],
-    [],
+    [
+      unit('Directorate of International Affairs', 'The university’s international admissions contact page places this office in Block D.',
+        university + '/Admissioninfointernational/Contact.aspx', ['International Office', 'International Admissions']),
+      published('Department of Chemistry', 'First floor', 76),
+      published('Department of Physics', 'Second floor', 80),
+      published('Department of Mathematics & Statistics', 'Second floor', 81, ['Mathematics and Statistics']),
+      published('Department of Languages', 'Third floor', 123),
+    ],
     [
       reference('Stair towers and roof courtyard · TEDxIUL aerial', aerial),
       reference('Campus flyover · university film', campusFilm),
@@ -79,32 +96,36 @@ export const buildingProfiles = {
   ),
   'block-e': profile(
     ['E Block', 'Academic Block E'],
-    [],
+    [
+      published('Department of Environmental Science', 'Second floor', 79),
+      published('Department of Commerce', 'Third floor', 93),
+      published('Department of Electronics & Communication Engineering', 'Fourth floor', 66, ['ECE', 'Electronics and Communication Engineering']),
+      published('Department of Journalism & Mass Communication', '', 124, ['Journalism and Mass Communication']),
+    ],
     [reference('Ground-facing stair towers · field panorama', fieldPanorama),
       reference('Rear gallery and roof court · TEDxIUL aerial', aerial)],
   ),
   'block-f': profile(
     ['F Block', 'Academic Block F', 'Civil Block', 'Civil Engineering'],
-    [unit('Department of Civil Engineering',
-      'A campus member places the Civil Block in Block F. A 2007 Commons photograph labelled Civil Block shows a long white teaching block with blue bands.',
-      commons('Civil_Block_Integral_University.JPG'), ['Civil Block', 'Civil'])],
+    [published('Department of Civil Engineering', 'Ground floor', 62, ['Civil Block', 'Civil'])],
     [reference('Panelled galleries and roof equipment · TEDxIUL aerial', aerial),
       reference('Roof courtyard · campus flyover', campusFilm),
       reference('Civil Block · Commons', commons('Civil_Block_Integral_University.JPG'))],
   ),
   'admin-block': profile(
     ['Administration Block', 'Administrative Block', 'Admin Block', 'Masjid', 'Mosque', 'Campus mosque'],
-    [unit('ISF-CIED office', 'The university prospectus lists this office on the 3rd floor of the Administrative Block.',
-      university + '/PDF/Prospectus.pdf', ['ISF CIED']),
+    [published('ISF-CIED office', 'Third floor', 37, ['ISF CIED', 'Incubation']),
     unit('Campus masjid', 'A campus member places the masjid inside the Administration Block. Overture Maps lists Integral University Mosque at this building.',
       'https://docs.overturemaps.org/guides/places/', ['Mosque', 'Masjid', 'Prayer hall'])],
     [reference('Admin Block · Commons', commons('Admin_Block_Integral_University.jpg')), overturePlaces,
       reference('Mapped outline and roof height', 'https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full')],
   ),
   'block-n': profile(
-    ['N Block', 'Academic Block N'],
-    [],
-    [reference('Lavender window bays and end towers · TEDxIUL aerial', aerial),
+    ['N Block', 'Academic Block N', 'Medical Block N', 'Medical Academic Block N'],
+    [published('Integral Institute of Medical Sciences & Research', '', 97, ['IIMS&R', 'Medical Academic Block N']),
+      published('Department of Anatomy', 'First floor', 98, ['Anatomy', 'IIMS&R Anatomy'])],
+    [reference('Medical Academic Block N · labelled university aerial', prospectus + '#page=2'),
+      reference('Lavender window bays and end towers · TEDxIUL aerial', aerial),
       reference('As seen across the playing ground', fieldPanorama)],
   ),
   hospital: profile(
@@ -126,6 +147,9 @@ export const buildingProfiles = {
         'The field panorama shows both signs on the eastern frontage. The hospital’s Emergency frontage view shows their modeled positions.',
         fieldPanorama,
       ),
+      published('Department of Radiology', 'Basement', 102),
+      published('Department of Medicine & Allied Sciences', 'First and second floors', 103),
+      published('Department of Surgery & Allied Sciences', '', 105),
     ],
     [
       reference('University hospital', university + '/iimsr/Hospital.aspx'),
@@ -134,21 +158,16 @@ export const buildingProfiles = {
     ],
   ),
   medical: profile(
-    ['Medical Block', 'Medical Teaching Block'],
+    ['Medical Block', 'Medical Teaching Block', 'Block J', 'Academic Block J'],
     [],
     [reference('Medical Block map pin', campusPins),
       reference('Mapped building footprint and height', 'https://github.com/taqi-ai/Lucknow-LENS/tree/093755ab9fb13ad7dde968636ff3814b1432f12b/public/overture_tiles_full')],
   ),
-  architecture: profile(
-    ['Faculty of Architecture, Planning and Design', 'Architecture faculty'],
-    [
-      unit(
-        'Faculty of Architecture, Planning and Design',
-        'A published map pin places the faculty beside Block E. The atlas routes to the modeled block entrance.',
-        architecturePin,
-      ),
-    ],
-    [reference('Mapped faculty location', architecturePin), overturePlaces],
+  'examination-cell': profile(
+    ['Examination Cell', 'Examinations Office', 'Exam Office', 'Controller of Examinations'],
+    [{ ...unit('Examinations Office', 'The campus tour shows the Examination Cell entrance at the foot of the library’s west front tower.',
+      campusTour + '&t=1269s', ['Examination Cell', 'Exam Office', 'Controller of Examinations']), location: 'Sixth floor' }],
+    [reference('Examination Cell door and floor board · campus tour at 21:09', campusTour + '&t=1269s')],
   ),
   auditorium: profile(
     ['Central Auditorium', 'TEDx venue'],
@@ -182,6 +201,11 @@ export const buildingProfiles = {
     ['Central Canteen', 'Campus Canteen', 'Cafeteria'],
     [],
     [photograph],
+  ),
+  gym: profile(
+    ['Campus Gym', 'University Gymnasium', 'IUSA', 'Integral University Sports Academy'],
+    [],
+    [reference('Gymnasium exterior and training floor · university photographs', university + '/DSW/PhysicalFitness.aspx')],
   ),
   gate: profile(
     ['Gate 1', 'Main gate', 'University entrance'],
@@ -248,18 +272,6 @@ export const universityUnits = [
     ['Admissions office', 'Admission office'],
   ),
   unit(
-    'International Office',
-    'University office for international applicants and students.',
-    'https://internationaloffice.iul.ac.in/',
-  ),
-  unit(
-    'Examinations Office',
-    'University examination procedures and assessment rules.',
-    university +
-      '/DWC/EXAMINATION/PDF/20260520111009986Examination%20Manual-revised.pdf',
-    ['Exam office', 'Controller of Examinations'],
-  ),
-  unit(
     'Registrar’s Office',
     'Registrar of Integral University, listed in the university initiative’s team record.',
     team,
@@ -270,41 +282,14 @@ export const universityUnits = [
     'University quality assurance office.',
     team,
   ),
-  unit(
-    'Department of Computer Application',
-    'A student archive shows a frontage marked Academic Block I alongside the department description. Its current campus location is unconfirmed.',
-    computerApplication,
-    ['MCA', 'BCA', 'Academic Block I'],
-  ),
-  unit(
-    'Department of Computer Science & Engineering',
-    'Computer science and engineering teaching and laboratory coursework.',
-    'https://github.com/Ammar1Ahmad/integral-university-btech-cse-subject-list/blob/93d998ac9c3e0038a8a4881e82e34889b2f45601/README.md#L224',
-  ),
-  unit(
-    'Department of Bioengineering',
-    'Biomedical engineering, biotechnology and food technology.',
-    university + '/BE/',
-  ),
-  unit(
-    'Department of Civil Engineering',
-    'Civil and geotechnical engineering.',
-    university + '/CE/',
-  ),
-  unit(
-    'Department of Electrical Engineering',
-    'Electrical engineering programmes.',
-    university + '/EE/',
-  ),
+  published('Faculty of Architecture, Planning and Design', 'Academic Block B · Phase 3', 82,
+    ['Department of Architecture', 'Architecture faculty']),
+  published('Department of Physiotherapy', 'Block G · Fifth floor', 107),
+  published('Integral College of Nursing', 'Block G · Third and fourth floors', 111),
   unit(
     'Department of Basic Medical Sciences',
     'Basic medical sciences programmes.',
     university + '/MScMedical/',
-  ),
-  unit(
-    'Department of Chemistry',
-    'Chemical sciences programmes.',
-    university + '/CH/',
   ),
   unit(
     'Faculty of Law',

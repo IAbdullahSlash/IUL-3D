@@ -1,5 +1,5 @@
-import { edges, entranceSteps, roofEdge, roofSlab } from './block-details.js'
-import { libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
+import { edges, entranceSteps, openEntryGlazing, passageFloor, roofEdge, roofSlab, wingWithVestibule } from './block-details.js'
+import { examinationCell, libraryArrays, libraryLayout, libraryVaults } from './library-layout.js'
 import { solarRow } from './roof-details.js'
 import { auditoriumHall, libraryPassage } from './walk-interior-layouts.js'
 
@@ -455,11 +455,13 @@ export function buildLibrary(b, p, kit) {
     const front = z > 0
     const bottom = front ? 0 : deck
     if (front && x > 0) entryWall(tower, x, w - 0.29, d - 0.29, base)
+    else if (front) wingWithVestibule(tower, w - .29, d - .29, 0, base, white,
+      { x: 0, width: 2.55, head: 3.2, depth: examinationCell.depth })
     else tower.box(0, (base + bottom) / 2, 0, w - 0.29, base - bottom, d - 0.29, white)
     if (front) {
       const face = tower.at(0, d / 2)
       for (let i = 0; i < 5; i++) {
-        const y = deck * (0.135 + i * 0.183)
+        const y = deck * (0.135 + i * 0.183) + (x < 0 && i === 0 ? .52 : 0)
         face.box(0, y, 0.005, 1.32, 2.35, 0.12, '#527367')
         face.box(0, y, 0.079, 0.072, 2.33, 0.07, '#caccba')
         face.box(0, y + 0.52, 0.079, 1.32, 0.062, 0.071, '#caccba')
@@ -468,6 +470,20 @@ export function buildLibrary(b, p, kit) {
       }
     }
     curvedRoof(tower, w + 0.57, d + 0.61, base, rise, 'box')
+  }
+
+  // Red entrance steps and the separate west-tower Examination Cell door.
+  const exam = b.at(examinationCell.x, examinationCell.z)
+  openEntryGlazing(exam, 2.23, .44, 2.41)
+  passageFloor(exam, 2.55, -examinationCell.depth, .54, .44)
+  for (let i = 0; i < 3; i++) {
+    const top = .44 - i * .115
+    exam.box(0, top / 2, .33 + i * .37, 2.62, top, .4, '#983d32')
+  }
+  exam.box(0, 3.19, .42, 2.72, .15, 1.12, '#ded7c9')
+  for (const side of [-1, 1]) {
+    for (const z of [.49, 1.04]) exam.box(side * 1.26, .63, z, .06, 1.01, .06, '#b0b5b1')
+    exam.box(side * 1.26, 1.12, .77, .08, .066, .67, '#acb4b3')
   }
 
   for (const side of [-1, 1]) {

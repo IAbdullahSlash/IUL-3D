@@ -3,12 +3,13 @@ import { TextGeometry } from 'three/addons/geometries/TextGeometry.js'
 import { Font } from 'three/addons/loaders/FontLoader.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json' with { type: 'json' }
 import { canteenLayout } from './canteen-layout.js'
-import { gymLayout, gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
+import { gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
+import { gymLayout } from './service-buildings.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
 import { blockDFront, blockDPortico, blockDYaw } from './block-d-layout.js'
 import { adminLayout } from './admin-block.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
-import { libraryLayout } from './library-layout.js'
+import { examinationCell, libraryLayout } from './library-layout.js'
 import { sportsBoard, trussHall } from './site-details.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
@@ -256,14 +257,12 @@ export function addCampusSigns(world, places) {
     board('opd', 'SUPER SPECIALITY OPD', atrium.x, 3.1, atrium.z + atrium.ring - 0.12, 4.2, 0.55, '#1b1b1b', '#f2d22e', Math.PI)
   }
   {
-    // University Gymnasium boards (2023 campus tour).
+    // University Gymnasium boards from the university's exterior photograph.
     const gym = byId.get('gym')
     if (gym) {
-      const ex = gym.w / 2 - gymLayout.entryW / 2, sx = -gymLayout.entryW / 2
-      const [by, bh] = gymLayout.band
-      board('gym', 'INTEGRAL UNIVERSITY SPORTS ACADEMY (I.U.S.A)', ex, 4.0, gym.d / 2 + 0.88, 3.5, 0.16, '#ffffff', '#26365f')
-      board('gym', 'UNIVERSITY GYMNASIUM', ex, 3.55, gym.d / 2 + 0.88, 3.3, 0.42, '#2b4a8f', '#f6f6f2')
-      board('gym', 'UNIVERSITY GYMNASIUM', sx, by + bh * 0.42, gym.d / 2 + 0.14, 4.4, 0.42, '#2b4a8f', '#f4f4f0')
+      const { entryX } = gymLayout
+      board('gym', 'INTEGRAL UNIVERSITY SPORTS ACADEMY (I.U.S.A.)', entryX, 3.80, gym.d / 2 + .16, 3.35, .22, '#ffffff', '#25334e')
+      board('gym', 'UNIVERSITY GYMNASIUM', entryX, 3.37, gym.d / 2 + .16, 3.32, .35, '#67383d', '#f2eee5')
     }
   }
   {
@@ -289,19 +288,11 @@ export function addCampusSigns(world, places) {
     0,
     'library',
   )
-  // A 2026 reel frame shows an EXAMINATION CELL board over the grille door in
-  // the side bay of the auditorium portal nearest the library's front tower.
-  board(
-    'library',
-    'INTEGRAL UNIVERSITY · EXAMINATION CELL',
-    libraryLayout.auditorium.x + 5.3,
-    5.62,
-    libraryLayout.auditorium.z - 0.02,
-    3.9,
-    0.42,
-    '#f6f6f0',
-    '#1d3a5f',
-  )
+  // The 2024 campus tour (21:09) shows both boards on the west stair tower.
+  board('library', 'INTEGRAL UNIVERSITY EXAMINATION CELL', examinationCell.x, 3.78, examinationCell.z + .12,
+    3.85, .39, '#f6f6f0', '#1d3a5f')
+  board('library', 'SIXTH FLOOR', examinationCell.x, 3.48, examinationCell.z + .12,
+    1.52, .22, '#f6f6f0', '#1d3a5f')
   const { sign, emergency } = hospitalLayout
   board(
     'hospital',

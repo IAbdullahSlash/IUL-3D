@@ -34,12 +34,14 @@ export const blockFLayout = {
 export const blockFArrays = Array.from({ length: 11 }, (_, i) => [(i - 5) * 5.1, -15.8])
 export const blockFRoofRooms = [[-26, 11.4, 6.6, 5.2], [19.2, 12.5, 6.1, 5.1], [33.4, -9.7, 5.6, 4.1]]
 
-// The labelled aerial identifies Block N. Its underlying ring is a provisional match.
+// The 2024 prospectus identifies Medical Academic Block N behind the library.
+// The mapped ring and North Drive entrance are interpreted from the alignment.
 export const blockNLayout = {
   w: 57.2, d: 26.0, deck: 29.15, floor: 3.6, levels: 8,
   tower: { x: 25.25, z: 5.3, w: 8.4, d: 17.1, h: 32.45 },
   rooms: [[-12.7, -6.0, 7.8, 5.6], [12.6, -6.0, 8.2, 5.6]],
   entrance: [0, -15.35],
+  vestibule: { w: 6.7, depth: 7.2, head: 3.58 },
 }
 
 export function courtWings(w, d, { w: openingW, d: openingD, z }) {

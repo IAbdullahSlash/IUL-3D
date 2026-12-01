@@ -316,7 +316,8 @@ function filteredPlaces() {
 }
 function unitRow(unit) {
   const place = byId(unit.placeId)
-  return `<button class="place-row" data-unit="${units.indexOf(unit)}"><span class="place-icon ${place ? 'blue' : 'amber'}">${icon('building-2', 19)}</span><span class="row-copy"><strong>${esc(unit.name)}</strong><small>${place ? esc(place.name) : 'University directory'}</small></span>${icon('chevron-right', 15)}</button>`
+  const address = [place?.shortName, unit.location].filter(Boolean).join(' · ')
+  return `<button class="place-row" data-unit="${units.indexOf(unit)}"><span class="place-icon ${place ? 'blue' : 'amber'}">${icon('building-2', 19)}</span><span class="row-copy"><strong>${esc(unit.name)}</strong><small>${esc(address || 'University directory')}</small></span>${icon('chevron-right', 15)}</button>`
 }
 function results() {
   const q = searchText(state.query)
@@ -331,6 +332,7 @@ function results() {
           [
             unit.name,
             unit.detail,
+            unit.location,
             ...unit.aliases,
             byId(unit.placeId)?.name,
           ].join(' '),
@@ -361,10 +363,11 @@ function departmentDirectory() {
 }
 function unitDetail(unit) {
   const place = byId(unit.placeId)
+  const address = [place?.name, unit.location].filter(Boolean).join(' · ')
   return `<div class="back-row"><button data-action="back">${icon('arrow-left', 16)} Back to directory</button></div>
   <div class="detail scroll"><div class="big-icon place-icon blue">${icon('building-2', 30)}</div><p class="eyebrow">UNIVERSITY DIRECTORY</p>
-  <h1>${esc(unit.name)}</h1><p class="desc">${esc(unit.detail)}</p>
-  ${place ? `<button class="primary" data-place="${esc(place.id)}">${icon('map-pin', 16)} View ${esc(place.shortName)} ${icon('arrow-right', 16)}</button>` : '<p class="location-note">The available sources identify this unit at Integral University. Its office or room location is unconfirmed.</p>'}
+  <h1>${esc(unit.name)}</h1>${address ? `<p class="subtitle">${icon('map-pin', 15)} ${esc(address)}</p>` : ''}<p class="desc">${esc(unit.detail)}</p>
+  ${place ? `<button class="primary" data-place="${esc(place.id)}">${icon('map-pin', 16)} View ${esc(place.shortName)} ${icon('arrow-right', 16)}</button>` : address ? '' : '<p class="location-note">The available sources identify this unit at Integral University. Its office or room location is unconfirmed.</p>'}
   <a class="external" href="${esc(unit.source)}" target="_blank" rel="noreferrer">Directory source ${icon('arrow-up-right', 14)}</a></div>`
 }
 function buildingInformation(p) {
@@ -377,7 +380,7 @@ function buildingInformation(p) {
   const entries = info.units
     .map(
       (unit) =>
-        `<div class="unit-entry"><a class="ref-link" href="${esc(unit.source)}" target="_blank" rel="noreferrer"><strong>${esc(unit.name)}</strong> ${icon('arrow-up-right', 13)}</a><p>${esc(unit.detail)}</p></div>`,
+        `<div class="unit-entry"><a class="ref-link" href="${esc(unit.source)}" target="_blank" rel="noreferrer"><strong>${esc(unit.name)}</strong> ${icon('arrow-up-right', 13)}</a><p>${esc(unit.location ? `${unit.location}. ${unit.detail}` : unit.detail)}</p></div>`,
     )
     .join('')
   const refs = info.references
@@ -796,7 +799,7 @@ function showWalkLandmark(id) {
   const list = $('#walk-landmark-units')
   list.replaceChildren(...landmarkUnits.map(unit => {
     const item = document.createElement('li')
-    item.textContent = unit.name
+    item.textContent = unit.location ? `${unit.name} · ${unit.location}` : unit.name
     return item
   }))
   list.hidden = !landmarkUnits.length

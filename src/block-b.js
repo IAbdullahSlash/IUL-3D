@@ -3,6 +3,7 @@ import {
   rearWings, solarRuns, stairPavilions, terrace, terraceBands, terraceReturns,
 } from './block-b-layout.js'
 import { roofFinish, solarRow } from './roof-details.js'
+import { openEntryGlazing, passageFloor, wingWithPassages } from './block-details.js'
 
 const plaster = '#eeeae0'
 const white = '#f4f2eb'
@@ -183,8 +184,11 @@ function frontage(root) {
   // A deep two-bay car porch occupies the east end. Its floor is level with
   // the paved apron. Each pedestrian doorway has its own short flight.
   b.box(0, 0.11, 0, w, 0.22, d, '#ada99e')
-  face.box(0, balconyFloor / 2, -8, w, balconyFloor, 4, plaster)
-  face.box(-5.45, balconyFloor / 2, -3.75, w - 10.9, balconyFloor, 4.5, plaster)
+  const passageWidth = 3.3
+  const passages = entryDoors.map(x => ({ x, width: passageWidth, head: balconyFloor }))
+  wingWithPassages(face.at(0, -8), w, 4, .22, balconyFloor, plaster, passages)
+  wingWithPassages(face.at(-5.45, -3.75), w - 10.9, 4.5, .22, balconyFloor, plaster,
+    passages.map(gap => ({ ...gap, x: gap.x + 5.45 })))
   face.box(0, (h + balconyFloor) / 2, -(d + 0.98) / 2, w, h - balconyFloor, d - 0.98, plaster)
   face.box(0, balconyFloor - 0.17, -d / 2 + 0.15, w + 0.18, 0.34, d + 0.40, white)
   for (const side of [-1, 1]) {
@@ -192,7 +196,16 @@ function frontage(root) {
     for (const dx of [-2.9, -0.8, 1.3, 3.4])
       sash(end, dx, 5.95, 0.04, 1.38, 2.0)
   }
-  teachingWall(b.at(0, -d / 2, Math.PI), w, h, 2)
+  // The two lawn doors pass through to the documented palm courtyard.
+  const rear = b.at(0, -d / 2, Math.PI)
+  let left = -w / 2
+  for (const x of [...entryDoors].reverse().map(x => -x)) {
+    const right = x - passageWidth / 2
+    teachingWall(rear.at((left + right) / 2, 0), right - left, h, 2)
+    sash(rear, x, 5.99, 0.05, 2.6, 1.94, 3)
+    left = x + passageWidth / 2
+  }
+  teachingWall(rear.at((left + w / 2) / 2, 0), w / 2 - left, h, 2)
   deck(b, w, d, h)
 
   const bay = w / 23
@@ -229,7 +242,13 @@ function frontage(root) {
   for (const px of [-24.95, -17.85, -10.2, -7.9, -1.1, 6.0, 9.8, 14.5, 20.0, 24.98])
     face.box(px, balconyFloor / 2, -0.23, 0.35, balconyFloor, 0.49, white)
   for (const px of entryDoors) {
-    sash(face, px, 1.95, -1.37, 3.1, 2.73, 2, '#293d44')
+    const passage = face.at(px, 0)
+    openEntryGlazing(passage.at(0, -1.33), 3.1, .70, 2.72)
+    passageFloor(passage, passageWidth, -7.9, -.31, .70)
+    passageFloor(passage, passageWidth, -8.6, -7.9, .53)
+    passageFloor(passage, passageWidth, -9.3, -8.6, .36)
+    passageFloor(passage, passageWidth, -10.16, -9.3, .22)
+    for (const z of [-3.3, -6.4]) passage.box(0, 3.92, z, .28, .06, 1.18, '#fff6d6')
     face.box(px, 0.42, -0.875, 3.36, 0.56, 1.19, '#b7afa3')
     for (let i = 0; i < 3; i++) {
       const top = 0.24 + (i + 1) * 0.15

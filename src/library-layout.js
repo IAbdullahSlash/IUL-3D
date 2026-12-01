@@ -12,5 +12,12 @@ export const libraryVaults = [
   { x: -16.25, z: -18.6, w: 7.22, d: 7.15, base: 27.0, rise: 2.68 },
   { x: 16.25, z: -18.6, w: 7.22, d: 7.15, base: 27.0, rise: 2.68 },
 ]
+const westStairTower = libraryVaults[0]
+export const examinationCell = {
+  x: westStairTower.x,
+  z: westStairTower.z + westStairTower.d / 2,
+  entrance: [westStairTower.x, westStairTower.z + westStairTower.d / 2 + 1.65],
+  depth: 3.15,
+}
 export const libraryArrays = [-11.4, -6.7, -2.0, 2.7, 7.4]
   .map(z => ({ x: -19.15, z, w: 10.3, d: 2.14 }))

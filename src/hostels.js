@@ -1,4 +1,4 @@
-import { roofSlab } from './block-details.js'
+import { openEntryGlazing, passageFloor, roofSlab, wingWithPassages, wingWithVestibule } from './block-details.js'
 import { solarRow } from './roof-details.js'
 import { hostelPorchDepth } from './hostel-layouts.js'
 
@@ -39,11 +39,12 @@ function outward(face, distance) {
   return [Math.sin(face.yaw) * distance, Math.cos(face.yaw) * distance]
 }
 
-function hostelWing(b, wing, wings, solar, style) {
+function hostelWing(b, wing, wings, solar, style, lobby) {
   const { x, z, w, d, floors } = wing
   const top = floors * floorHeight + 0.3
   b.box(x, 0.15, z, w + 0.5, 0.3, d + 0.5, '#bdb8aa')
-  b.box(x, top / 2 + 0.15, z, w, top, d, style.wall)
+  if (lobby) wingWithVestibule(b.at(x, z), w, d, .15, top + .15, style.wall, lobby)
+  else b.box(x, top / 2 + 0.15, z, w, top, d, style.wall)
   if (style.band) for (let f = 1; f <= floors; f++) b.box(x, 0.3 + f * floorHeight - 0.08, z, w + 0.22, 0.26, d + 0.22, style.band)
   for (const face of faces(wing)) {
     const bays = Math.max(1, Math.round(face.span / 3.4))
@@ -54,9 +55,11 @@ function hostelWing(b, wing, wings, solar, style) {
       const [px, pz] = face.at(t)
       if (inside(wings, wing, px - ox * 8, pz - oz * 8)) continue
       // Every fourth bay is a full-height maroon recess with arched windows.
-      const recess = style.bay && i % 4 === 2
+      const atEntrance = lobby && face.yaw === 0 && Math.abs(t - lobby.x) < (lobby.width + pitch) / 2
+      const recess = style.bay && i % 4 === 2 && !atEntrance
       if (recess) b.box(px + ox, top / 2 + 0.15, pz + oz, pitch * 0.92, top - 0.3, 0.1, style.bay, face.yaw)
       for (let f = 0; f < floors; f++) {
+        if (!f && atEntrance) continue
         const y = 0.3 + f * floorHeight + 1.55
         if (recess) {
           b.part('pointedOpening', px + ox * 2, y, pz + oz * 2, pitch * 0.4, 1.9, 0.08, style.glass, face.yaw)
@@ -207,11 +210,14 @@ function stairDrum(b, x, z, floors, style = styles.boys) {
 
 // Girls Hostel entrance from the university photograph: a curved cream canopy on
 // two raking fins before a maroon wall, a green-glazed pointed arch and red steps.
-function canopyEntrance(b, [x, z]) {
+function canopyEntrance(b, [x, z], lobby) {
   const maroon = styles.girls.bay, cream = '#f4ead0'
-  b.box(x, 2.6, z + 0.1, 12, 5.2, 0.3, maroon)
+  wingWithPassages(b.at(x, z + .1), 12, .3, 0, 5.2, maroon, [{ x: 0, width: 4.2, head: 3.47 }])
   b.part('pointedOpening', x, 2.1, z + 0.3, 4.6, 4, 0.12, '#4f8d63')
-  b.box(x, 0.9, z + 0.36, 1.6, 1.8, 0.06, '#26302b')
+  const foyer = b.at(x, z)
+  openEntryGlazing(foyer.at(0, .23), 3.74, .52, 2.63)
+  passageFloor(foyer, 4.2, -lobby.depth, .58, .52, '#ddd1be')
+  foyer.box(0, 3.72, -2.4, .38, .08, 1.16, '#f9f0d9')
   for (let i = 0; i < 3; i++) b.part('round', x, 0.12 + i * 0.16, z + 1, 13 - i * 1.4, 0.16, 7.6 - i * 1.3, '#a9443a')
   b.part('round', x, 5.4, z + 0.5, 11.5, 0.55, 8.6, cream)
   b.box(x, 5.95, z + 4.1, 6.2, 0.7, 0.25, cream)
@@ -221,16 +227,18 @@ function canopyEntrance(b, [x, z]) {
 
 /** Courtyard hostel with banded or bayed walls, optional round towers and a domed entrance tower. */
 export function buildHostel(b, layout) {
-  const { wings, towers = [], dome, stairs = [], entrance, floors, solar = false } = layout
+  const { wings, towers = [], dome, stairs = [], entrance, entranceLobby, floors, solar = false } = layout
   const style = styles[layout.style] || styles.boys
-  for (const wing of wings) hostelWing(b, wing, wings, solar, style)
+  for (const [index, wing] of wings.entries())
+    hostelWing(b, wing, wings, solar, style, index === 0 && entranceLobby ? { ...entranceLobby, x: entrance[0] - wing.x } : undefined)
   for (const [x, z] of towers) roundTower(b, x, z, floors)
   for (const [x, z] of stairs) stairDrum(b, x, z, floors, style)
   if (dome) {
     const host = wings.find(w => Math.abs(dome.x - w.x) < w.w / 2 && Math.abs(dome.z - w.z) < w.d / 2)
     ribbedDome(b, dome, domeTower(b, dome, host, host ? host.floors : floors))
   }
-  if (entrance) (layout.style === 'girls' ? canopyEntrance : entrancePortico)(b, entrance, floors)
+  if (entranceLobby) canopyEntrance(b, entrance, entranceLobby)
+  else if (entrance) entrancePortico(b, entrance, floors)
   if (layout.street) innerStreet(b, layout.street, stairs)
 }
 
