@@ -45,8 +45,8 @@ The **Atmosphere** controls in **Walk settings** let you choose the time of day.
 
 | Control | Desktop | Touch |
 | --- | --- | --- |
-| Move | **WASD** or the up and down arrows | Joystick |
-| Look | Drag the view, click to capture the mouse, or use the left and right arrows | Drag the view |
+| Move | **WASD** or the up and down arrows | Hold anywhere on the 3D view, then drag the floating joystick |
+| Look | Drag the view, click to capture the mouse, or use the left and right arrows | Drag right away, or turn on **Tilt to look** |
 | Jog or hop | Hold **Shift** while moving to build up to a jog, or press **Space** | **Jog** or **Hop** |
 | Cycle outdoors | **B**, or **Cycle mode** in the pause menu | **Cycle mode** in the pause menu |
 | Switch camera | **V**, scroll in or out, or select the camera button | Camera button |
@@ -54,6 +54,8 @@ The **Atmosphere** controls in **Walk settings** let you choose the time of day.
 | Inspect a sign | Click a building sign or entrance label, or look at it and press **E** | Tap a sign |
 | Pause | **Esc** or **Pause** | **Pause** |
 | Return to the map | **Exit Walk mode** in the pause menu, or **2** | **Exit Walk mode** in the pause menu |
+
+On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. The scene automatically reduces graphics and crowd density if the device struggles to render Walk mode smoothly.
 
 Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible steps and courtyards. [Walk mode reference](https://lucknow-3d.vercel.app/)
 

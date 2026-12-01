@@ -58,12 +58,20 @@ function batchActors(scene, actors) {
   const base = new THREE.Matrix4();
   const joint = new THREE.Matrix4();
   const world = new THREE.Matrix4();
-  let initial = true;
+  let initial = true, count = actors.length;
   return {
+    get count() { return count; },
+    setPopulation(fraction) {
+      count = Math.ceil(actors.length * fraction);
+      const visible = { box: 0, round: 0, wheel: 0 };
+      for (let i = 0; i < count; i++) for (const part of actors[i].parts) visible[part.shape]++;
+      for (const [shape, batch] of Object.entries(batches)) batch.count = visible[shape];
+    },
     group,
     update(time, place = actor => actor.locate(time)) {
       if (!group.visible) return;
-      for (const actor of actors) {
+      for (let i = 0; i < count; i++) {
+        const actor = actors[i];
         if (actor.parked && !initial) continue;
         place(actor);
         base.makeRotationY(actor.yaw);
@@ -375,7 +383,10 @@ export function createActors(scene, { paths, places }) {
       }
     }
   }
-  const students = batchActors(scene, pedestrians);
+  // Spread the budget across the whole campus. The remaining students keep their lanes and phase.
+  const studentOrder = pedestrians.map((actor, index) => ({ actor, order: Math.imul(index + 1, 0x9e3779b1) >>> 0 }))
+    .sort((a, b) => a.order - b.order).map(({ actor }) => actor);
+  const students = batchActors(scene, studentOrder);
   const traffic = batchActors(scene, vehicles);
   students.group.name = 'Students';
   traffic.group.name = 'Traffic';
@@ -383,16 +394,23 @@ export function createActors(scene, { paths, places }) {
   students.update(time);
   traffic.update(time);
   const collidableBikes = vehicles.filter(actor => actor.radius);
-  const nearbyActors = (collection, pose) => collection
-    .filter(actor => Math.abs(actor.x - pose.x) < 6 && Math.abs(actor.z - pose.z) < 6)
-    .map(actor => ({ ...actorFootprint(actor), base: GROUND, top: GROUND + 1.8 }));
+  function nearbyActors(collection, count, pose) {
+    const nearby = [];
+    for (let i = 0; i < count; i++) {
+      const actor = collection[i];
+      if (Math.abs(actor.x - pose.x) < 6 && Math.abs(actor.z - pose.z) < 6)
+        nearby.push({ ...actorFootprint(actor), base: GROUND, top: GROUND + 1.8 });
+    }
+    return nearby;
+  }
   return {
     buildingMeshes: traffic.group.children.filter(mesh => mesh.userData.owners),
+    setStudentPopulation(fraction) { students.setPopulation(fraction); },
     obstaclesNear(pose) {
       if (!pose) return [];
       return [
-        ...(students.group.visible ? nearbyActors(pedestrians, pose) : []),
-        ...(traffic.group.visible ? nearbyActors(collidableBikes, pose) : []),
+        ...(students.group.visible ? nearbyActors(studentOrder, students.count, pose) : []),
+        ...(traffic.group.visible ? nearbyActors(collidableBikes, collidableBikes.length, pose) : []),
       ];
     },
     update(deltaSeconds, walker, canStand) {

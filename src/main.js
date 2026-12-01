@@ -173,11 +173,11 @@ $('#app').innerHTML = `<header class="topbar">
         <canvas id="walk-minimap" width="384" height="384" role="img" aria-label="North-up minimap with your position and walking route"></canvas>
         <button class="walk-map-toggle" data-action="walk-minimap" aria-expanded="false" aria-controls="walk-minimap" aria-label="Expand minimap">${icon('maximize', 14)}</button>
       </div>
+      <div id="walk-stick" class="walk-stick" aria-hidden="true" hidden><div></div></div>
       <div class="walk-touch">
-        <div id="walk-stick" class="walk-stick" aria-hidden="true"><div></div></div>
         <div class="walk-buttons"><button data-action="walk-run" aria-pressed="false">Jog</button><button data-action="walk-hop">Hop</button></div>
       </div>
-      <p class="walk-touch-hint">Joystick to move · Drag to look · Tap signs</p>
+      <p class="walk-touch-hint">Hold to move · Double-tap to walk</p>
       <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><span id="walk-look"></span></div>
     </div>
     <div id="walk-message" role="status" hidden></div>
@@ -223,6 +223,10 @@ $('#app').innerHTML = `<header class="topbar">
     <label class="walk-option"><input id="walk-invert-look" type="checkbox"> Invert vertical look</label>
     <label class="walk-option"><input id="walk-comfort" type="checkbox"> Comfort view <small>Narrower field of view and steady camera</small></label>
     <label>Movement speed <select id="walk-pace"><option value="0.75">Leisurely</option><option value="1" selected>Standard</option><option value="1.2">Brisk</option></select></label>
+    <div class="walk-gyro-settings">
+      <label class="walk-option"><input id="walk-gyro" type="checkbox" aria-describedby="walk-gyro-status"> Tilt to look</label>
+      <p id="walk-gyro-status" role="status" class="walk-modal-note" hidden></p>
+    </div>
     <fieldset class="walk-atmosphere-settings">
       <legend>Atmosphere</legend>
       <label for="walk-hour">Time of day <output id="walk-hour-label" for="walk-hour">13:30</output></label>
@@ -763,6 +767,18 @@ function showWalkLandmark(id) {
   $('[data-action="route-to-landmark"]').hidden = walkNav?.arrived && walkNav.to === id
   walkLandmarkDialog.showModal()
 }
+function onGyroStatus(status) {
+  const message = {
+    denied: 'Motion sensor permission was denied.',
+    unavailable: 'Motion sensors are unavailable in this browser.',
+    waiting: 'Waiting for motion data…',
+    ready: 'Tilt your phone to look around.',
+    'no-data': 'No motion data received. Drag to look.',
+  }[status]
+  const field = $('#walk-gyro-status')
+  field.textContent = message || ''
+  field.hidden = !message
+}
 function updateWalkSettings() {
   scene.walking.configure({
     lookSpeed: Number($('#walk-sensitivity').value),
@@ -1145,7 +1161,11 @@ document.addEventListener('change', (ev) => {
   }
 })
 document.addEventListener('input', async (ev) => {
-  if (ev.target.id === 'walk-hour') {
+  if (ev.target.id === 'walk-gyro') {
+    const enabled = ev.target.checked
+    const accepted = await scene.walking.setGyro(enabled)
+    if (enabled && !accepted) ev.target.checked = false
+  } else if (ev.target.id === 'walk-hour') {
     const time = Number(ev.target.value)
     const minutes = Math.round(time * 60)
     const reading = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
@@ -1218,7 +1238,7 @@ for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, w
 }
 sidebar()
 const opts = {
-  onSelect: pick, onCameraChange, onWalkChange, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkUnlock: pauseWalk, joystick: $('#walk-stick'),
+  onSelect: pick, onCameraChange, onWalkChange, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
   onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
 }
 try {

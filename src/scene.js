@@ -14,6 +14,7 @@ import {createWalkSignposts} from './walk-signposts.js'
 import {walkedFraction} from './walk-guidance.js'
 import {createWalkAtmosphere} from './walk-atmosphere.js'
 import {createWalkAudio} from './walk-audio.js'
+import {createWalkQuality,initialWalkQuality,qualityLevels} from './walk-quality.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -69,11 +70,15 @@ function walkEntry(place, points) {
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onWalkChange=()=>{},joystick}={}) {
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onAutoStatus=()=>{},onGyroStatus,onWalkChange=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65))
+  const touchDevice=window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0
+  const initialLevel=initialWalkQuality({touch:touchDevice,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency})
+  const quality=createWalkQuality(touchDevice,initialLevel)
+  const graphics=()=>qualityLevels[quality.level]
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,graphics().pixelRatio))
   renderer.shadowMap.enabled=true
-  renderer.shadowMap.type=THREE.PCFSoftShadowMap
+  renderer.shadowMap.type=quality.level===0 ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
   renderer.outputColorSpace=THREE.SRGBColorSpace
@@ -101,7 +106,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   sun.position.copy(siteCenter).add(new THREE.Vector3(-180,310,-170))
   sun.target.position.copy(siteCenter)
   sun.castShadow=true
-  sun.shadow.mapSize.setScalar(siteRadius>380?4096:2048)
+  sun.shadow.mapSize.setScalar(Math.min(siteRadius>380?4096:2048,graphics().shadowSize))
   Object.assign(sun.shadow.camera,{left:-siteRadius,right:siteRadius,top:siteRadius,bottom:-siteRadius,near:1,far:820})
   sun.shadow.normalBias=.26;sun.shadow.bias=-.00036
   world.add(hemi,sun,sun.target)
@@ -118,6 +123,18 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   kit.finish()
   const signage=addCampusSigns(world,places)
   const actors=createActors(world,{places,paths})
+  actors.setStudentPopulation(graphics().students)
+  const walkTargetGroup=new THREE.Group()
+  walkTargetGroup.userData.excludeFromExport=true
+  const walkTarget=new THREE.Mesh(new THREE.RingGeometry(.29,.44,30).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:'#a6f2d3',side:THREE.DoubleSide,depthWrite:false}))
+  walkTarget.name='Walk tap target'
+  walkTarget.visible=false
+  walkTargetGroup.add(walkTarget)
+  world.add(walkTargetGroup)
+  const pickingMeshes=kit.meshes.filter(mesh=>['terrain','buildings','furniture'].includes(mesh.userData.layer))
+  pickingMeshes.push(world.getObjectByName('Campus site'))
+  const hitNormal=new THREE.Vector3(), hitMatrix=new THREE.Matrix4(), normalMatrix=new THREE.Matrix3()
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2()
   const groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-siteGroundY)
   const coords=new THREE.Vector3()
@@ -141,12 +158,16 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   const walking=createWalkingView({
-    canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,
+    canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,onWalkTarget:walkTowardTap,onAutoStatus,onGyroStatus,
     createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
     createAvatar:()=>createWalkAvatar(world),reducedMotion,
   })
   reducedMotion.addEventListener('change',markDirty)
-  const onVisibility=()=>{if(document.hidden)walkAudio.silence();else markDirty()}
+  const onVisibility=()=>{
+    quality.reset()
+    if(document.hidden)walkAudio.silence()
+    else markDirty()
+  }
   document.addEventListener('visibilitychange',onVisibility)
   const center=new THREE.Vector3()
   const pose=(target,yaw,pitch,zoom,near=camera.near)=>{
@@ -215,11 +236,28 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const updateCamera=()=>{modeZoom=camera.zoom;report()}
   controls.addEventListener('change',updateCamera)
   controls.addEventListener('start',()=>{movement=null})
+  function reduceGraphics(){
+    const profile=graphics()
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profile.pixelRatio))
+    renderer.shadowMap.type=quality.level===0 ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
+    sun.shadow.map?.dispose()
+    sun.shadow.map=null
+    sun.shadow.mapSize.setScalar(Math.min(siteRadius>380?4096:2048,profile.shadowSize))
+    renderer.shadowMap.needsUpdate=true
+    actors.setStudentPopulation(profile.students)
+    markDirty()
+  }
+  function syncWalkTarget(){
+    const target=walking.autoTarget
+    walkTarget.visible=!!target
+    if(target)walkTarget.position.set(target.x,target.y+.026,target.z)
+  }
   function animate(t){
     frame=requestAnimationFrame(animate)
     if(document.hidden){previous=t;return}
     if(walking.active){
       if(walkFlight){
+        quality.reset()
         const flight=walkFlight
         const t01=THREE.MathUtils.clamp((t-flight.started)/1050,0,1)
         if(t01===1){
@@ -238,6 +276,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           return
         }
       }
+      if(walking.paused || reducedMotion.matches)quality.reset()
       if(!dirty && reducedMotion.matches && !walking.moving){
         if(!walking.paused)onWalkPosition(walking.pose,t)
         if(walking.paused)walkAudio.silence()
@@ -257,9 +296,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       if(walking.paused)walkAudio.silence()
       atmosphere.update(walkPose)
       updateWalkSigns(walkPose)
+      syncWalkTarget()
       syncCover(walking.interior)
       previous=t;dirty=false
       renderer.render(world,walking.camera)
+      if(!walking.paused && !reducedMotion.matches && quality.sample(t))reduceGraphics()
       return
     }
     if(!movement && !dirty && (buildingView || reducedMotion.matches || t-previous<1000/30))return
@@ -285,6 +326,24 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const rect=renderer.domElement.getBoundingClientRect()
     pointer.set(2*(e.clientX-rect.left)/width-1,1-2*(e.clientY-rect.top)/height)
     raycaster.setFromCamera(pointer,viewCamera)
+  }
+  function walkTowardTap(event){
+    if(!walking.active || walking.paused)return
+    rayAt(event,walking.camera)
+    raycaster.near=walking.camera.near
+    raycaster.far=41
+    const hit=raycaster.intersectObjects(pickingMeshes.filter(mesh=>mesh.visible),false)[0]
+    if(hit?.face){
+      const mesh=hit.object
+      if(mesh.isInstancedMesh){
+        mesh.getMatrixAt(hit.instanceId,hitMatrix)
+        hitMatrix.premultiply(mesh.matrixWorld)
+      }else hitMatrix.copy(mesh.matrixWorld)
+      normalMatrix.getNormalMatrix(hitMatrix)
+      if(hitNormal.copy(hit.face.normal).applyNormalMatrix(normalMatrix).y>.62 &&
+          walking.autoWalkTo(hit.point))return
+    }
+    onAutoStatus('Double-tap a nearby open path.')
   }
   function inspectWalkSign(e) {
     if(!onWalkInspect)return false
@@ -474,6 +533,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       cancelGroundPick()
       const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
       if(!walking.start(start.point,start.yaw,point?2.5:9))return false
+      quality.reset()
       walkAudio.silence()
       if(movement){
         const {target,yaw,pitch,zoom,near}=movement
@@ -491,6 +551,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     stopWalk(){
       walkFlight=null
       walking.stop()
+      quality.reset()
+      syncWalkTarget()
       syncCover(null)
       walkSigns.hide()
       setWalkTurn(null)
@@ -580,6 +642,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       reducedMotion.removeEventListener('change',markDirty)
       document.removeEventListener('visibilitychange',onVisibility)
       walkAudio.dispose();atmosphere.dispose()
+      walkTarget.geometry.dispose();walkTarget.material.dispose()
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)
       renderer.domElement.removeEventListener('dblclick',walkAt)

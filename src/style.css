@@ -1304,7 +1304,9 @@ dialog::backdrop {
   font: 10px var(--mono);
 }
 .walk-touch,
-.walk-touch-hint {
+.walk-touch-hint,
+.walk-stick,
+.walk-gyro-settings {
   display: none;
 }
 #walk-message {
@@ -1327,7 +1329,8 @@ dialog::backdrop {
     inset: 12px 12px auto;
   }
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
+  .walk-gyro-settings { display: block; }
   .walk-hint {
     display: none;
   }
@@ -1335,7 +1338,7 @@ dialog::backdrop {
     position: absolute;
     inset: auto 16px 68px;
     display: flex;
-    justify-content: space-between;
+    justify-content: end;
     align-items: end;
     gap: 10px;
   }
@@ -1352,6 +1355,11 @@ dialog::backdrop {
     white-space: nowrap;
   }
   .walk-stick {
+    position: absolute;
+    left: var(--stick-left);
+    top: var(--stick-top);
+    transform: translate(-50%, -50%);
+    z-index: 1;
     width: clamp(84px, 14vh, 106px);
     aspect-ratio: 1;
     display: grid;
@@ -1360,8 +1368,7 @@ dialog::backdrop {
     border: 2px solid #ebf4e9b3;
     background: #20372ea6;
     box-shadow: 0 2px 12px #19302648;
-    pointer-events: auto;
-    touch-action: none;
+    pointer-events: none;
   }
   .walk-stick div {
     width: 40%;
@@ -1572,4 +1579,9 @@ dialog::backdrop {
 }
 #walk-hour {
   margin: 9px 0 3px;
+}
+
+.walk-gyro-settings .walk-modal-note {
+  margin: -6px 0 8px 26px;
+  color: #51685e;
 }

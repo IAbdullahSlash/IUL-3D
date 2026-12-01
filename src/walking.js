@@ -2,6 +2,8 @@ import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { walkDelta } from './walk-space.js'
 import { walkInteriorAt, walkingSpeed } from './walk-travel.js'
 import { easeWalkHeight, walkBob } from './walk-motion.js'
+import { bindWalkTouch } from './walk-touch.js'
+import { createWalkGyro, angleDelta } from './walk-gyro.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
@@ -13,16 +15,17 @@ const moveKeys = new Set([
 ])
 
 export function createWalkingView({
-  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, invalidate, reducedMotion,
+  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, onWalkTarget, onAutoStatus, onGyroStatus, invalidate, reducedMotion,
 }) {
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
   const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
   const keys = new Set()
   const accessibleEdges = new Map()
-  let space, avatar, position, input, drag, touch, lockRequest
+  let space, avatar, position, input, drag, resetTouch, lockRequest, auto
   let heading, pitch, zoom, armFraction, avatarHeading, stride, lastSafe
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
   let invert = false, comfort = false, visualHeight = 0
+  let gyroX = 0, gyroY = 0
   let motionX = 0, motionZ = 0, jogTime = 0
   let paused = false, cycling = false, interior = null
   let side = 0, forward = 0, running = false, jump = false, cameraSettling = false
@@ -52,14 +55,20 @@ export function createWalkingView({
     report()
   }
 
-  function resetJoystick() {
-    const id = touch?.id
-    touch = null
-    side = forward = 0
-    if (id !== undefined && joystick.hasPointerCapture(id)) joystick.releasePointerCapture(id)
-    joystick?.style.setProperty('--stick-x', '0px')
-    joystick?.style.setProperty('--stick-y', '0px')
+  const gyro = createWalkGyro((dx, dy) => {
+    if (paused || document.hidden || document.querySelector('dialog[open]')) return
+    gyroX += dx
+    gyroY += dy
+    invalidate()
+  }, onGyroStatus)
+
+  function cancelAuto() {
+    if (!auto) return
+    auto = null
+    motionX = motionZ = 0
+    invalidate()
   }
+
   function resetDrag() {
     const id = drag?.id
     drag = null
@@ -70,7 +79,10 @@ export function createWalkingView({
     motionX = motionZ = jogTime = 0
     resetDrag()
     jump = false
-    resetJoystick()
+    resetTouch?.()
+    side = forward = gyroX = gyroY = 0
+    gyro.reset()
+    cancelAuto()
   }
   function releaseInput() {
     lockRequest = null
@@ -100,9 +112,12 @@ export function createWalkingView({
 
     on(host, 'keydown', (e) => {
       if (paused || e.ctrlKey || e.metaKey || e.altKey) return
-      if (moveKeys.has(e.code)) keys.add(e.code)
+      if (moveKeys.has(e.code)) {
+        cancelAuto()
+        keys.add(e.code)
+      }
       else if (e.code === 'Space') {
-        if (!e.repeat) jump = true
+        if (!e.repeat) { cancelAuto(); jump = true }
       } else if (e.code === 'KeyE') {
         if (!e.repeat) onInspect?.()
       } else if (e.code === 'KeyV') {
@@ -119,7 +134,7 @@ export function createWalkingView({
     on(document, 'visibilitychange', resetInput)
 
     on(canvas, 'pointerdown', (e) => {
-      if (paused || e.button !== 0 || drag) return
+      if (paused || e.pointerType === 'touch' || e.button !== 0 || drag) return
       host.focus({ preventScroll: true })
       if (locked()) return
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0 }
@@ -131,7 +146,7 @@ export function createWalkingView({
       drag.x = e.clientX
       drag.y = e.clientY
       drag.distance += Math.hypot(dx, dy)
-      look(dx, dy, e.pointerType === 'touch' ? 0.006 : 0.004)
+      look(dx, dy, .004)
     })
     on(canvas, 'pointerup', (e) => {
       if (drag?.id !== e.pointerId) return
@@ -160,40 +175,22 @@ export function createWalkingView({
       setZoom(zoom + MathUtils.clamp(amount * 0.012, -1.25, 1.25))
     }, { passive: false })
 
-    if (!joystick) return
-    function steer(e) {
-      const dx = e.clientX - touch.x, dy = e.clientY - touch.y
-      const distance = Math.hypot(dx, dy)
-      const scale = Math.min(1, touch.radius / (distance || 1))
-      const x = dx * scale, y = dy * scale
-      joystick.style.setProperty('--stick-x', `${x}px`)
-      joystick.style.setProperty('--stick-y', `${y}px`)
-      const strength = MathUtils.clamp((distance / touch.radius - 0.09) / 0.91, 0, 1)
-      side = dx / (distance || 1) * strength
-      forward = -dy / (distance || 1) * strength
-      invalidate()
-    }
-    on(joystick, 'pointerdown', (e) => {
-      if (paused || touch || e.button !== 0) return
-      e.preventDefault()
-      host.focus({ preventScroll: true })
-      const rect = joystick.getBoundingClientRect()
-      touch = {
-        id: e.pointerId, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
-        radius: rect.width * 0.32,
-      }
-      joystick.setPointerCapture(e.pointerId)
-      steer(e)
+    if (joystick) resetTouch = bindWalkTouch({
+      canvas, host, joystick, signal: input.signal, paused: () => paused,
+      onLook(dx, dy) {
+        if (auto) auto.follow = false
+        look(dx, dy, .006)
+      },
+      onMove(x, z) {
+        cancelAuto()
+        side = x
+        forward = z
+        invalidate()
+      },
+      onTap: onInspect,
+      onDoubleTap: onWalkTarget,
     })
-    on(joystick, 'pointermove', (e) => {
-      if (touch?.id === e.pointerId) steer(e)
-    })
-    const finishSteering = (e) => {
-      if (touch?.id === e.pointerId) resetJoystick()
-    }
-    on(joystick, 'pointerup', finishSteering)
-    on(joystick, 'pointercancel', finishSteering)
-    on(joystick, 'lostpointercapture', finishSteering)
+    gyro.start()
   }
 
   function toggleView() {
@@ -285,6 +282,21 @@ export function createWalkingView({
     camera,findSpawn,placeWalker,
     get interior() { return interior },
     get paused() { return paused },
+    get autoTarget() { return auto?.target },
+    setGyro(enabled) {
+      gyroX = gyroY = 0
+      return gyro.setEnabled(enabled)
+    },
+    autoWalkTo(point) {
+      if (!position || paused) return false
+      const target = space.spawn([point.x, point.z], 0)
+      const distance = Math.hypot(point.x - position.x, point.z - position.z)
+      if (!target || distance > 35 || distance < .45 || Math.abs(point.y - target.y) > .5 ||
+          !this.canReach([target.x, target.z])) return false
+      auto = { target, follow: !gyro.enabled, distance, stalled: 0 }
+      invalidate()
+      return true
+    },
     get riding() { return cycling && !interior },
     setPaused(value) {
       paused = value
@@ -352,7 +364,7 @@ export function createWalkingView({
       if (position && !firstPerson()) setZoom(distance)
     },
     get moving() {
-      return keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
+      return !!auto || Math.abs(gyroX) + Math.abs(gyroY) > .001 || keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
     },
     resize(width, height) {
       camera.aspect = width / height
@@ -367,7 +379,9 @@ export function createWalkingView({
     stop() {
       if (!position) return
       input.abort()
+      resetTouch = undefined
       releaseInput()
+      gyro.stop()
       running = paused = cycling = false
       interior = null
       avatar.update(position, avatarHeading, stride, false)
@@ -381,11 +395,20 @@ export function createWalkingView({
     },
     hop() {
       if (paused || (cycling && !interior)) return
+      cancelAuto()
       jump = true
       invalidate()
     },
     update(dt, obstacles) {
       if (paused) { updateCamera(dt); return }
+      if (Math.abs(gyroX) + Math.abs(gyroY) > .001) {
+        const fraction = 1 - Math.exp(-18 * dt)
+        const dx = gyroX * fraction, dy = gyroY * fraction
+        heading += dx * sensitivity
+        pitch = MathUtils.clamp(pitch + dy * sensitivity * (invert ? -1 : 1), -lookLimit, interior ? 1.48 : lookLimit)
+        gyroX -= dx
+        gyroY -= dy
+      }
       let f = forward, s = side
       if (keys.has('KeyW') || keys.has('ArrowUp')) f++
       if (keys.has('KeyS') || keys.has('ArrowDown')) f--
@@ -398,13 +421,28 @@ export function createWalkingView({
       jogTime = sprint && (f || s) && !riding ? Math.min(1.25, jogTime + dt) : 0
       const speed = walkingSpeed(pace, jogTime, riding)
       const distance = speed * dt
-      const [vx, vz] = walkDelta(heading, f, s, speed)
+      let [vx, vz] = walkDelta(heading, f, s, speed)
+      if (auto) {
+        const dx = auto.target.x - position.x, dz = auto.target.z - position.z
+        const gap = Math.hypot(dx, dz)
+        auto.stalled = auto.distance - gap > .009 ? 0 : auto.stalled + dt
+        auto.distance = gap
+        if (gap <= .35 || auto.stalled > .8) {
+          if (gap > .35) onAutoStatus('Path blocked. Choose another spot.')
+          cancelAuto()
+        } else {
+          const guidanceSpeed = Math.min(speed, 2.75 * pace, gap * 3.7)
+          vx = guidanceSpeed * dx / gap
+          vz = guidanceSpeed * dz / gap
+          if (auto.follow) heading += angleDelta(Math.atan2(dx, -dz), heading) * (1 - Math.exp(-7 * dt))
+        }
+      }
       const { x, z } = position
       const count = Math.max(1, Math.ceil(dt / 0.025))
       for (let i = 0; i < count; i++) {
         const step = dt / count
         // Release quickly near corners and smoothly pick up speed when steering.
-        const response = f || s ? 24 : 34
+        const response = f || s || auto ? 24 : 34
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
         space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles)
@@ -426,6 +464,7 @@ export function createWalkingView({
     },
     dispose() {
       this.stop()
+      gyro.stop()
       document.removeEventListener('pointerlockchange', pointerLockChanged)
       avatar?.dispose()
     },
