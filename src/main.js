@@ -139,6 +139,7 @@ $('#app').innerHTML = `<header class="topbar">
   <aside id="sidebar" aria-label="Campus directory"></aside>
   <section class="map-area" aria-label="Interactive campus model">
     <div id="viewport" tabindex="0" aria-label="Campus map. Use arrow keys to rotate or zoom."></div>
+    <div class="map-loading" role="status"><span class="map-loading-spinner" aria-hidden="true"></span>Loading 3D campus…</div>
     <div id="labels"></div>
     <div class="map-top">
       <div class="map-title"><span class="live-dot"></span><b>Phase 1</b><i></i><span>Campus model</span></div>
@@ -1432,23 +1433,30 @@ for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, w
   })
 }
 sidebar()
+const mapLoaded = () => $('.map-loading')?.remove()
 const opts = {
-  onSelect: pick, onCameraChange, onWalkChange, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
+  onSelect: pick, onCameraChange, onWalkChange, onFirstFrame: mapLoaded, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
   onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
 }
-try {
-  scene = createCampusScene($('#viewport'), opts)
-} catch (error) {
-  console.warn('Using the canvas campus renderer', error)
-  $('#viewport').replaceChildren()
-  fallback = true
-  scene = createCampusPlan($('#viewport'), opts)
-  $('[data-action="walk"]').disabled = true
-  $('[data-action="walk"]').title = 'Walk mode requires WebGL 2'
+function startCampus() {
+  try {
+    scene = createCampusScene($('#viewport'), opts)
+  } catch (error) {
+    console.warn('Using the canvas campus renderer', error)
+    $('#viewport').replaceChildren()
+    fallback = true
+    scene = createCampusPlan($('#viewport'), opts)
+    mapLoaded()
+    $('[data-action="walk"]').disabled = true
+    $('[data-action="walk"]').title = 'Walk mode requires WebGL 2'
+    sidebar()
+  }
+  setView('3d')
+  makeLabels()
+  new ResizeObserver(positionLabels).observe($('#viewport'))
+  if (import.meta.env.DEV) $('#walk-debug-toggle').checked = new URLSearchParams(location.search).get('walkDebug') === '1'
+  window.addEventListener('hashchange', openSharedWalk)
+  openSharedWalk()
 }
-setView('3d')
-makeLabels()
-new ResizeObserver(positionLabels).observe($('#viewport'))
-if (import.meta.env.DEV) $('#walk-debug-toggle').checked = new URLSearchParams(location.search).get('walkDebug') === '1'
-window.addEventListener('hashchange', openSharedWalk)
-openSharedWalk()
+// Paint the header and directory before the campus model is built.
+requestAnimationFrame(() => setTimeout(startCampus, 0))

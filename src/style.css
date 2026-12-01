@@ -147,6 +147,35 @@ main {
   position: absolute;
   inset: 0;
 }
+.map-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+.map-loading-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: map-loading-spin .9s linear infinite;
+}
+/* Place labels wait for the map they point at. */
+.map-loading + #labels {
+  visibility: hidden;
+}
+@keyframes map-loading-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-loading-spinner { animation: none; }
+}
 #viewport canvas {
   display: block;
   width: 100%;

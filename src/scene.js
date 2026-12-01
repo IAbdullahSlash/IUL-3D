@@ -74,7 +74,7 @@ function walkEntry(place, points) {
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onAutoStatus=()=>{},onGyroStatus,onWalkChange=()=>{},joystick}={}) {
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onAutoStatus=()=>{},onGyroStatus,onWalkChange=()=>{},onFirstFrame=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   const touchDevice=window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0
   const initialLevel=initialWalkQuality({touch:touchDevice,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency})
@@ -119,7 +119,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const kit=modelKit(world,markDirty)
   const grounds=assembleCampus(kit,world)
   kit.finish()
-  const signage=addCampusSigns(world,places)
+  // Building signs draw dozens of canvas textures. They follow the first frame.
+  let signage={boards:[],dispose(){}}
   const actors=createActors(world,{places,paths})
   actors.setStudentPopulation(graphics().students)
   const walkTargetGroup=new THREE.Group()
@@ -258,7 +259,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   function animate(t){
     frame=requestAnimationFrame(animate)
-    if(document.hidden){previous=t;return}
+    if(document.hidden || !ready){previous=t;return}
     if(walking.active){
       if(replay && renderWalkReplay(t)){previous=t;return}
       if(walkFlight){
@@ -312,6 +313,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       }
       previous=t;dirty=false
       renderer.render(world,walking.camera)
+      if(!shown)firstFrame()
       if(!walking.paused && !reducedMotion.matches && quality.sample(t))reduceGraphics()
       return
     }
@@ -327,6 +329,20 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(!buildingView&&!reducedMotion.matches)actors.update(Math.min(.10,(t-previous)/1000))
     previous=t;dirty=false
     renderer.render(buildingView?.scene || world,camera)
+    if(!shown)firstFrame()
+  }
+  // The first frame skips the shadow pass so the map appears sooner. Signs, then
+  // one shadow pass covering them, follow in the next task.
+  let ready=false, shown=false, followUp=0
+  renderer.shadowMap.needsUpdate=false
+  function firstFrame(){
+    shown=true
+    onFirstFrame()
+    followUp=setTimeout(()=>{
+      signage=addCampusSigns(world,places)
+      renderer.shadowMap.needsUpdate=true
+      dirty=true
+    },0)
   }
   let down=null, pendingGroundPick=0
   const cancelGroundPick=()=>clearTimeout(pendingGroundPick)
@@ -586,6 +602,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
 
   resize();frame=requestAnimationFrame(animate)
+  // Compile shaders off the main thread where the browser supports it.
+  const showMap=()=>{if(!ready){ready=true;dirty=true}}
+  renderer.compileAsync(world,camera).then(showMap,showMap)
   // Development-only camera handle for comparing the model with reference photos.
   if(import.meta.env?.DEV)window.__atlasDebug={world,camera,
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
@@ -718,7 +737,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     },
     setRoute,
     dispose(){
-      cancelAnimationFrame(frame);ro.disconnect()
+      cancelAnimationFrame(frame);ro.disconnect();clearTimeout(followUp)
       cancelGroundPick()
       reducedMotion.removeEventListener('change',markDirty)
       document.removeEventListener('visibilitychange',onVisibility)
