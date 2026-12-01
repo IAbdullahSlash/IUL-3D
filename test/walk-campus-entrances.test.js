@@ -62,7 +62,7 @@ for (const id of ['laundry', 'boys-hostel-south', 'boys-hostel-north']) {
 }
 
 const throughDoors = [
-  ['library', 'Central Library reading court', [[20.6, 30], [20.6, 22], [20.6, 3], [9.5, 3]]],
+  ['library', 'Central Library lobby, portrait gallery and reading room', [[21.75, 30], [21.75, 22], [22.1, 16], [22.1, 1], [19, 1], [9.5, 1]]],
   ['library', 'Central Auditorium seats', [[-3.5, 30], [-3.5, 17.87], [-4.6, 17.87], [-4.6, 10.8]]],
   ['library', 'Examination Cell entrance lobby', [examinationCell.entrance, [examinationCell.x, examinationCell.z - 1.9]]],
   ['opd', 'OPD lobby and atrium', [[-7.6, -25], [-7.6, -16.5], [0, -16.5], [0, -7]]],
