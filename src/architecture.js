@@ -170,7 +170,7 @@ function canteen(k,p) {
     const h=L.dado-.2-i*.28
     if(h<=0)continue
     box(ex+.45+i*.45,h/2,ez,.5,h,3.6,'#b4473d')
-    box(ex+.66+i*.45,h,ez,.08,.03,3.62,'#f2f1ea')
+    box(ex+.66+i*.45,h-.015,ez,.08,.03,3.62,'#f2f1ea')
   }
   for(const sd of [-1,1]){
     k.cylinder(x+ex+.9,.35,z+ez+sd*2.6,.75,.7,.75,'#c0392b')

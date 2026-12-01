@@ -160,6 +160,21 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     return null
   }
 
+  function restore({ x, y, z }) {
+    if (![x, y, z].every(Number.isFinite) || !clear(x, y, z)) return null
+    return { x, y, z, grounded: Math.abs(floorAt(x, z, y + epsilon) - y) <= epsilon, velocity: 0 }
+  }
+
+  function debugNearby(pose) {
+    const solids = new Set()
+    for (const dx of [-5, 0, 5]) for (const dz of [-5, 0, 5])
+      for (const solid of near(pose.x + dx, pose.z + dz))
+        if (solid.mesh?.visible !== false && solid.top > pose.y - .32 && solid.base < pose.y + 2.8) solids.add(solid)
+    return [...solids].sort((a, b) =>
+      Math.hypot((a.x ?? pose.x) - pose.x, (a.z ?? pose.z) - pose.z) -
+      Math.hypot((b.x ?? pose.x) - pose.x, (b.z ?? pose.z) - pose.z)).slice(0, 125)
+  }
+
   function actorContact(actors, from, x, y, z) {
     for (const solid of actors) {
       if (solid.top <= y + epsilon || solid.base >= y + bodyHeight) continue
@@ -173,7 +188,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
   }
 
-  function slide(position, dx, dz, actors) {
+  function slide(position, dx, dz, actors, onContact) {
     const reach = position.y + (position.grounded ? stepHeight : epsilon)
     const contacts = []
     for (let i = 0; i < 4 && Math.hypot(dx, dz) > 1e-6; i++) {
@@ -204,6 +219,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
       position.x += dx * safe
       position.z += dz * safe
       position.y = safeY
+      onContact?.(hit)
       const normal = contactNormal(hit, position.x, position.z)
       if (!normal) return
       contacts.push(normal)
@@ -213,12 +229,12 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
   }
 
-  function advance(position, dx, dz, dt, hop, actors = []) {
+  function advance(position, dx, dz, dt, hop, actors = [], onContact) {
     if (hop && position.grounded) {
       position.velocity = 4
       position.grounded = false
     }
-    if (dx || dz) slide(position, dx, dz, actors)
+    if (dx || dz) slide(position, dx, dz, actors, onContact)
 
     const floor = floorAt(position.x, position.z, position.y + epsilon)
     if (!position.grounded || position.y > floor + epsilon) {
@@ -243,7 +259,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     return true
   }
-  return { spawn, clear, advance, isStepFree }
+  return { spawn, restore, clear, advance, isStepFree, debugNearby }
 }
 
 const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])

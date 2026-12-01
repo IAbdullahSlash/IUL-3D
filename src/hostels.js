@@ -259,10 +259,14 @@ function innerStreet(b, { x0, x1, z0, z1, kerb }, stairs) {
 /** Membrane barrel roof on a low colonnade, with ribs at regular bays. */
 export function buildBarrelHall(b, layout) {
   const [w, d, h] = layout.size
-  const { ribs, eaves } = layout
+  const { ribs, eaves, entryZ, entryWidth } = layout
   b.box(0, 0.15, 0, w + 1, 0.3, d + 1, '#c3beb2')
   for (const side of [-1, 1]) {
-    b.box(side * w / 2, 0.75, 0, 0.3, 1.2, d, '#e6e3da')
+    const parapet = side > 0
+      ? [[-d / 2, entryZ - entryWidth / 2], [entryZ + entryWidth / 2, d / 2]]
+      : [[-d / 2, d / 2]]
+    for (const [start, end] of parapet)
+      b.box(side * w / 2, .75, (start + end) / 2, .3, 1.2, end - start, '#e6e3da')
     for (let i = 0; i <= ribs; i++) {
       const z = -d / 2 + i * d / ribs
       b.box(side * (w / 2 - 0.1), eaves / 2, z, 0.45, eaves, 0.45, '#d9dad5')

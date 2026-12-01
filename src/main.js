@@ -13,6 +13,7 @@ import { createCampusPlan } from './plan.js'
 import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
 import { drawWalkMinimap } from './walk-minimap.js'
 import { defaultWalkHour } from './walk-atmosphere.js'
+import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, saveViewpoints, viewpointLimit } from './walk-viewpoints.js'
 
 const $ = (selector) => document.querySelector(selector)
 const esc = (value) =>
@@ -103,6 +104,10 @@ try {
 } catch {
   saved = new Set()
 }
+let viewpoints = []
+try { viewpoints = getViewpoints(window.localStorage) } catch {}
+const walkRecording = createWalkRecording()
+let walkReplaying = false
 const state = {
   page: 'explore',
   filter: 'All',
@@ -180,6 +185,8 @@ $('#app').innerHTML = `<header class="topbar">
       <p class="walk-touch-hint">Hold to move · Double-tap to walk</p>
       <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><span id="walk-look"></span></div>
     </div>
+    <div class="walk-replay-bar" id="walk-replay-bar" hidden><span>Replaying your walk</span><button data-action="cancel-walk-replay">End replay</button></div>
+    <span id="walk-recording-badge" class="walk-recording-badge" hidden>Recording walk</span>
     <div id="walk-message" role="status" hidden></div>
     <div id="announcer" role="status" class="sr"></div>
   </section>
@@ -211,6 +218,7 @@ $('#app').innerHTML = `<header class="topbar">
       <button class="secondary" data-action="walk-view"><span>First person</span></button>
       <button class="secondary" data-action="walk-cycle" aria-pressed="false" aria-keyshortcuts="B">Cycle mode</button>
       <p id="walk-cycle-status" class="walk-modal-note" hidden>Cycle mode resumes outdoors.</p>
+      <button class="secondary" data-action="walk-spots">${icon('bookmark', 16)} Viewpoints &amp; replay</button>
       <button class="secondary" data-action="walk-exit">Exit Walk mode</button>
     </div>
   </div>
@@ -223,6 +231,7 @@ $('#app').innerHTML = `<header class="topbar">
     <label class="walk-option"><input id="walk-invert-look" type="checkbox"> Invert vertical look</label>
     <label class="walk-option"><input id="walk-comfort" type="checkbox"> Comfort view <small>Narrower field of view and steady camera</small></label>
     <label>Movement speed <select id="walk-pace"><option value="0.75">Leisurely</option><option value="1" selected>Standard</option><option value="1.2">Brisk</option></select></label>
+    ${import.meta.env.DEV ? '<label class="walk-option"><input id="walk-debug-toggle" type="checkbox"> Show collision boxes</label>' : ''}
     <div class="walk-gyro-settings">
       <label class="walk-option"><input id="walk-gyro" type="checkbox" aria-describedby="walk-gyro-status"> Tilt to look</label>
       <p id="walk-gyro-status" role="status" class="walk-modal-note" hidden></p>
@@ -234,6 +243,23 @@ $('#app').innerHTML = `<header class="topbar">
       <label class="walk-option"><input id="walk-sound" type="checkbox"> Campus sounds <small>Ambience, crowds and footsteps</small></label>
       <p id="walk-sound-status" class="walk-modal-note" role="status" hidden></p>
     </fieldset>
+  </div>
+</dialog>
+<dialog id="walk-spots-dialog" aria-labelledby="walk-spots-title">
+  <div class="modal-body">
+    <div class="modal-head"><h2 id="walk-spots-title">Viewpoints &amp; replay</h2><button class="icon-btn" data-action="close-walk-spots" aria-label="Close viewpoints">${icon('x')}</button></div>
+    <button class="secondary" data-action="share-walk-spot">Share this spot</button>
+    <input id="walk-share-link" class="walk-share-link" aria-label="Walk spot link" readonly hidden>
+    <form id="walk-viewpoint-form" class="walk-viewpoint-form">
+      <label for="walk-viewpoint-name">Viewpoint name</label>
+      <div><input id="walk-viewpoint-name" placeholder="e.g. OPD entrance" maxlength="60" required><button class="primary" type="submit">Save</button></div>
+    </form>
+    <div id="walk-saved-viewpoints" class="walk-viewpoint-list" aria-label="Saved viewpoints"></div>
+    <div class="walk-spot-actions">
+      <button class="secondary" data-action="record-walk">Start recording</button>
+      <button class="secondary" data-action="replay-walk" disabled>Replay last walk</button>
+    </div>
+    <p id="walk-spots-status" class="walk-modal-note" role="status"></p>
   </div>
 </dialog>
 <dialog id="walk-landmark-dialog" aria-labelledby="walk-landmark-title">
@@ -251,6 +277,7 @@ const walkSettingsDialog = $('#walk-settings-dialog')
 const walkPauseDialog = $('#walk-pause-dialog')
 const walkJumpDialog = $('#walk-jump-dialog')
 const walkLandmarkDialog = $('#walk-landmark-dialog')
+const walkSpotsDialog = $('#walk-spots-dialog')
 const firstDayTour = ['library', 'cafeteria', 'block-d']
 
 function titleBar(kicker, title, subtitle) {
@@ -321,9 +348,9 @@ function results() {
     matches.length + matchingUnits.length,
   ).padStart(2, '0')
   const rows = matches.map(row).join('') + matchingUnits.map(unitRow).join('')
-  $('#results').innerHTML =
-    rows ||
-    `<div class="empty">${icon(state.page === 'saved' ? 'bookmark' : 'search', 26)}<strong>${state.page === 'saved' && !saved.size ? 'No saved places yet' : 'No matches'}</strong><p>${state.page === 'saved' && !saved.size ? 'Open a place and use its bookmark to keep it here.' : 'Try a building, department or office name.'}</p></div>`
+  const spots = state.page === 'saved' && !fallback && viewpoints.length ? viewpointRows(q) : ''
+  $('#results').innerHTML = spots + (rows || (!spots ?
+    `<div class="empty">${icon(state.page === 'saved' ? 'bookmark' : 'search', 26)}<strong>${state.page === 'saved' && !saved.size ? 'No saved places yet' : 'No matches'}</strong><p>${state.page === 'saved' && !saved.size ? 'Open a place and use its bookmark to keep it here.' : 'Try a building, department or office name.'}</p></div>` : ''))
 }
 function footer() {
   return `<div class="side-foot">${state.page === 'explore' ? `<button class="directory-link" data-page="units">${icon('building-2', 16)} Departments &amp; offices ${icon('chevron-right', 15)}</button>` : ''}<button class="primary" data-page="route">${icon('route', 18)}<span>Plan a route</span>${icon('arrow-right', 17)}</button></div>`
@@ -585,9 +612,10 @@ function showWalkMessage(text) {
 function startWalking(options, label = 'Gate 1') {
   if (!scene?.startWalk) return false
   if (!scene.startWalk(options)) {
-    showWalkMessage(options?.point ? 'Choose a nearby path or open area to start walking.' : 'Could not start walking here. Choose another starting point.')
+    showWalkMessage(options?.view ? 'This viewpoint is blocked or outside the campus model.' : options?.point ? 'Choose a nearby path or open area to start walking.' : 'Could not start walking here. Choose another starting point.')
     return false
   }
+  stopWalkRecording()
   clearTimeout(walkMessageTimer)
   $('#walk-message').hidden = true
   if (!state.walking) returnFocus = document.activeElement
@@ -694,6 +722,10 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
   return true
 }
 function refreshWalkHud(pose, time, force = false) {
+  if (state.walking && pose && !walkJumping && walkRecording.active) {
+    walkRecording.append(pose)
+    if (!walkRecording.active) $('#walk-recording-badge').hidden = true
+  }
   if (!state.walking || !pose || (!force && time - lastWalkUpdate < 125)) return
   lastWalkUpdate = time
   drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded)
@@ -801,12 +833,103 @@ function openWalkJump() {
   walkJumpDialog.showModal()
   $('#walk-jump-destination').focus()
 }
+function viewpointRows(query = '') {
+  const rows = viewpoints.map(({ name }, index) => {
+    if (query && !searchText(name).includes(query)) return ''
+    return `<div class="walk-viewpoint-row"><button class="secondary" data-action="open-viewpoint" data-viewpoint="${index}">${esc(name)}</button><button class="icon-btn" data-action="remove-viewpoint" data-viewpoint="${index}" aria-label="${esc('Remove ' + name)}">${icon('x', 16)}</button></div>`
+  }).join('')
+  return rows ? `<section class="walk-viewpoint-list" aria-label="Saved viewpoints"><h3>Saved viewpoints</h3>${rows}</section>` : ''
+}
+function refreshWalkSpots() {
+  $('#walk-saved-viewpoints').innerHTML = viewpointRows()
+  $('[data-action="record-walk"]').textContent = walkRecording.active ? 'Stop recording' : 'Start recording'
+  $('[data-action="replay-walk"]').disabled = !walkRecording.latest || walkRecording.active
+  $('#walk-recording-badge').hidden = !state.walking || !walkRecording.active
+}
+function stopWalkRecording() {
+  const saved = walkRecording.stop()
+  refreshWalkSpots()
+  return saved
+}
+function openWalkSpots() {
+  walkPauseDialog.close()
+  scene.walking.setPaused(true)
+  $('#walk-share-link').hidden = true
+  $('#walk-spots-status').textContent = ''
+  $('#walk-viewpoint-name').value = ''
+  refreshWalkSpots()
+  walkSpotsDialog.showModal()
+}
+function changeViewpoints(next) {
+  let persisted = false
+  try { persisted = saveViewpoints(window.localStorage, next) } catch {}
+  if (!persisted) {
+    if (walkSpotsDialog.open) $('#walk-spots-status').textContent = 'Could not update saved viewpoints in this browser.'
+    else showWalkMessage('Could not update saved viewpoints in this browser.')
+    return false
+  }
+  viewpoints = next
+  refreshWalkSpots()
+  if (state.page === 'saved' && $('#results')) results()
+  return true
+}
+async function shareWalkSpot() {
+  const encoded = encodeWalkView(scene.walking.snapshot)
+  if (!encoded) return
+  const url = new URL(location.href)
+  url.hash = new URLSearchParams({ walk: encoded }).toString()
+  const field = $('#walk-share-link')
+  field.value = url.href
+  field.hidden = false
+  const status = $('#walk-spots-status')
+  try {
+    await navigator.clipboard.writeText(url.href)
+    status.textContent = url.protocol === 'file:' ? 'Copied an offline link for this file.' : 'Walk spot link copied.'
+  } catch {
+    field.focus()
+    field.select()
+    status.textContent = 'Select and copy the walk spot link.'
+  }
+}
+function startWalkReplay() {
+  const finished = () => {
+    walkReplaying = false
+    $('#walk-replay-bar').hidden = true
+    $('#walk-hud').inert = false
+    if (state.walking) $('#viewport').focus({ preventScroll: true })
+  }
+  if (!scene.startWalkReplay(walkRecording.latest, finished)) return
+  walkReplaying = true
+  $('#walk-hud').inert = true
+  walkSpotsDialog.close()
+  $('#walk-replay-bar').hidden = false
+  $('[data-action="cancel-walk-replay"]').focus()
+}
+function openSharedWalk() {
+  const hash = new URLSearchParams(location.hash.slice(1))
+  if (!hash.has('walk')) return
+  const view = decodeWalkView(hash.get('walk'))
+  if (!view) {
+    showWalkMessage('This walk spot link is invalid.')
+    return
+  }
+  if (!scene?.startWalk) {
+    showWalkMessage('Opening a walk spot requires WebGL 2.')
+    return
+  }
+  if (walkReplaying) scene.stopWalkReplay()
+  if (startWalking({ view }, 'Shared viewpoint')) {
+    document.querySelector('dialog[open]')?.close()
+    closeDrawer()
+  }
+}
 function jumpWalking() {
   const id = $('#walk-jump-destination').value
   if (!id || walkJumping) return
   const name = byId(id).shortName
   const destination = walkNav?.to
   const tour = activeTour, stairsFree = walkNav?.stairsFree
+  stopWalkRecording()
   walkJumping = true
   $('#walk-hud').inert = true
   $('#walk-message').textContent = `Traveling to ${name}…`
@@ -834,10 +957,12 @@ function jumpWalking() {
 function stopWalking(restoreFocus = true) {
   if (!state.walking) return
   state.walking = false
+  stopWalkRecording()
   walkJumping = false
   wasInterior = null
   $('#walk-hud').inert = false
   if (walkPauseDialog.open) walkPauseDialog.close()
+  if (walkSpotsDialog.open) walkSpotsDialog.close()
   $('#app').classList.remove('walking')
   $('.map-area').classList.remove('walk-locked')
   $('#walk-hud').hidden = true
@@ -1017,6 +1142,7 @@ document.addEventListener('click', (ev) => {
       break
     case 'walk-recover':
       if (scene.walking.recover(walkNav?.safe)) {
+        stopWalkRecording()
         showWalkMessage(walkNav ? 'Returned to the path.' : 'Returned to your walk starting point.')
         $('#viewport').focus({ preventScroll: true })
         refreshWalkHud(scene.walking.pose, performance.now(), true)
@@ -1067,6 +1193,41 @@ document.addEventListener('click', (ev) => {
       break
     case 'walk-cycle':
       scene.walking.toggleCycle()
+      break
+    case 'walk-spots':
+      openWalkSpots()
+      break
+    case 'close-walk-spots':
+      walkSpotsDialog.close()
+      break
+    case 'share-walk-spot':
+      shareWalkSpot()
+      break
+    case 'open-viewpoint': {
+      const spot = viewpoints[Number(target.dataset.viewpoint)]
+      if (spot && startWalking({ view: spot.view }, spot.name)) {
+        if (walkSpotsDialog.open) walkSpotsDialog.close()
+        closeDrawer()
+      } else if (spot && walkSpotsDialog.open) $('#walk-spots-status').textContent = 'This viewpoint is blocked.'
+      break
+    }
+    case 'remove-viewpoint':
+      changeViewpoints(viewpoints.filter((record, index) => index !== Number(target.dataset.viewpoint)))
+      break
+    case 'record-walk':
+      if (walkRecording.active) {
+        $('#walk-spots-status').textContent = stopWalkRecording() ? 'Walk ready to replay.' : 'Walk at least 2 m to record a replay.'
+      } else if (scene.walking.snapshot) {
+        walkRecording.start(scene.walking.snapshot)
+        refreshWalkSpots()
+        walkSpotsDialog.close()
+      }
+      break
+    case 'replay-walk':
+      startWalkReplay()
+      break
+    case 'cancel-walk-replay':
+      scene.stopWalkReplay()
       break
     case 'walk-exit':
       stopWalking()
@@ -1131,6 +1292,20 @@ document.addEventListener('click', (ev) => {
       break
   }
 })
+$('#walk-viewpoint-form').addEventListener('submit', ev => {
+  ev.preventDefault()
+  const name = $('#walk-viewpoint-name').value.trim()
+  const view = scene.walking.snapshot
+  if (!name || !encodeWalkView(view)) return
+  if (viewpoints.length >= viewpointLimit) {
+    $('#walk-spots-status').textContent = 'Remove a saved viewpoint to make room for another.'
+    return
+  }
+  if (changeViewpoints([{ name, view }, ...viewpoints])) {
+    $('#walk-viewpoint-name').value = ''
+    $('#walk-spots-status').textContent = 'Viewpoint saved.'
+  }
+})
 document.addEventListener('change', (ev) => {
   if (ev.target.id === 'walk-stairs-free' || ev.target.id === 'planner-stairs-free') state.stairsFree = ev.target.checked
   if (ev.target.id === 'planner-stairs-free') {
@@ -1161,7 +1336,8 @@ document.addEventListener('change', (ev) => {
   }
 })
 document.addEventListener('input', async (ev) => {
-  if (ev.target.id === 'walk-gyro') {
+  if (ev.target.id === 'walk-debug-toggle') scene.setWalkDebug(ev.target.checked)
+  else if (ev.target.id === 'walk-gyro') {
     const enabled = ev.target.checked
     const accepted = await scene.walking.setGyro(enabled)
     if (enabled && !accepted) ev.target.checked = false
@@ -1187,6 +1363,10 @@ document.addEventListener('input', async (ev) => {
   }
 })
 document.addEventListener('keydown', (ev) => {
+  if (walkReplaying) {
+    if (ev.key === 'Escape') { ev.preventDefault(); scene.stopWalkReplay() }
+    return
+  }
   if (document.querySelector('dialog[open]') || walkJumping) return
   if (ev.key === 'Escape') {
     if (state.walking) {
@@ -1230,10 +1410,11 @@ document.addEventListener('keydown', (ev) => {
 $('#about').addEventListener('click', (e) => {
   if (e.target === $('#about')) $('#about').close()
 })
-for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog]) {
+for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog, walkSpotsDialog]) {
   dialog.addEventListener('close', () => {
-    if (state.walking && dialog === walkPauseDialog) scene.walking.setPaused(false)
-    if (state.walking && !walkJumping) $('#viewport').focus({ preventScroll: true })
+    if (!state.walking || walkJumping || walkReplaying || document.querySelector('dialog[open]')) return
+    if (dialog === walkPauseDialog || dialog === walkSpotsDialog) scene.walking.setPaused(false)
+    $('#viewport').focus({ preventScroll: true })
   })
 }
 sidebar()
@@ -1254,3 +1435,6 @@ try {
 setView('3d')
 makeLabels()
 new ResizeObserver(positionLabels).observe($('#viewport'))
+if (import.meta.env.DEV) $('#walk-debug-toggle').checked = new URLSearchParams(location.search).get('walkDebug') === '1'
+window.addEventListener('hashchange', openSharedWalk)
+openSharedWalk()

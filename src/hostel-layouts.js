@@ -84,5 +84,5 @@ export const girlsOldHostel = {
 // continuous membrane roof; its use is not documented in the sources consulted.
 export const barrelHall = {
   center: [221.5, -140.3], yaw: -0.431, size: [30, 63.1, 10],
-  ribs: 11, eaves: 3.2,
+  ribs: 11, eaves: 3.2, entryZ: 4, entryWidth: 2.6,
 }

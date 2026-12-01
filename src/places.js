@@ -168,7 +168,7 @@ const entranceOffsets = {
   opd: outpatientLayout.entrance,
   'admin-block': adminLayout.entrance,
   gym: [0, 6.35],
-  'barrel-hall': [barrelHall.size[0] / 2 + 1, 4],
+  'barrel-hall': [barrelHall.size[0] / 2 + 1, barrelHall.entryZ],
   'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
   'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
 };

@@ -100,6 +100,56 @@ export function copyInstances(mesh, indices, material = mesh.material) {
   return subset
 }
 
+/** Shared instance transforms for rendering and headless collision tests. */
+export function modelParts() {
+  const transform = new THREE.Object3D()
+  const batches = new Map()
+  const lightFixtures = []
+  let placeTransform = null
+  let owner = null
+  let layer = 'terrain'
+  let walkCover = null
+  function part(shape, x, y, z, w, h, d, color, yaw = 0, pitch = 0, roll = 0) {
+    if (w <= 0 || h <= 0 || d <= 0) return
+    const key = layer + '/' + shape + (walkCover ? '/' + walkCover : '')
+    if (!batches.has(key)) batches.set(key, {layer, shape, walkCover, instances: []})
+    if(placeTransform){
+      const p=placeTransform,a=p.rotation||0,dx=x-p.x,dz=z-p.z
+      x=p.x+Math.cos(a)*dx+Math.sin(a)*dz
+      z=p.z-Math.sin(a)*dx+Math.cos(a)*dz
+      yaw+=a
+    }
+    transform.position.set(x, y, z)
+    transform.rotation.set(pitch, yaw, roll, 'YXZ')
+    transform.scale.set(w, h, d)
+    transform.updateMatrix()
+    batches.get(key).instances.push([transform.matrix.clone(), color, owner])
+  }
+  function light(x, y, z, kind) {
+    if (placeTransform) {
+      const p = placeTransform, dx = x - p.x, dz = z - p.z
+      const c = Math.cos(p.rotation), s = Math.sin(p.rotation)
+      x = p.x + c * dx + s * dz
+      z = p.z - s * dx + c * dz
+    }
+    lightFixtures.push({ x, y, z, kind })
+  }
+  const box = (...args) => part('box', ...args)
+  const cylinder = (...args) => part('cylinder', ...args)
+  function strip(ax, az, bx, bz, width, top, color, height = .08) {
+    const dx = bx - ax, dz = bz - az
+    box((ax + bx) / 2, top - height / 2, (az + bz) / 2, width, height, Math.hypot(dx,dz), color, Math.atan2(dx,dz))
+  }
+  function oval(x,z,rx,rz,width,top,color,start=0,end=Math.PI*2,steps=64) {
+    for(let i=0;i<steps;i++) {
+      const a=start+(end-start)*i/steps,b=start+(end-start)*(i+1)/steps
+      strip(x+Math.cos(a)*rx,z+Math.sin(a)*rz,x+Math.cos(b)*rx,z+Math.sin(b)*rz,width,top,color)
+    }
+  }
+  return {box,part,cylinder,strip,oval,light,lightFixtures,batches,
+    transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value}}
+}
+
 // Share the geometry of repeated façade panels, trees and street furniture.
 export function modelKit(scene, onTextureLoad) {
   // A solid spandrel around a pointed opening, open along its bottom edge.
@@ -168,52 +218,10 @@ export function modelKit(scene, onTextureLoad) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `vec4 masonryTex = texture2D(map, vMapUv);
       diffuseColor.rgb *= mix(vec3(1.0), masonryTex.rgb * 1.5, 0.52);`)
   }
-  const transform = new THREE.Object3D()
-  const batches = new Map()
+  const parts = modelParts()
+  const { batches, ...operations } = parts
   const meshes = []
   const ownerMeshes = []
-  const lightFixtures = []
-  let placeTransform = null
-  let owner = null
-  let layer = 'terrain'
-  let walkCover = null
-  function part(shape, x, y, z, w, h, d, color, yaw = 0, pitch = 0, roll = 0) {
-    if (w <= 0 || h <= 0 || d <= 0) return
-    const key = layer + '/' + shape + (walkCover ? '/' + walkCover : '')
-    if (!batches.has(key)) batches.set(key, {layer, shape, walkCover, instances: []})
-    if(placeTransform){
-      const p=placeTransform,a=p.rotation||0,dx=x-p.x,dz=z-p.z
-      x=p.x+Math.cos(a)*dx+Math.sin(a)*dz
-      z=p.z-Math.sin(a)*dx+Math.cos(a)*dz
-      yaw+=a
-    }
-    transform.position.set(x, y, z)
-    transform.rotation.set(pitch, yaw, roll, 'YXZ')
-    transform.scale.set(w, h, d)
-    transform.updateMatrix()
-    batches.get(key).instances.push([transform.matrix.clone(), color, owner])
-  }
-  function light(x, y, z, kind) {
-    if (placeTransform) {
-      const p = placeTransform, dx = x - p.x, dz = z - p.z
-      const c = Math.cos(p.rotation), s = Math.sin(p.rotation)
-      x = p.x + c * dx + s * dz
-      z = p.z - s * dx + c * dz
-    }
-    lightFixtures.push({ x, y, z, kind })
-  }
-  const box = (...args) => part('box', ...args)
-  const cylinder = (...args) => part('cylinder', ...args)
-  function strip(ax, az, bx, bz, width, top, color, height = .08) {
-    const dx = bx - ax, dz = bz - az
-    box((ax + bx) / 2, top - height / 2, (az + bz) / 2, width, height, Math.hypot(dx,dz), color, Math.atan2(dx,dz))
-  }
-  function oval(x,z,rx,rz,width,top,color,start=0,end=Math.PI*2,steps=64) {
-    for(let i=0;i<steps;i++) {
-      const a=start+(end-start)*i/steps,b=start+(end-start)*(i+1)/steps
-      strip(x+Math.cos(a)*rx,z+Math.sin(a)*rz,x+Math.cos(b)*rx,z+Math.sin(b)*rz,width,top,color)
-    }
-  }
   function finish() {
     const tint = new THREE.Color()
     for (const {layer,shape,walkCover,instances} of batches.values()) {
@@ -244,8 +252,7 @@ export function modelKit(scene, onTextureLoad) {
     panelMaterial.dispose(); panelMap.dispose(); leafMaterial.dispose()
     concreteMaterial.dispose(); concreteMap.dispose()
   }
-  return {box,part,cylinder,strip,oval,finish,meshes,ownerMeshes,light,lightFixtures,dispose,
-    transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value}}
+  return {...operations,finish,meshes,ownerMeshes,dispose}
 }
 
 export function randomSequence(seed) {

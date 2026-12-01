@@ -1585,3 +1585,89 @@ dialog::backdrop {
   margin: -6px 0 8px 26px;
   color: #51685e;
 }
+
+.walk-viewpoint-form {
+  margin: 15px 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.walk-viewpoint-form > div,
+.walk-viewpoint-row,
+.walk-spot-actions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.walk-viewpoint-form input,
+.walk-share-link {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #c6d4cb;
+  border-radius: 6px;
+  padding: 9px;
+  color: #19382e;
+}
+.walk-viewpoint-form .primary {
+  width: auto;
+  margin: 0;
+}
+.walk-share-link {
+  margin-top: 8px;
+}
+.walk-viewpoint-list {
+  display: grid;
+  gap: 6px;
+}
+.walk-viewpoint-list h3 {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+#results .walk-viewpoint-list {
+  margin: 5px 10px 12px;
+}
+.walk-viewpoint-row .secondary {
+  min-width: 0;
+  margin: 0;
+  justify-content: start;
+  overflow-wrap: anywhere;
+}
+.walk-spot-actions {
+  margin-top: 12px;
+}
+.walk-spot-actions .secondary {
+  margin: 0;
+  font-size: 12px;
+}
+.walk-replay-bar,
+.walk-recording-badge {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1e352c;
+  color: #f1f7f1;
+  border: 1px solid #d3e8da66;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.walk-recording-badge {
+  pointer-events: none;
+  bottom: 104px;
+}
+.walk-replay-bar {
+  bottom: 92px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 22px);
+}
+.walk-replay-bar button {
+  border-radius: 4px;
+  padding: 8px;
+  background: #d4ebdb;
+  color: #1e352c;
+}

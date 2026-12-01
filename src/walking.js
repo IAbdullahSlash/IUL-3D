@@ -4,6 +4,7 @@ import { walkInteriorAt, walkingSpeed } from './walk-travel.js'
 import { easeWalkHeight, walkBob } from './walk-motion.js'
 import { bindWalkTouch } from './walk-touch.js'
 import { createWalkGyro, angleDelta } from './walk-gyro.js'
+import { validWalkView } from './walk-viewpoints.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
@@ -252,12 +253,13 @@ export function createWalkingView({
     camera.updateProjectionMatrix()
   }
 
+  // The scene builds this index once. Every start, jump, route and debug view reuses it.
+  const getSpace = () => space ??= createSpace()
   function findSpawn(point, searchRadius) {
-    space ??= createSpace()
-    return space.spawn(point, searchRadius)
+    return getSpace().spawn(point, searchRadius)
   }
 
-  function placeWalker(start, yaw) {
+  function placeWalker(start, yaw, view) {
     if (position) releaseInput()
     else {
       zoom = cameraDistance
@@ -269,7 +271,8 @@ export function createWalkingView({
     motionX = motionZ = jogTime = 0
     heading = yaw
     avatarHeading = Math.PI - yaw
-    pitch = -0.105
+    pitch = view?.pitch ?? -.105
+    if (view) zoom = view.zoom
     armFraction = 1
     stride = { phase: 0, amount: 0 }
     avatar ??= createAvatar()
@@ -280,6 +283,21 @@ export function createWalkingView({
 
   return {
     camera,findSpawn,placeWalker,
+    get snapshot() { return position ? { x: position.x, y: position.y, z: position.z, heading, pitch, zoom } : null },
+    startView(view) {
+      if (!validWalkView(view)) return false
+      const spawn = getSpace().restore(view)
+      if (!spawn) return false
+      placeWalker(spawn, view.heading, view)
+      return true
+    },
+    replayHeight(pose, desired) {
+      if (!space.clear(pose.x, pose.y + 1.37, pose.z, .16, .24)) return 1.35
+      let height = 1.62
+      while (height + .25 <= desired && space.clear(pose.x, pose.y + height, pose.z, .17, .26)) height += .25
+      return height
+    },
+    debugNearby(pose) { return space?.debugNearby(pose) ?? [] },
     get interior() { return interior },
     get paused() { return paused },
     get autoTarget() { return auto?.target },
@@ -317,12 +335,11 @@ export function createWalkingView({
       })
     },
     isStepFree(a, b, usePlayerHeight = false) {
-      space ??= createSpace()
-      return space.isStepFree(a, b, usePlayerHeight ? position?.y : undefined)
+      return getSpace().isStepFree(a, b, usePlayerHeight ? position?.y : undefined)
     },
     groundHeight(point) { return space?.spawn(point, 0)?.y },
     stepFreeEdge(a, b) {
-      space ??= createSpace()
+      getSpace()
       const key = [a.join(','), b.join(',')].sort().join('/')
       if (!accessibleEdges.has(key)) accessibleEdges.set(key, space.isStepFree(a, b) && space.isStepFree(b, a))
       return accessibleEdges.get(key)
@@ -399,7 +416,7 @@ export function createWalkingView({
       jump = true
       invalidate()
     },
-    update(dt, obstacles) {
+    update(dt, obstacles, onContact) {
       if (paused) { updateCamera(dt); return }
       if (Math.abs(gyroX) + Math.abs(gyroY) > .001) {
         const fraction = 1 - Math.exp(-18 * dt)
@@ -445,7 +462,7 @@ export function createWalkingView({
         const response = f || s || auto ? 24 : 34
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
-        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles)
+        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, onContact)
       }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)
