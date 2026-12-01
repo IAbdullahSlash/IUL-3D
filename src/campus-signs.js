@@ -11,6 +11,7 @@ import { adminLayout } from './admin-block.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { examinationCell, libraryLayout } from './library-layout.js'
 import { sportsBoard, trussHall } from './site-details.js'
+import { directorySign, foodLeCafe, lawnKiosks, sportsGantry } from './campus-amenities.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
@@ -245,6 +246,27 @@ export function addCampusSigns(world, places) {
     board('ground', 'INTEGRAL UNIVERSITY SPORTS ACADEMY', x, 2.86, sportsBoard.z, 2.0, 0.14, '#ffffff', '#1f2f63', -Math.PI / 2)
     ;['CRICKET', 'FOOTBALL', 'ATHLETICS', 'VOLLEYBALL', 'BASKETBALL', 'LAWN TENNIS'].forEach((game, i) =>
       board('ground', game, x, 2.62 - i * 0.27, sportsBoard.z, 2.0, 0.23, '#ffffff', '#24398a', -Math.PI / 2))
+  }
+  {
+    // Kiosks, gantry and directory sign from the 2026 reels (see campus-amenities.js).
+    // These boards are placed in world metres.
+    byId.set('__world', { x: 0, z: 0, rotation: 0 })
+    const at = (x, z, yaw, u, v) => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v]
+    const worldBoard = (id, text, [x, z], y, width, height, ink, background, yaw) =>
+      board(id, text, x, y, z, width, height, ink, background, yaw, '__world')
+    {
+      const { x, z, yaw, length, plinth } = foodLeCafe
+      worldBoard('cafeteria', 'Food Le Cafe', at(x, z, yaw, length / 2 + 0.07, 0), plinth + 2.72, 3.4, 0.6, '#c8202f', '#f7f4ec', yaw + Math.PI / 2)
+    }
+    const yuba = lawnKiosks.stalls.find((stall) => stall.kind === 'yuba')
+    worldBoard('garden', 'YUBA COFFEE', at(yuba.x, yuba.z, yuba.yaw, 0, 1.0), 2.93, 2.4, 0.5, '#5a2d12', '#f39a1e', yuba.yaw)
+    const { u, v, span, height } = sportsGantry
+    board('ground', 'UNIVERSITY SPORTS ACADEMY', u - 0.27, height + 0.45, v, span * 0.92, 0.5, '#1f2f63', '#f6f6f1', -Math.PI / 2)
+    board('ground', 'INTEGRAL UNIVERSITY', u + 0.27, height + 0.45, v, span * 0.7, 0.5, '#1f2f63', '#f6f6f1', Math.PI / 2)
+    const { x, z, yaw, rows } = directorySign
+    worldBoard('gate', 'INTEGRAL UNIVERSITY', at(x, z, yaw, 0, 0.03), 3.66, 1.2, 0.2, '#ffffff', '#2b2b78', yaw)
+    rows.forEach((row, i) =>
+      worldBoard('gate', row, at(x, z, yaw, 0, 0.03), 3.33 - i * 0.31, 1.2, 0.24, '#ffffff', '#3a3a8c', yaw))
   }
   {
     // OPD signs from the 2024 campus tour: a green bilingual board over the

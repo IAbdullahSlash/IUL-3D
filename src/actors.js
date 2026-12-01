@@ -4,12 +4,14 @@ import { blockDParkedBikes } from './block-d-layout.js';
 import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
 import { frontageLine, parkingBayLine } from './site-details.js';
 import { actorFootprint, steerPastWalker } from './walk-traffic.js';
+import { busBay } from './campus-amenities.js';
 
 const GROUND = 0.24;
 // Walk-mode footprints: a radius plus the straight half-length along the heading.
 const BIKE_SIZE = { radius: .33, halfLength: .75 };
 const CAR_SIZE = { radius: .9, halfLength: 1.22 };
 const AMBULANCE_SIZE = { radius: 1.08, halfLength: 1.37 };
+const BUS_SIZE = { radius: 1.23, halfLength: 2.88 };
 const BROAD_COLORS = [0xc28053, 0x417a84, 0xac5a58, 0xd6ae62, 0x586683, 0x769578, 0x8d7091, 0xe2d1b2];
 const SKIN = [0xbc8561, 0x986349, 0xce976e, 0x86593f];
 const PAINT = [0xe6dfce, 0xc55d4a, 0x829da3, 0xece8d9, 0xafb4a8, 0x4b6774, 0xc5a668];
@@ -414,6 +416,9 @@ export function createActors(scene, { paths, places }) {
       if (i % 6 !== 4) parkAtBuilding(hospital, [x, z], yaw, vehicle('car', i + 5), CAR_SIZE);
     });
   }
+  // Yellow university buses wait beside Gate 3 (see campus-amenities.js).
+  busBay.slots.forEach(({ position: [x, z], yaw }, i) =>
+    vehicles.push(Object.assign(stopped(vehicle('bus', i), x, z, yaw), BUS_SIZE)));
   // The official aerial of the Gate 1 frontage shows rows of motorbikes, cars and
   // autos parked between Kursi Road and the railing on both sides of the gate.
   {

@@ -4,6 +4,7 @@ import { Matrix4, Scene } from 'three'
 import { createActors } from '../src/actors.js'
 import { places } from '../src/places.js'
 import { hospitalParking } from '../src/clinical-layouts.js'
+import { busBay } from '../src/campus-amenities.js'
 
 function wheelMatrices(traffic) {
   const wheels = traffic.children.find(mesh => mesh.geometry.type === 'CylinderGeometry')
@@ -53,5 +54,15 @@ test('parked cars block the walker in walk mode', () => {
   const pose = { x: hospital.x + c * x + s * z, y: 0.24, z: hospital.z - s * x + c * z }
   const car = actors.obstaclesNear(pose).find(shape => shape.radius >= 0.9)
   assert.ok(car, 'a car-sized footprint is near the hospital forecourt bay')
+  actors.dispose()
+})
+
+test('university buses wait beside Gate 3 and block the walker', () => {
+  const scene = new Scene()
+  const actors = createActors(scene, { paths: [], places })
+  for (const { position: [x, z] } of busBay.slots) {
+    const bus = actors.obstaclesNear({ x, y: 0.24, z }).find((shape) => shape.radius > 1.2)
+    assert.ok(bus, `a bus footprint stands at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+  }
   actors.dispose()
 })

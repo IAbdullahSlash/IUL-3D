@@ -109,8 +109,11 @@ export function modelParts() {
   let owner = null
   let layer = 'terrain'
   let walkCover = null
+  let keepClear = null
   function part(shape, x, y, z, w, h, d, color, yaw = 0, pitch = 0, roll = 0) {
     if (w <= 0 || h <= 0 || d <= 0) return
+    // Drops generated trees and street furniture without changing their random sequence.
+    if (keepClear && (layer === 'trees' || layer === 'furniture') && !placeTransform && keepClear(x, z)) return
     const key = layer + '/' + shape + (walkCover ? '/' + walkCover : '')
     if (!batches.has(key)) batches.set(key, {layer, shape, walkCover, instances: []})
     if(placeTransform){
@@ -147,7 +150,7 @@ export function modelParts() {
     }
   }
   return {box,part,cylinder,strip,oval,light,lightFixtures,batches,
-    transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value}}
+    transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value},keepClear(value){keepClear=value}}
 }
 
 // Share the geometry of repeated façade panels, trees and street furniture.

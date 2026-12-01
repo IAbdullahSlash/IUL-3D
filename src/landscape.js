@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { foodLeCafe } from './campus-amenities.js'
 import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY, siteOutline } from './campus-site.js'
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import { hostelLawn } from './hostel-layouts.js'
@@ -189,6 +190,8 @@ function contextBuildings(k,scene,places,roads,isCampus=()=>false) {
   for(const b of campusFootprints) {
     const ring=b.ring
     if(b.id===gateShelterFootprint){tiledShelter(k,ring);polygons.push(ring);continue}
+    // Food Le Cafe is modeled with the campus amenities.
+    if(b.id===foodLeCafe.footprint){polygons.push(ring);solidFootprints.push(ring);continue}
     const x=ring.reduce((n,p)=>n+p[0],0)/ring.length, z=ring.reduce((n,p)=>n+p[1],0)/ring.length
     if(namedFootprints.some(poly=>insidePolygon(x,z,poly)))continue
     if(places.some(p=>nearPlace(x,z,p,3)||ring.some(pt=>nearPlace(...pt,p,1.6))))continue
