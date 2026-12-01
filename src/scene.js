@@ -342,6 +342,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       signage=addCampusSigns(world,places)
       renderer.shadowMap.needsUpdate=true
       dirty=true
+      // Lets `npm run export:model` wait until the model is complete.
+      if(import.meta.env?.DEV&&window.__atlasDebug)window.__atlasDebug.complete=true
     },0)
   }
   let down=null, pendingGroundPick=0

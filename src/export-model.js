@@ -4,7 +4,7 @@ import { places } from './places.js'
 import { copyInstances } from './model-kit.js'
 
 /** Freeze a portable snapshot. Each named landmark can be selected independently in a 3D editor. */
-export async function exportCampusModel(world) {
+export async function exportCampusModel(world, { sourceHash } = {}) {
   const result = new THREE.Scene()
   result.name = 'Integral University Phase 1'
   result.userData = {
@@ -14,6 +14,8 @@ export async function exportCampusModel(world) {
       'Overture Maps Foundation, © OpenStreetMap contributors, Google Open Buildings and Microsoft ML Building Footprints. Geographic database: ODbL 1.0. Google Open Buildings and 2.5D height estimates: CC BY 4.0. Brick Wall 08 by Amal Kumar and Concrete Floor 02 by Rob Tuytel, Poly Haven, CC0. Sources: https://github.com/IAbdullahSlash/IUL-3D/blob/main/SOURCES.md.',
     accuracy:
       'Public-source reconstruction with interpreted architecture and simulated activity.',
+    // Written by `npm run export:model`; test/model-file.test.js compares it with the sources.
+    ...(sourceHash ? { sourceHash } : {}),
   }
   world.updateMatrixWorld(true)
   const groups = new Map()

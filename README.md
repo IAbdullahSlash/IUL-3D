@@ -31,6 +31,8 @@ npm run build    # Generate dist/ for a static web host
 npm run preview  # Serve the production build locally
 ```
 
+After changing buildings, signs, students or vehicles, run `npm run export:model` to rebuild `public/models/integral-university-phase-1.glb`, then commit it. The script opens the atlas in a locally installed Edge or Chrome without a window and takes a minute or two. Set `CAMPUS_EXPORT_BROWSER` to another Chromium executable if neither is installed. `npm test` reports when the file is out of date.
+
 To make a standalone preview, run `npm run export:preview` and open `dist/campus-atlas-preview.html` in your browser. The file includes the model and assets for offline use. You can pass a different output path after `--`.
 
 ## Walk the campus
