@@ -166,10 +166,14 @@ function canteen(k,p) {
   for(let i=0;i<=seams;i++)k.part('vault',x,L.eaves+.04,z-d/2-.2+i*(d+.4)/seams,w+.62,L.rise*2+.1,.1,'#5b95cc')
   // Red steps and potted conifers on the Block D side.
   const ex=w/2, ez=L.sideDoor.z
+  const landing=L.dado-.2, insideStep=landing-.28, stepColor='#b4473d'
+  // Continue the landing through the doorway with a tread down to the interior floor.
+  box(ex-.08,landing/2,ez,.56,landing,L.sideDoor.width,stepColor)
+  box(ex-.58,insideStep/2,ez,.5,insideStep,L.sideDoor.width,stepColor)
   for(let i=0;i<3;i++){
-    const h=L.dado-.2-i*.28
+    const h=landing-i*.28
     if(h<=0)continue
-    box(ex+.45+i*.45,h/2,ez,.5,h,3.6,'#b4473d')
+    box(ex+.45+i*.45,h/2,ez,.5,h,3.6,stepColor)
     box(ex+.66+i*.45,h-.015,ez,.08,.03,3.62,'#f2f1ea')
   }
   for(const sd of [-1,1]){

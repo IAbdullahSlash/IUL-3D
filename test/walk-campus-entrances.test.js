@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene } from 'three'
-import { campusPaths, siteOutline } from '../src/campus-site.js'
+import { siteOutline } from '../src/campus-site.js'
 import { assembleCampus } from '../src/campus-model.js'
+import { boysHostelNorth, boysHostelSouth } from '../src/hostel-layouts.js'
 import { modelParts } from '../src/model-kit.js'
 import { getRoute, places, placeById } from '../src/places.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
@@ -17,20 +18,20 @@ const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) 
 const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
 grounds.dispose()
 
-function follow(points, endpointTolerance = .12) {
-  const position = space.spawn(points[0], 0)
-  assert.ok(position, `Approach is blocked at ${points[0].join(', ')}`)
-  for (const [index, [x, z]] of points.slice(1).entries()) {
-    const frames = Math.ceil(Math.hypot(position.x - x, position.z - z) / .045) + 70
+function follow(points, position = space.spawn(points[0], 0)) {
+  assert.ok(position, `Cannot start walking at ${points[0].join(', ')}`)
+  for (const [x, z] of points.slice(1)) {
+    const frames = Math.ceil(Math.hypot(position.x - x, position.z - z) / .065) + 70
     for (let frame = 0; frame < frames; frame++) {
       const dx = x - position.x, dz = z - position.z, remaining = Math.hypot(dx, dz)
       if (remaining < .03) break
-      const scale = Math.min(1, .045 / remaining)
+      const scale = Math.min(1, .065 / remaining)
       space.advance(position, dx * scale, dz * scale, 1 / 60, false)
     }
-    const tolerance = index === points.length - 2 ? endpointTolerance : .2
-    assert.ok(Math.hypot(position.x - x, position.z - z) <= tolerance, `Path is blocked before ${x}, ${z}`)
+    assert.ok(Math.hypot(position.x - x, position.z - z) <= .12,
+      `Path to ${x}, ${z} stopped at ${position.x.toFixed(2)}, ${position.z.toFixed(2)}`)
   }
+  return position
 }
 
 function localPoints(id, points) {
@@ -39,16 +40,20 @@ function localPoints(id, points) {
   return points.map(([u, v]) => [x + c * u + s * v, z - s * u + c * v])
 }
 
-const exteriorDoorMarker = new Set(['laundry', 'boys-hostel-south', 'boys-hostel-north'])
-const outdoor = new Set(['gate', 'ground', 'garden', 'parking'])
-for (const place of places.filter(p => !outdoor.has(p.kind))) {
-  test(`${place.name} approach reaches its modeled entrance`, () => {
+for (const place of places.filter(p => p.id !== 'gate')) {
+  test(`Can walk from Gate 1 to ${place.name} and back`, () => {
     const route = getRoute('gate', place.id)
-    assert.ok(route)
-    // Begin on the actual terminal approach, or the previous junction for a direct approach.
-    const approach = campusPaths.find(path => path.name === `${place.shortName} approach`)
-    const points = route.points.slice(approach ? -3 : -2)
-    follow(points, exteriorDoorMarker.has(place.id) ? .66 : .12)
+    const returnRoute = getRoute(place.id, 'gate')
+    assert.ok(route && returnRoute)
+    follow(route.points)
+    follow(returnRoute.points)
+  })
+}
+
+for (const id of ['laundry', 'boys-hostel-south', 'boys-hostel-north']) {
+  test(`Stairs-free directions reach the ${id} approach`, () => {
+    const stepFreeEdge = (a, b) => space.isStepFree(a, b) && space.isStepFree(b, a)
+    assert.ok(getRoute('gate', id, { stairsFree: true, stepFreeEdge }))
   })
 }
 
@@ -60,5 +65,19 @@ const throughDoors = [
   ['cafeteria', 'Central Canteen from the Block D side', [[13.7, -6], [8, -6], [6, -6]]],
   ['barrel-hall', 'the barrel-roof hall', [[16.25, 4], [13, 4], [0, 4]]],
 ]
-for (const [id, name, points] of throughDoors)
-  test(`Can walk inside ${name}`, () => follow(localPoints(id, points)))
+for (const [id, name, points] of throughDoors) {
+  test(`Can walk inside ${name} and back out`, () => {
+    const waypoints = localPoints(id, points)
+    const inside = follow(waypoints)
+    follow([...waypoints].reverse(), inside)
+  })
+}
+
+for (const [id, layout] of [['boys-hostel-south', boysHostelSouth], ['boys-hostel-north', boysHostelNorth]]) {
+  test(`Can walk into and out of the ${id} entrance porch`, () => {
+    const [x, z] = layout.entrance
+    const points = [placeById.get(id).entrance, ...localPoints(id, [[x, z + 1.6]])]
+    const inside = follow(points)
+    follow([...points].reverse(), inside)
+  })
+}

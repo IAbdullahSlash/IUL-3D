@@ -1,5 +1,6 @@
 import { roofSlab } from './block-details.js'
 import { solarRow } from './roof-details.js'
+import { hostelPorchDepth } from './hostel-layouts.js'
 
 // White rendered walls with sky-blue bands and diamond tiles, as in the Commons
 // photographs of the boys' and girls' hostels (Iumanager, CC BY 3.0).
@@ -164,7 +165,7 @@ function domeTower(b, { x, z, r, face = 1 }, host, floors) {
 // green hall, a blue diamond tile either side, a small navy hall board and a
 // slotted parapet with a blue top line.
 function entrancePortico(b, [x, z], floors) {
-  const h = floorHeight + 1.4, w = 7.6, dep = 4.6, fz = z + dep
+  const h = floorHeight + 1.4, w = 7.6, dep = hostelPorchDepth, fz = z + dep
   b.box(x, 0.18, z + dep / 2 + 1, w + 2, 0.36, dep + 3, '#c8c2b3')
   // Side walls and back lining.
   for (const side of [-1, 1]) b.box(x + side * (w / 2 - 0.35), h / 2, z + dep / 2, 0.7, h, dep, white)

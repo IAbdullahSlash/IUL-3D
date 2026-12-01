@@ -7,6 +7,7 @@
 // (Iumanager, CC BY 3.0). Storey counts are estimated from those photographs.
 
 const wing = (x, z, w, d, floors) => ({ x, z, w, d, floors })
+export const hostelPorchDepth = 4.6
 
 // South-east domed complex. The imagery shows a near-square courtyard plan whose
 // sides follow the campus grid. Reel aerials (@integralunilko_official DaNLIz_Izhn)

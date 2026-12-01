@@ -6,7 +6,7 @@ import { libraryLayout } from './library-layout.js'
 import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 import { laundryLayout } from './service-buildings.js'
 import { adminLayout } from './admin-block.js'
-import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from './hostel-layouts.js'
+import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel, hostelPorchDepth } from './hostel-layouts.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
 export function projectGeo(lon, lat) {
@@ -168,7 +168,11 @@ const entranceOffsets = {
   opd: outpatientLayout.entrance,
   'admin-block': adminLayout.entrance,
   gym: [0, 6.35],
+  laundry: [-laundryLayout.size[0] * .27, laundryLayout.size[1] / 2 + 2.3],
   'barrel-hall': [barrelHall.size[0] / 2 + 1, barrelHall.entryZ],
+  // End the route on the path just before the raised porch.
+  'boys-hostel-south': [boysHostelSouth.entrance[0], boysHostelSouth.entrance[1] + hostelPorchDepth + 2.9],
+  'boys-hostel-north': [boysHostelNorth.entrance[0], boysHostelNorth.entrance[1] + hostelPorchDepth + 2.9],
   'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
   'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
 };
@@ -190,14 +194,20 @@ function nearestPoint(target, path) {
   return best;
 }
 const entranceBuildings = { auditorium: 'library', 'block-a': 'admin-block' };
-const entranceAprons = { 'block-a': 4.8, cafeteria: 4.8 };
+const approachBends = {
+  'block-a': [entranceOffsets['block-a'][0], entranceOffsets['block-a'][1] - 4.8],
+  cafeteria: [entranceOffsets.cafeteria[0], entranceOffsets.cafeteria[1] - 4.8],
+  'boys-hostel-south': [-8, entranceOffsets['boys-hostel-south'][1]],
+  // Approach along the lawn side of the west corner tower.
+  'boys-hostel-north': [-boysHostelNorth.size[0] / 2 - 7, entranceOffsets['boys-hostel-north'][1]],
+};
 for (const item of places) {
   const path = paths.find(p => p.name === item.approach);
   const offset = entranceOffsets[item.id];
   const front = placeById.get(entranceBuildings[item.id]) ?? item;
   const knownEntrance = offset ? entranceFromOffset(front, offset) : null;
-  const apron = entranceAprons[item.id];
-  const landing = apron ? entranceFromOffset(front, [offset[0], offset[1] - apron]) : null;
+  const bend = approachBends[item.id];
+  const landing = bend ? entranceFromOffset(front, bend) : null;
   const roadPoint = nearestPoint(landing ?? knownEntrance ?? [item.x,item.z],path);
   const dx = roadPoint[0]-item.x, dz = roadPoint[1]-item.z;
   const c = Math.cos(item.rotation), s = Math.sin(item.rotation);
