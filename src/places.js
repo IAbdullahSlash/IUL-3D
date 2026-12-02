@@ -360,3 +360,43 @@ export function getRouteFromPoint(origin, toId, canReach, maxDistance = 72, opti
   }
   return null;
 }
+
+/**
+ * A route from `origin` to an arbitrary walkable `target` point (a person, a
+ * bench) over the pedestrian graph: both ends join their nearest reachable
+ * edge, and the target end may arrive from either node of its edge.
+ */
+export function getRouteToPoint(origin, target, canReach, maxDistance = 72, options) {
+  if (![...origin, ...target].every(Number.isFinite)) return null;
+  if (dist(origin, target) < 3 && canReach(target, origin)) return { points: [origin, target], distance: Math.round(dist(origin, target)) };
+  const joins = (point) => routeEdges.map(edge => {
+    const { point: on, t } = projectOntoSegment(point, edge.a, edge.b);
+    return { edge, on, t, gap: dist(point, on) };
+  }).filter(({ gap }) => gap <= maxDistance).sort((a, b) => a.gap - b.gap);
+  const finish = joins(target).find(({ on }) => canReach(target, on));
+  if (!finish) return null;
+  // Try the few nearest reachable joins and keep the shortest whole route, so a
+  // walker by a gate does not first step out to the nearest roadside path.
+  let best = null, tried = 0;
+  for (const { edge, on, t, gap } of joins(origin)) {
+    if (tried >= 4) break;
+    if (!canReach(on)) continue;
+    tried++;
+    // Both ends on one edge: walk straight along it.
+    const sameEdge = (edge.node === finish.edge.node && edge.to === finish.edge.to) || (edge.node === finish.edge.to && edge.to === finish.edge.node);
+    if (sameEdge) {
+      const total = gap + dist(on, finish.on) + finish.gap;
+      if (!best || total < best.total) best = { total, points: [origin, on, finish.on, target] };
+      continue;
+    }
+    const starts = [[edge.node, gap + edge.distance * t], [edge.to, gap + edge.distance * (1 - t)]];
+    for (const [node, fraction] of [[finish.edge.node, finish.t], [finish.edge.to, 1 - finish.t]]) {
+      const route = shortestRoute(starts, node, options);
+      if (!route) continue;
+      const total = route.distance + finish.edge.distance * fraction + finish.gap;
+      if (!best || total < best.total) best = { total, points: [origin, on, ...route.nodes.map(pointFor), finish.on, target] };
+    }
+  }
+  if (!best) return null;
+  return { points: best.points.filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.04), distance: Math.round(best.total) };
+}

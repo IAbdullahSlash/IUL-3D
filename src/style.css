@@ -1633,6 +1633,62 @@ dialog::backdrop {
 #walk-talk-role {
   margin: 2px 0 0;
 }
+/* Find on campus: a search field above a short list of results. */
+.walk-find-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0 11px;
+  border: 1px solid var(--line, #d8ddd6);
+  border-radius: 8px;
+}
+.walk-find-search input {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  outline: none;
+}
+.walk-find-search:focus-within {
+  outline: 2px solid #2f6b4f;
+  outline-offset: 1px;
+}
+.walk-find-results {
+  display: grid;
+  gap: 6px;
+  max-height: 46vh;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.walk-find-results .secondary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.walk-find-results span {
+  display: grid;
+  min-width: 0;
+}
+.walk-find-results small {
+  color: #66706a;
+  font-weight: 500;
+}
+.walk-replay-bar.walk-preview-bar {
+  bottom: 124px;
+}
+.walk-preview-bar .primary {
+  margin: 0;
+  min-height: 34px;
+  padding: 0 12px;
+}
 #walk-talk-units {
   margin: 10px 0 0;
   padding-left: 18px;

@@ -70,7 +70,7 @@ export function createWalkCameraRig() {
      * Places `camera` and returns how far its boom reaches (metres). `steady`
      * (comfort view or reduced motion) removes the follow lag.
      */
-    update(camera, { eye, heading, pitch, reach, interior, jog = 0, steady = false, clear }, dt) {
+    update(camera, { eye, heading, pitch, reach, interior, jog = 0, steady = false, clear, lift: boomLift }, dt) {
       if (!placed) this.resetToPose(eye)
       // The pivot lags the walker horizontally; height is eased by the caller.
       const stiffness = arrival ? arrivalStiffness(arrival.elapsed) : cameraTuning.follow
@@ -93,7 +93,7 @@ export function createWalkCameraRig() {
       }
       extraReach = MathUtils.damp(extraReach, interior ? 0 : jog * cameraTuning.jogReach, cameraTuning.jogResponse, dt)
       const length = interior ? Math.min(reach, cameraTuning.indoorReach) : reach + extraReach
-      computeFollowPose(boom, { heading, pitch, reach: length, shoulder: interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder })
+      computeFollowPose(boom, { heading, pitch, reach: length, shoulder: interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder, lift: boomLift ?? cameraTuning.lift })
       goal.copy(pivot).add(boom).add(lift)
       const safe = resolveCameraClearance(clear, eye, goal)
       // Shorten at once on contact; lengthen again smoothly.

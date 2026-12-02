@@ -90,10 +90,12 @@ export function batchActors(scene, actors) {
         if (actor.parked && !initial) continue;
         place(actor);
         base.makeRotationY(actor.yaw);
-        base.setPosition(actor.x, (actor.y ?? GROUND) + actor.bob, actor.z);
+        // `sit` (0–1) lowers the hips 0.22 m onto a 0.6 m seat and raises the legs.
+        const sit = actor.sit ?? 0;
+        base.setPosition(actor.x, (actor.y ?? GROUND) + actor.bob - sit * .22, actor.z);
         for (const part of actor.parts) {
           if (part.limb) {
-            const angle = actor.swing * part.limb.sign;
+            const angle = actor.swing * part.limb.sign - sit * (part.limb.y < 1 ? 1.35 : .35);
             joint.makeRotationX(angle);
             joint.setPosition(part.limb.x, part.limb.y, part.limb.z);
             world.multiplyMatrices(base, joint).multiply(part.matrix);
@@ -156,7 +158,7 @@ export function student(index) {
 export function createWalkAvatar(scene) {
   // Both figures carry a full pose from the start; batchActors reads x, z, yaw,
   // swing and bob for every update.
-  const pose = () => ({ x: 0, z: 0, yaw: 0, swing: 0, bob: 0, locate() {} });
+  const pose = () => ({ x: 0, z: 0, yaw: 0, swing: 0, bob: 0, sit: 0, locate() {} });
   const player = { ...pose(), parts: student(6) };
   const rider = { ...pose(), parts: motorbike(1, true) };
   const avatar = batchActors(scene, [player]);
@@ -167,7 +169,7 @@ export function createWalkAvatar(scene) {
     actor.group.visible = false;
   }
   return {
-    update(position, yaw, stride, visible, cycling = false) {
+    update(position, yaw, stride, visible, cycling = false, sit = 0) {
       avatar.group.visible = visible && !cycling;
       bike.group.visible = visible && cycling;
       if (!visible) return;
@@ -177,7 +179,7 @@ export function createWalkAvatar(scene) {
         return;
       }
       Object.assign(player, position, {
-        yaw,
+        yaw, sit,
         swing: Math.sin(stride.phase) * stride.amount,
         bob: (1 - Math.cos(stride.phase * 2)) * stride.amount * 0.035,
       });

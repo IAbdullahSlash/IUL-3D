@@ -105,6 +105,7 @@ export function modelParts() {
   const transform = new THREE.Object3D()
   const batches = new Map()
   const lightFixtures = []
+  const anchors = []
   let placeTransform = null
   let owner = null
   let layer = 'terrain'
@@ -128,6 +129,16 @@ export function modelParts() {
     transform.updateMatrix()
     batches.get(key).instances.push([transform.matrix.clone(), color, owner])
   }
+  /** An interaction point, such as a bench seat; `yaw` turns with its place. */
+  function anchor(kind, x, y, z, yaw = 0) {
+    if (placeTransform) {
+      const p = placeTransform, a = p.rotation || 0, dx = x - p.x, dz = z - p.z
+      x = p.x + Math.cos(a) * dx + Math.sin(a) * dz
+      z = p.z - Math.sin(a) * dx + Math.cos(a) * dz
+      yaw += a
+    }
+    anchors.push({ kind, x, y, z, yaw })
+  }
   function light(x, y, z, kind) {
     if (placeTransform) {
       const p = placeTransform, dx = x - p.x, dz = z - p.z
@@ -149,7 +160,7 @@ export function modelParts() {
       strip(x+Math.cos(a)*rx,z+Math.sin(a)*rz,x+Math.cos(b)*rx,z+Math.sin(b)*rz,width,top,color)
     }
   }
-  return {box,part,cylinder,strip,oval,light,lightFixtures,batches,
+  return {box,part,cylinder,strip,oval,light,lightFixtures,anchor,anchors,batches,
     transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value},keepClear(value){keepClear=value}}
 }
 

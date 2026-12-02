@@ -24,6 +24,8 @@ import {createContactShadows,nearestFigures} from './walk-shadows.js'
 import {campusNpcs} from './campus-npcs.js'
 import {createNpcPresenter,createNpcSimulation} from './walk-npcs.js'
 import {selectInteractable} from './walk-interactions.js'
+import {seatFromAnchor} from './walk-seats.js'
+import {findApproachPoint,planWalkPath} from './walk-navigation.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -161,16 +163,31 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
   const session=createWalkSession()
   // Campus NPCs appear on the first walk, once the walk space can place them.
-  let npcSim=null, npcView=null, interactable=null
+  let npcSim=null, npcView=null, interactable=null, conversationId=null, npcChase=null, preview=null
+  const seats=kit.anchors.filter(anchor=>anchor.kind==='seat').map((anchor,i)=>seatFromAnchor(anchor,'seat-'+i))
   function ensureNpcs(){
     if(npcSim)return
     npcSim=createNpcSimulation(campusNpcs,{snap:point=>walking.findSpawn(point,3)})
     npcView=createNpcPresenter(world,npcSim,{canSee:(a,b)=>walking.canSee(a,b)})
   }
+  const standing={kind:'stand',id:'stand'}
+  // The walker can talk to an NPC ahead, sit on a bench in reach, or stand up.
+  function nearestInteractable(pose){
+    if(walking.seated)return standing
+    const npc=npcSim ? selectInteractable(pose,pose.heading,npcSim.npcs) : null
+    if(npc)return npc
+    const near=seats.filter(seat=>Math.abs(seat.x-pose.x)<3 && Math.abs(seat.z-pose.z)<3)
+      .map(seat=>({...seat,y:pose.y,kind:'seat'}))
+    const seat=selectInteractable(pose,pose.heading,near,{reach:1.9,touch:1})
+    return seat ? seats.find(candidate=>candidate.id===seat.id) : null
+  }
   function setInteractable(next){
     if(next===interactable)return
     interactable=next
-    onWalkInteract(next ? {id:next.id,name:next.name,role:next.role} : null)
+    if(!next)return onWalkInteract(null)
+    if(next.kind==='stand')return onWalkInteract({kind:'stand',id:'stand'})
+    if(next.seatHeight!==undefined)return onWalkInteract({kind:'seat',id:next.id})
+    onWalkInteract({kind:'npc',id:next.id,name:next.name,role:next.role})
   }
   let walkContact, contactUntil=0
   const walkDebug=import.meta.env.DEV ? createWalkDebug(world) : null
@@ -295,6 +312,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(document.hidden || !ready){previous=t;return}
     if(walking.active){
       if(session.owner==='replay' && replay && renderWalkReplay(t)){quality.reset();contactShadows.hide();previous=t;return}
+      if(session.owner==='flight' && preview){renderPreview(t);previous=t;return}
       if(session.owner==='flight' && walkFlight){
         quality.reset()
         const flight=walkFlight
@@ -317,6 +335,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       }
       // The walker's rig owns the camera: follow pause and the end of an arrival.
       if(walking.paused)session.transition('paused')
+      else if(conversationId)session.transition('conversation')
+      else if(walking.seated)session.transition('seated')
       else session.transition(walking.arriving ? 'arriving' : 'exploring')
       if(walking.paused || reducedMotion.matches)quality.reset()
       if(!dirty && reducedMotion.matches && !walking.moving && !walkContact){
@@ -347,7 +367,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           npcSim?.update(Math.min(dt,.12),walkPose)
         }
         npcView?.update(walkPose,t)
-        setInteractable(npcSim ? selectInteractable(walkPose,walkPose.heading,npcSim.npcs) : null)
+        setInteractable(conversationId ? null : nearestInteractable(walkPose))
+        chaseNpc(t)
         const walker={x:walkPose.x,y:walkPose.y,z:walkPose.z,radius:walkPose.radius+.06}
         const nearby=[...actors.figures(walkPose),...(npcSim?.figures(walkPose)??[])]
         contactShadows.update([walker,...nearestFigures(walkPose,nearby,graphics().contactShadows-1)],atmosphere.daylight)
@@ -431,8 +452,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     onAutoStatus('Double-tap a nearby open path.')
   }
   function inspectWalkSign(e) {
-    // E, or a tap on a touch screen, talks to the NPC in front of the walker.
-    if(interactable && onWalkTalk && (!e || e.pointerType!=='mouse')){onWalkTalk(interactable.id);return true}
+    // E, or a tap on a touch screen, talks to the NPC ahead, sits or stands.
+    if(interactable && (!e || e.pointerType!=='mouse')){
+      if(interactable.kind==='stand')walking.standUp()
+      else if(interactable.seatHeight!==undefined)walking.sitOn(interactable)
+      else if(onWalkTalk)onWalkTalk(interactable.id)
+      return true
+    }
     if(!onWalkInspect)return false
     if(e)rayAt(e,walking.camera)
     else raycaster.setFromCamera(pointer.set(0,0),walking.camera)
@@ -658,6 +684,79 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     return true
   }
 
+  // Place previews: the camera rises on an arc (14 m plus 0.3 m per metre
+  // travelled) to a view looking at the destination, holds, and returns along
+  // the same arc. Comfort view and reduced motion cut instead.
+  const previewGoal=new THREE.Vector3(), previewMid=new THREE.Vector3(), previewLook=new THREE.Vector3()
+  function previewFrame(from,to,lookFrom,lookTo,u){
+    const t=u*u*(3-2*u)
+    previewMid.addVectors(from,to).multiplyScalar(.5)
+    previewMid.y+=14+.3*from.distanceTo(to)
+    flyCamera.position.copy(from).multiplyScalar((1-t)*(1-t)).addScaledVector(previewMid,2*(1-t)*t).addScaledVector(to,t*t)
+    previewLook.lerpVectors(lookFrom,lookTo,t)
+    flyCamera.lookAt(previewLook)
+  }
+  function renderPreview(t){
+    const p=preview
+    const u=p.duration ? THREE.MathUtils.clamp((t-p.started)/p.duration,0,1) : 1
+    if(p.returning)previewFrame(p.to,p.from,p.lookTo,p.lookFrom,u)
+    else previewFrame(p.from,p.to,p.lookFrom,p.lookTo,u)
+    atmosphere.update(walking.pose,true)
+    renderer.render(world,flyCamera)
+    if(p.returning && u===1){
+      preview=null
+      walking.setPaused(false)
+      session.transition('exploring')
+      p.onDone?.()
+    }
+  }
+  function previewPoint([x,z],y=0){
+    if(!walking.active || preview || walkFlight || replay)return false
+    const camera=walking.camera, pose=walking.pose
+    const target=new THREE.Vector3(x,y+2,z)
+    let dx=pose.x-x, dz=pose.z-z
+    const length=Math.hypot(dx,dz)||1
+    dx/=length;dz/=length
+    // Look from the walker's side, rising until the view of the place is clear.
+    let height=16
+    previewGoal.set(x+dx*24,y+height,z+dz*24)
+    while(height<64 && !walking.canSee(previewGoal,target)){height+=8;previewGoal.y=y+height}
+    flyCamera.copy(camera)
+    const lookFrom=camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10).add(camera.position)
+    preview={from:camera.position.clone(),to:previewGoal.clone(),lookFrom,lookTo:target,started:performance.now(),
+      duration:walking.steadyCamera ? 0 : 1600,returning:false}
+    walking.setPaused(true)
+    walkAudio.silence()
+    session.transition('previewing')
+    markDirty()
+    return true
+  }
+  function endPreview(onDone){
+    if(!preview){onDone?.();return}
+    Object.assign(preview,{returning:true,started:performance.now(),duration:walking.steadyCamera ? 0 : 1200,onDone})
+    markDirty()
+  }
+  // Walking to a person: aim 2 m short of them and re-plan about once a second
+  // if they have moved more than 1.5 m.
+  function walkToNpc(id,canReach,onArrive){
+    const npc=npcSim?.byId.get(id), pose=walking.pose
+    if(!npc || !pose)return false
+    const spot=findApproachPoint([npc.x,npc.z],[pose.x,pose.z],point=>walking.findSpawn(point,1),1.8)
+    if(!spot)return false
+    const route=planWalkPath([pose.x,pose.z],{point:[spot.x,spot.z]},canReach)
+    if(!route || !walking.followPath(route.points,{stopShort:.3,onArrive:()=>{npcChase=null;onArrive?.()}}))return false
+    npcChase={id,canReach,onArrive,last:[npc.x,npc.z],next:performance.now()+1200}
+    return true
+  }
+  function chaseNpc(t){
+    if(!npcChase)return
+    if(!walking.autoWalking){npcChase=null;return}
+    if(t<npcChase.next)return
+    const npc=npcSim.byId.get(npcChase.id)
+    npcChase.next=t+1200
+    if(Math.hypot(npc.x-npcChase.last[0],npc.z-npcChase.last[1])>1.5)walkToNpc(npcChase.id,npcChase.canReach,npcChase.onArrive)
+  }
+
   function closeBuildingView(){
     if(!buildingView)return
     buildingView.dispose()
@@ -670,7 +769,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const showMap=()=>{if(!ready){ready=true;dirty=true}}
   renderer.compileAsync(world,camera).then(showMap,showMap)
   // Development-only camera handle for comparing the model with reference photos.
-  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,metrics:()=>frameMetrics.summary(),quality:()=>({mode:qualityMode,...graphics()}),
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,seats,metrics:()=>frameMetrics.summary(),quality:()=>({mode:qualityMode,...graphics()}),
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
@@ -690,9 +789,21 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     get graphicsQuality(){return {mode:qualityMode,tier:graphics().name}},
     setWalkSound(enabled){return walkAudio.setEnabled(enabled)},
     get walkSession(){return session.state},
-    /** The NPC turns to the walker; endConversation lets it carry on. */
-    beginConversation(id){return npcSim?.beginConversation(id)},
-    endConversation(id){npcSim?.endConversation(id)},
+    /** The NPC turns to the walker and the view turns to the NPC; endConversation releases both. */
+    beginConversation(id){
+      const npc=npcSim?.beginConversation(id)
+      if(!npc)return null
+      conversationId=id
+      walking.faceToward({x:npc.x,z:npc.z})
+      setInteractable(null)
+      return npc
+    },
+    endConversation(id){
+      npcSim?.endConversation(id)
+      if(conversationId===id){conversationId=null;walking.faceToward(null)}
+    },
+    previewPoint,endPreview,walkToNpc,
+    get npcs(){return npcSim?.npcs ?? []},
     npc(id){return npcSim?.byId.get(id)},
     /** Ends an arrival or quick-travel flight at once, landing where it was heading. */
     cancelCameraTransition(){
@@ -744,6 +855,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       contactShadows.hide()
       npcView?.setVisible(false)
       setInteractable(null)
+      conversationId=null
+      npcChase=null
+      preview=null
       session.transition('overview')
       walkDebug?.hide()
       quality.reset()

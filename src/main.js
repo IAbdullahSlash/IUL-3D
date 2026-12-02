@@ -188,8 +188,9 @@ $('#app').innerHTML = `<header class="topbar">
       </div>
       <p class="walk-touch-hint">Hold to move · Double-tap to walk</p>
       <div id="walk-talk-prompt" class="walk-talk-prompt" role="status" hidden><kbd>E</kbd><span></span></div>
-      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><div><kbd>M</kbd> Map</div><div><kbd>Esc</kbd> Pause</div><span id="walk-look"></span></div>
+      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><div><kbd>F</kbd> Find</div><div><kbd>M</kbd> Map</div><div><kbd>Esc</kbd> Pause</div><span id="walk-look"></span></div>
     </div>
+    <div class="walk-replay-bar walk-preview-bar" id="walk-preview-bar" role="region" aria-label="Place preview" hidden><span id="walk-preview-name"></span><button class="primary" data-action="walk-preview-go">${icon('footprints', 15)} Walk there</button><button data-action="walk-preview-back">Back</button></div>
     <div class="walk-replay-bar" id="walk-replay-bar" hidden><span>Replaying your walk</span><button data-action="cancel-walk-replay">End replay</button></div>
     <span id="walk-recording-badge" class="walk-recording-badge" hidden>Recording walk</span>
     <div id="walk-message" role="status" hidden></div>
@@ -281,6 +282,14 @@ $('#app').innerHTML = `<header class="topbar">
     <button class="primary" data-action="route-to-landmark">${icon('route', 16)} Route here</button>
   </div>
 </dialog>
+<dialog id="walk-find-dialog" aria-labelledby="walk-find-title">
+  <div class="modal-body">
+    <div class="modal-head"><h2 id="walk-find-title">Find on campus</h2><button class="icon-btn" data-action="close-walk-find" aria-label="Close finder">${icon('x')}</button></div>
+    <label class="walk-find-search">${icon('search', 16)}<input id="walk-find-query" type="search" placeholder="Buildings, offices or people" aria-label="Search buildings, offices and people" autocomplete="off"></label>
+    <ul id="walk-find-results" class="walk-find-results" aria-label="Results"></ul>
+    <p id="walk-find-status" class="walk-modal-note" role="status"></p>
+  </div>
+</dialog>
 <dialog id="walk-talk-dialog" aria-labelledby="walk-talk-name" aria-describedby="walk-talk-line">
   <div class="modal-body">
     <div class="modal-head"><div><h2 id="walk-talk-name"></h2><p id="walk-talk-role" class="walk-modal-note"></p></div><button class="icon-btn" data-action="close-walk-talk" aria-label="End conversation">${icon('x')}</button></div>
@@ -298,6 +307,7 @@ const walkJumpDialog = $('#walk-jump-dialog')
 const walkLandmarkDialog = $('#walk-landmark-dialog')
 const walkSpotsDialog = $('#walk-spots-dialog')
 const walkTalkDialog = $('#walk-talk-dialog')
+const walkFindDialog = $('#walk-find-dialog')
 const firstDayTour = ['library', 'cafeteria', 'block-d']
 
 function titleBar(kicker, title, subtitle) {
@@ -887,13 +897,91 @@ function showWalkLandmark(id) {
 // place descriptions and directory listings already shown elsewhere in the app.
 const npcScripts = new Map(campusNpcs.map((npc) => [npc.id, npc]))
 let walkTalkId = null
-function showWalkInteractable(npc) {
+function showWalkInteractable(target) {
   const prompt = $('#walk-talk-prompt')
-  prompt.hidden = !npc || !state.walking
-  if (!npc) return
+  prompt.hidden = !target || !state.walking
+  if (!target) return
   const touch = matchMedia('(any-pointer: coarse)').matches
   prompt.querySelector('kbd').hidden = touch
-  prompt.querySelector('span').textContent = `${touch ? 'Tap to talk to' : 'Talk to'} ${npc.name} · ${npc.role}`
+  const text = {
+    npc: () => `${touch ? 'Tap to talk to' : 'Talk to'} ${target.name} · ${target.role}`,
+    seat: () => `${touch ? 'Tap to sit' : 'Sit'} on the bench`,
+    stand: () => `${touch ? 'Tap to stand up' : 'Stand up'} · or move`,
+  }[target.kind]
+  prompt.querySelector('span').textContent = text()
+}
+
+// Find on campus (F): buildings, their directory offices and the campus NPCs.
+// Choosing one previews it from the air; "Walk there" walks the route.
+let walkPreview = null
+function findEntries() {
+  const entries = places.map((place) => ({
+    kind: 'place', id: place.id, title: place.name, detail: place.category,
+    terms: [place.name, place.shortName, ...(buildingProfiles[place.id]?.aliases ?? [])],
+  }))
+  for (const place of places) for (const unit of buildingProfiles[place.id]?.units ?? []) entries.push({
+    kind: 'place', id: place.id, title: unit.name, detail: place.shortName, terms: [unit.name, ...(unit.aliases ?? [])],
+  })
+  for (const npc of scene.npcs) entries.push({ kind: 'npc', id: npc.id, title: npc.name, detail: npc.role, terms: [npc.name, npc.role] })
+  return entries
+}
+function renderWalkFind() {
+  const query = $('#walk-find-query').value.trim().toLowerCase()
+  const matches = findEntries().filter((entry) => !query || entry.terms.some((term) => term.toLowerCase().includes(query))).slice(0, 12)
+  $('#walk-find-results').replaceChildren(...matches.map((entry) => {
+    const item = document.createElement('li')
+    const button = document.createElement('button')
+    button.className = 'secondary'
+    button.dataset.action = 'walk-find-pick'
+    button.dataset.kind = entry.kind
+    button.dataset.id = entry.id
+    button.innerHTML = `${icon(entry.kind === 'npc' ? 'footprints' : 'map-pin', 15)}<span><strong></strong><small></small></span>`
+    button.querySelector('strong').textContent = entry.title
+    button.querySelector('small').textContent = entry.kind === 'npc' ? `Person · ${entry.detail}` : entry.detail
+    item.append(button)
+    return item
+  }))
+  $('#walk-find-status').textContent = matches.length ? '' : 'No matching places or people.'
+}
+function openWalkFind() {
+  if (!state.walking || walkPreview || document.querySelector('dialog[open]')) return
+  scene.walking.releaseInput()
+  $('#walk-find-query').value = ''
+  renderWalkFind()
+  walkFindDialog.showModal()
+  $('#walk-find-query').focus()
+}
+function previewWalkTarget(kind, id) {
+  const npc = kind === 'npc' ? scene.npc(id) : null
+  const place = kind === 'place' ? byId(id) : null
+  const point = npc ? [npc.x, npc.z] : place?.entrance
+  if (!point) return
+  walkPreview = { kind, id, name: npc ? npc.name : place.name }
+  walkFindDialog.close()
+  if (!scene.previewPoint(point, npc?.y ?? 0)) { walkPreview = null; return }
+  $('#walk-hud').inert = true
+  $('#walk-preview-name').textContent = walkPreview.name
+  $('#walk-preview-bar').hidden = false
+  $('[data-action="walk-preview-go"]').focus()
+}
+function endWalkPreview(go) {
+  const target = walkPreview
+  if (!target) return
+  walkPreview = null
+  $('#walk-preview-bar').hidden = true
+  scene.endPreview(() => {
+    $('#walk-hud').inert = false
+    $('#viewport').focus({ preventScroll: true })
+    if (!go) return
+    if (target.kind === 'npc') {
+      const canReach = (point, from) => scene.walking.canReach(point, from)
+      if (!scene.walkToNpc(target.id, canReach, () => openWalkTalk(target.id))) showWalkMessage(`No walking route to ${target.name} from here.`)
+      else showWalkMessage(`Walking to ${target.name}. Move to take over.`)
+    } else if (routeFromHere(target.id)) {
+      scene.walking.followPath(walkNav.route.points)
+      showWalkMessage(`Walking to ${byId(target.id).shortName}. Move to take over.`)
+    }
+  })
 }
 function farewell() {
   const button = document.createElement('button')
@@ -1117,6 +1205,8 @@ function jumpWalking() {
 function stopWalking(restoreFocus = true) {
   if (!state.walking) return
   state.walking = false
+  walkPreview = null
+  $('#walk-preview-bar').hidden = true
   clearInterval(walkClockTimer)
   stopWalkRecording(scene.walking.snapshot)
   walkJumping = false
@@ -1286,6 +1376,18 @@ document.addEventListener('click', (ev) => {
       break
     case 'walk-arrival-details':
       if (walkNav?.arrived) showWalkLandmark(walkNav.to)
+      break
+    case 'walk-find-pick':
+      previewWalkTarget(target.dataset.kind, target.dataset.id)
+      break
+    case 'close-walk-find':
+      walkFindDialog.close()
+      break
+    case 'walk-preview-go':
+      endWalkPreview(true)
+      break
+    case 'walk-preview-back':
+      endWalkPreview(false)
       break
     case 'walk-talk-option':
       chooseWalkTalkOption(Number(target.dataset.index))
@@ -1520,6 +1622,8 @@ document.addEventListener('input', async (ev) => {
     $('#walk-live-time').checked = false
     showWalkHour(time, false)
     scene.setWalkHour(time)
+  } else if (ev.target.id === 'walk-find-query') {
+    renderWalkFind()
   } else if (ev.target.id === 'walk-live-time') {
     walkLiveTime = ev.target.checked
     if (walkLiveTime) syncWalkClock(true)
@@ -1547,6 +1651,10 @@ document.addEventListener('keydown', (ev) => {
     return
   }
   if (document.querySelector('dialog[open]') || walkJumping) return
+  if (walkPreview) {
+    if (ev.key === 'Escape') { ev.preventDefault(); endWalkPreview(false) }
+    return
+  }
   if (ev.key === 'Escape') {
     if (state.walking) {
       ev.preventDefault()
@@ -1567,7 +1675,11 @@ document.addEventListener('keydown', (ev) => {
       ev.preventDefault()
       chooseWalkRoute()
     }
-    // M expands or collapses the minimap. F is reserved for a campus finder.
+    if (ev.code === 'KeyF' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault()
+      openWalkFind()
+    }
+    // M expands or collapses the minimap.
     if (ev.code === 'KeyM' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
       ev.preventDefault()
       $('[data-action="walk-minimap"]').click()
@@ -1598,7 +1710,7 @@ walkTalkDialog.addEventListener('close', () => {
   if (walkTalkId) scene.endConversation(walkTalkId)
   walkTalkId = null
 })
-for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog, walkSpotsDialog, walkTalkDialog]) {
+for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog, walkSpotsDialog, walkTalkDialog, walkFindDialog]) {
   dialog.addEventListener('close', () => {
     if (!state.walking || walkJumping || walkReplaying || document.querySelector('dialog[open]')) return
     if (dialog === walkPauseDialog || dialog === walkSpotsDialog) scene.walking.setPaused(false)

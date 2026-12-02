@@ -110,6 +110,7 @@ function shadeTree(k,x,z,size,tones,r){
 }
 function bench(k,x,z,yaw=0){
   k.layer('furniture')
+  k.anchor?.('seat',x,.6,z,yaw+Math.PI)
   const xoff=Math.sin(yaw)*.24,zoff=Math.cos(yaw)*.24
   k.box(x,.52,z,1.9,.16,.55,'#9b7958',yaw)
   k.box(x+xoff,.91,z+zoff,1.9,.48,.13,'#ac8865',yaw)

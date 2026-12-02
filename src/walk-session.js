@@ -1,21 +1,29 @@
 // One owner for the rendered camera at a time. The map camera owns `overview`;
-// the walker's camera rig owns arrival, exploring and pause; quick-travel
-// flights and walk replays use their own cameras.
+// the walker's camera rig owns arrival, exploring, pause, a seated view and a
+// conversation; quick-travel flights, place previews and walk replays use their
+// own cameras.
 export const cameraOwner = {
   overview: 'map',
   arriving: 'walk',
   exploring: 'walk',
   paused: 'walk',
+  seated: 'walk',
+  conversation: 'walk',
   traveling: 'flight',
+  previewing: 'flight',
   replaying: 'replay',
 }
 
+const walking = ['arriving', 'exploring', 'paused', 'seated', 'conversation']
 const allowed = {
   overview: ['arriving', 'exploring'],
-  arriving: ['exploring', 'paused', 'traveling', 'replaying', 'overview'],
-  exploring: ['arriving', 'paused', 'traveling', 'replaying', 'overview'],
-  paused: ['arriving', 'exploring', 'traveling', 'replaying', 'overview'],
+  arriving: [...walking, 'traveling', 'previewing', 'replaying', 'overview'],
+  exploring: [...walking, 'traveling', 'previewing', 'replaying', 'overview'],
+  paused: [...walking, 'traveling', 'previewing', 'replaying', 'overview'],
+  seated: [...walking, 'traveling', 'previewing', 'overview'],
+  conversation: [...walking, 'previewing', 'overview'],
   traveling: ['arriving', 'exploring', 'paused', 'overview'],
+  previewing: ['exploring', 'paused', 'seated', 'overview'],
   replaying: ['exploring', 'paused', 'overview'],
 }
 
