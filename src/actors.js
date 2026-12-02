@@ -501,6 +501,17 @@ export function createActors(scene, { paths, places }) {
   return {
     buildingMeshes: traffic.group.children.filter(mesh => mesh.userData.owners),
     setStudentPopulation(fraction) { students.setPopulation(fraction); },
+    /** Drawn figures with a walk footprint within `range` of `pose`, for contact shadows. */
+    figures(pose, range = 28) {
+      const list = [];
+      const add = (actor) => {
+        if (Math.abs(actor.x - pose.x) > range || Math.abs(actor.z - pose.z) > range) return;
+        list.push({ x: actor.x, y: actor.y ?? GROUND, z: actor.z, radius: actor.radius, halfLength: actor.halfLength ?? 0, yaw: actor.yaw });
+      };
+      if (students.group.visible) for (let i = 0; i < students.count; i++) add(studentOrder[i]);
+      if (traffic.group.visible) for (const actor of collidableVehicles) add(actor);
+      return list;
+    },
     /** Figures currently drawn, for frame metrics. */
     get drawnCount() {
       return (students.group.visible ? students.count : 0) + (traffic.group.visible ? traffic.count : 0);

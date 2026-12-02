@@ -1318,6 +1318,32 @@ dialog::backdrop {
 .walk-buttons button:focus-visible {
   outline-color: #d4f3da;
 }
+/* Campus clock beside the view and pause buttons; a chosen time is dashed. */
+.walk-clock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 11px;
+  background: var(--walk-panel);
+  border: 1px solid #d3e8da42;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px #1930263b;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.walk-clock svg {
+  color: #f3d58a;
+}
+.walk-clock small {
+  font-size: 10px;
+  color: var(--walk-muted);
+}
+.walk-clock.chosen {
+  border-style: dashed;
+}
 .walk-hint {
   position: absolute;
   bottom: 48px;

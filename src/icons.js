@@ -34,6 +34,8 @@ import LayersIcon from 'lucide/dist/esm/lucide/src/icons/layers.js'
 import FootprintsIcon from 'lucide/dist/esm/lucide/src/icons/footprints.js'
 import BedDoubleIcon from 'lucide/dist/esm/lucide/src/icons/bed-double.js'
 import WarehouseIcon from 'lucide/dist/esm/lucide/src/icons/warehouse.js'
+import SunIcon from 'lucide/dist/esm/lucide/src/icons/sun.js'
+import MoonIcon from 'lucide/dist/esm/lucide/src/icons/moon.js'
 
 const icons = {
   layers: LayersIcon,
@@ -70,6 +72,8 @@ const icons = {
   'arrow-up-down': ArrowUpDownIcon,
   'bed-double': BedDoubleIcon,
   warehouse: WarehouseIcon,
+  sun: SunIcon,
+  moon: MoonIcon,
 }
 const cache = new Map()
 export function icon(name, size = 18) {

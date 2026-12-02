@@ -1,13 +1,28 @@
 import { projectOntoSegment } from './places.js'
+import { ambienceZones } from './campus-walk-data.js'
 
-export function walkSurface(pose, formerHeight, interior, paths) {
+// Campus sound for Walk mode, built entirely from sound synthesised in the
+// browser: no audio files are downloaded. Footsteps are short buffers shaped per
+// surface (four variations each, played with ±4% rate jitter); four ambience beds
+// (avenue, lawn, canteen, indoors) crossfade with the walker's surroundings.
+
+/** The surface under the walker: step, carpet, tile, pavers, asphalt or grass. */
+export function sampleSurface(pose, formerHeight, interior, paths) {
   if (Math.abs(pose.y - formerHeight) > .1) return 'step'
-  if (interior === 'auditorium') return 'soft'
-  if (interior || paths.some(path => path.points.slice(1).some((b, index) => {
-    const { point } = projectOntoSegment([pose.x, pose.z], path.points[index], b)
-    return Math.hypot(pose.x - point[0], pose.z - point[1]) <= (path.segmentWidths?.[index] ?? path.width) / 2 + .45
-  }))) return 'paving'
-  return 'soft'
+  if (interior === 'auditorium') return 'carpet'
+  if (interior) return 'tile'
+  let surface = 'grass'
+  for (const path of paths) {
+    const on = path.points.slice(1).some((b, index) => {
+      const { point } = projectOntoSegment([pose.x, pose.z], path.points[index], b)
+      return Math.hypot(pose.x - point[0], pose.z - point[1]) <= (path.segmentWidths?.[index] ?? path.width) / 2 + .45
+    })
+    if (!on) continue
+    // Walks and the Main avenue are paved in blocks; other drives are asphalt.
+    if (path.kind === 'walk' || path.name === 'Main avenue') return 'pavers'
+    surface = 'asphalt'
+  }
+  return surface
 }
 
 export function walkCrowdLevel(pose, canteen) {
@@ -19,47 +34,134 @@ export function walkCrowdLevel(pose, canteen) {
   return amount * amount
 }
 
+function rectFalloff(pose, zone, fade) {
+  const dx = pose.x - zone.x, dz = pose.z - zone.z
+  const c = Math.cos(zone.rotation), s = Math.sin(zone.rotation)
+  const x = Math.max(0, Math.abs(c * dx - s * dz) - zone.hw)
+  const z = Math.max(0, Math.abs(s * dx + c * dz) - zone.hd)
+  return Math.max(0, 1 - Math.hypot(x, z) / fade)
+}
+
+function roadFalloff(pose, road, fade) {
+  let nearest = Infinity
+  for (let i = 1; i < road.points.length; i++) {
+    const { point } = projectOntoSegment([pose.x, pose.z], road.points[i - 1], road.points[i])
+    nearest = Math.min(nearest, Math.hypot(pose.x - point[0], pose.z - point[1]) - road.halfWidth)
+  }
+  return Math.max(0, 1 - Math.max(0, nearest) / fade)
+}
+
+/** Weights (0–1) of the four ambience beds at `pose`. */
+export function ambienceMix(pose, interior, canteen, zones = ambienceZones) {
+  const crowd = walkCrowdLevel(pose, canteen)
+  if (interior) return { avenue: 0, lawn: 0, canteen: crowd * .35, interior: 1 }
+  const lawn = Math.max(0, ...zones.lawns.map(zone => rectFalloff(pose, zone, 18)))
+  const traffic = Math.max(0, ...zones.roads.map(road => roadFalloff(pose, road, road.fade)))
+  return { avenue: traffic * (1 - .55 * lawn), lawn, canteen: crowd, interior: 0 }
+}
+
 const footsteps = {
-  paving: { tone: 980, tail: .105, level: .23 },
-  soft: { tone: 360, tail: .16, level: .19 },
-  step: { tone: 580, tail: .12, level: .31 },
+  asphalt: { length: .16, cutoff: 1500, body: 110, bodyGain: .5, decay: 22, grit: .25, gain: .5 },
+  pavers: { length: .14, cutoff: 3200, body: 180, bodyGain: .35, decay: 30, click: .5, gain: .55 },
+  grass: { length: .22, cutoff: 900, body: 80, bodyGain: .25, decay: 14, crunch: .8, gain: .62 },
+  tile: { length: .16, cutoff: 4500, body: 220, bodyGain: .3, decay: 34, click: .45, ring: 1900, gain: .42 },
+  carpet: { length: .14, cutoff: 500, body: 90, bodyGain: .4, decay: 26, gain: .36 },
+  step: { length: .18, cutoff: 1200, body: 140, bodyGain: .7, decay: 20, click: .25, gain: .62 },
+}
+export const footstepSurfaces = Object.keys(footsteps)
+
+function seeded(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+/** One footstep for `surface`, as raw samples (pure, so it can be tested). */
+export function footstepSamples(surface, variant, sampleRate) {
+  const p = footsteps[surface]
+  const random = seeded(0x9e37 + variant * 7919 + surface.length * 104729)
+  const count = Math.floor(p.length * sampleRate)
+  const data = new Float32Array(count)
+  const alpha = 1 - Math.exp(-2 * Math.PI * p.cutoff / sampleRate)
+  const detune = 1 + (random() - .5) * .12
+  let low = 0, previous = 0, burst = 1, peak = 0
+  for (let i = 0; i < count; i++) {
+    const t = i / sampleRate
+    const white = random() * 2 - 1
+    low += alpha * (white - low)
+    if (p.crunch && i % 64 === 0) burst = random() < .45 ? 1 : .25
+    let sample = low * (p.crunch ? burst * (1 + p.crunch) : 1) * (1 + (p.grit ?? 0) * (random() - .5))
+    if (p.click && t < .006) sample += (white - previous) * p.click
+    sample += Math.sin(2 * Math.PI * p.body * detune * t) * p.bodyGain * Math.exp(-t * p.decay * 1.4)
+    if (p.ring) sample += Math.sin(2 * Math.PI * p.ring * detune * t) * .2 * Math.exp(-t * 18)
+    previous = white
+    sample *= (1 - Math.exp(-t * 400)) * Math.exp(-t * p.decay)
+    data[i] = sample
+    peak = Math.max(peak, Math.abs(sample))
+  }
+  for (let i = 0; i < count; i++) data[i] *= .9 / (peak || 1)
+  return data
 }
 
 export function createWalkAudio(paths, canteen) {
-  let context, master, crowd, noise, sources
+  let context, master, noise, sources, beds
+  const steps = {}
   const activeSteps = new Set()
-  let enabled = false, playing = false, request = 0
-  let previous, stride = 0, surface = 'paving', lastStep = -Infinity, crowdLevel = -1
+  let enabled = false, playing = false, request = 0, nextChirp = 0
+  let previous, stride = 0, surface = null, lastStep = -Infinity, mix = null
+
+  function loop(filterType, frequency, q = 1) {
+    const source = context.createBufferSource()
+    const filter = context.createBiquadFilter()
+    const gain = context.createGain()
+    source.buffer = noise
+    source.loop = true
+    filter.type = filterType
+    filter.frequency.value = frequency
+    filter.Q.value = q
+    gain.gain.value = 0
+    source.connect(filter).connect(gain).connect(master)
+    source.start(0, Math.random() * 2.5)
+    sources.push(source)
+    return gain
+  }
 
   function init(Audio) {
     context = new Audio()
     master = context.createGain()
     master.gain.value = 0
     master.connect(context.destination)
+    sources = []
     const length = Math.floor(context.sampleRate * 3)
     noise = context.createBuffer(1, length, context.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < length; i++)
       data[i] = (Math.random() * 2 - 1) * Math.min(1, i / 500, (length - 1 - i) / 500)
+    for (const kind of footstepSurfaces) {
+      steps[kind] = [0, 1, 2, 3].map(variant => {
+        const buffer = context.createBuffer(1, Math.floor(footsteps[kind].length * context.sampleRate), context.sampleRate)
+        buffer.copyToChannel(footstepSamples(kind, variant, context.sampleRate), 0)
+        return buffer
+      })
+    }
 
-    const air = context.createBufferSource()
-    const airFilter = context.createBiquadFilter()
-    const airGain = context.createGain()
-    air.buffer = noise
-    air.loop = true
-    airFilter.type = 'lowpass'
-    airFilter.frequency.value = 460
-    airGain.gain.value = .085
-    air.connect(airFilter).connect(airGain).connect(master)
-    air.start()
-
+    // A faint wind under everything, then the four beds.
+    const air = loop('lowpass', 460)
+    air.gain.value = .05
+    beds = {
+      avenue: loop('lowpass', 220, .7),
+      lawn: loop('bandpass', 3500, .6),
+      interior: loop('lowpass', 160, .7),
+    }
+    // Canteen voices: band-limited noise with a slow rhythm, as before.
     const voices = context.createBufferSource()
     const band = context.createBiquadFilter()
     const rhythm = context.createOscillator()
     const variation = context.createGain()
     const texture = context.createGain()
-    crowd = context.createGain()
-    crowd.gain.value = 0
+    beds.canteen = context.createGain()
+    beds.canteen.gain.value = 0
     voices.buffer = noise
     voices.loop = true
     band.type = 'bandpass'
@@ -69,41 +171,66 @@ export function createWalkAudio(paths, canteen) {
     texture.gain.value = .66
     variation.gain.value = .28
     rhythm.connect(variation).connect(texture.gain)
-    voices.connect(band).connect(texture).connect(crowd).connect(master)
+    voices.connect(band).connect(texture).connect(beds.canteen).connect(master)
     voices.start(0, 1.1)
     rhythm.start()
-    sources = [air, voices, rhythm]
+    sources.push(voices, rhythm)
+  }
+
+  const bedLevels = { avenue: .12, lawn: .06, canteen: .28, interior: .07 }
+  function setAmbientZone(next) {
+    for (const [bed, level] of Object.entries(next)) {
+      if (mix && Math.abs(mix[bed] - level) < .01) continue
+      beds[bed].gain.setTargetAtTime(bedLevels[bed] * level, context.currentTime, .6)
+    }
+    mix = next
+  }
+
+  // Short rising chirps over the lawns.
+  function chirp(level) {
+    const now = context.currentTime
+    const count = 2 + Math.floor(Math.random() * 2)
+    for (let i = 0; i < count; i++) {
+      const at = now + i * .11
+      const tone = context.createOscillator()
+      const envelope = context.createGain()
+      const base = 2600 + Math.random() * 900
+      tone.frequency.setValueAtTime(base, at)
+      tone.frequency.exponentialRampToValueAtTime(base * 1.35, at + .07)
+      envelope.gain.setValueAtTime(.0001, at)
+      envelope.gain.exponentialRampToValueAtTime(.03 * level, at + .01)
+      envelope.gain.exponentialRampToValueAtTime(.0001, at + .08)
+      tone.connect(envelope).connect(master)
+      tone.onended = () => { tone.disconnect(); envelope.disconnect() }
+      tone.start(at)
+      tone.stop(at + .09)
+    }
   }
 
   function playStep(kind) {
     const now = context.currentTime
     if (now - lastStep < .15) return
     lastStep = now
-    const profile = footsteps[kind]
     const source = context.createBufferSource()
-    const filter = context.createBiquadFilter()
-    const envelope = context.createGain()
-    source.buffer = noise
-    filter.type = 'lowpass'
-    filter.frequency.value = profile.tone * (.91 + Math.random() * .18)
-    envelope.gain.setValueAtTime(.0001, now)
-    envelope.gain.exponentialRampToValueAtTime(profile.level, now + .014)
-    envelope.gain.exponentialRampToValueAtTime(.0001, now + profile.tail)
-    source.connect(filter).connect(envelope).connect(master)
+    const gain = context.createGain()
+    const set = steps[kind]
+    source.buffer = set[Math.floor(Math.random() * set.length)]
+    source.playbackRate.value = .96 + Math.random() * .08
+    gain.gain.value = footsteps[kind].gain * (.85 + Math.random() * .3)
+    source.connect(gain).connect(master)
     activeSteps.add(source)
     source.onended = () => {
       activeSteps.delete(source)
       source.disconnect()
-      filter.disconnect()
-      envelope.disconnect()
+      gain.disconnect()
     }
-    source.start(now, Math.random() * 2.5, profile.tail + .015)
+    source.start(now)
   }
 
   function silence() {
     previous = undefined
     stride = 0
-    surface = 'paving'
+    surface = null
     if (!playing || !context) return
     playing = false
     master.gain.setTargetAtTime(0, context.currentTime, .04)
@@ -139,21 +266,23 @@ export function createWalkAudio(paths, canteen) {
         playing = true
         master.gain.setTargetAtTime(.32, context.currentTime, .18)
       }
-      const level = walkCrowdLevel(pose, canteen)
-      if (Math.abs(level - crowdLevel) > .008) {
-        crowdLevel = level
-        crowd.gain.setTargetAtTime(.28 * level, context.currentTime, .4)
+      const levels = ambienceMix(pose, interior, canteen)
+      setAmbientZone(levels)
+      if (levels.lawn > .3 && context.currentTime > nextChirp) {
+        chirp(levels.lawn)
+        nextChirp = context.currentTime + 2 + Math.random() * 4
       }
       if (previous) {
         const motion = Math.hypot(pose.x - previous.x, pose.z - previous.z)
         if (!pose.grounded || riding || motion > 3.5) stride = 0
         else if (motion > .001) {
-          surface = Math.abs(pose.y - previous.y) > .1 ? 'step' : surface
+          if (Math.abs(pose.y - previous.y) > .1) surface = 'step'
           stride += motion
+          // Footsteps follow distance travelled, about one per 0.78 m.
           if (stride >= .78) {
-            playStep(surface === 'step' ? surface : walkSurface(pose, previous.y, interior, paths))
+            playStep(surface ?? sampleSurface(pose, previous.y, interior, paths))
             stride %= .78
-            surface = 'paving'
+            surface = null
           }
         }
       }

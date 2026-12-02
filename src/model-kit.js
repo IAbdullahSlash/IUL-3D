@@ -196,6 +196,52 @@ export function modelKit(scene, onTextureLoad) {
   }
   for (const band of terraceBands) geometries[band.name] = terraceSolid(band)
   const material = new THREE.MeshLambertMaterial({color: 0xffffff, flatShading: true})
+  // Night windows. Walls, trim and roofs share this material, so a pane is
+  // recognised by its instance colour: the mid-dark, low-saturation blue-grey
+  // glass tones of the façade builders (for example #496474), on a vertical face
+  // whose centre is at least 1 m up, which leaves out dark navy trim, near-black
+  // metal and indoor furniture. About 58% of panes light up, chosen by a hash of
+  // the pane's position so the pattern is stable.
+  const nightWindows = {value: 0}
+  material.onBeforeCompile = shader => {
+    shader.uniforms.nightWindows = nightWindows
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        varying float vWindowSeed;
+        varying float vUpright;
+        varying float vPaneHeight;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 cell = floor(instanceMatrix[3].xyz * 1.7);
+          vWindowSeed = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          vPaneHeight = instanceMatrix[3].y;
+        #else
+          vWindowSeed = 1.0;
+          vPaneHeight = 0.0;
+        #endif
+        vUpright = 1.0 - abs(normal.y);`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float nightWindows;
+        varying float vWindowSeed;
+        varying float vUpright;
+        varying float vPaneHeight;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef USE_COLOR
+          if (nightWindows > 0.001) {
+            vec3 tone = pow(max(vColor, vec3(0.0)), vec3(1.0 / 2.2));
+            float brightest = max(tone.r, max(tone.g, tone.b));
+            float darkest = min(tone.r, min(tone.g, tone.b));
+            float lum = dot(tone, vec3(0.299, 0.587, 0.114));
+            float blue = tone.b - tone.r;
+            float glass = step(0.30, lum) * step(lum, 0.45) * step(0.03, blue) * step(blue, 0.26)
+              * step(brightest, 0.55) * step(tone.g - 0.03, tone.b) * step((brightest - darkest) / max(brightest, 0.001), 0.45)
+              * step(0.5, vUpright) * step(1.0, vPaneHeight);
+            float lit = step(vWindowSeed, 0.58) * (0.7 + 0.3 * fract(vWindowSeed * 7.31));
+            totalEmissiveRadiance += nightWindows * glass * lit * vec3(1.0, 0.72, 0.42) * 0.8;
+          }
+        #endif`)
+  }
   const panelMap = photovoltaicTexture()
   const panelMaterial = new THREE.MeshLambertMaterial({map: panelMap})
   const leafMaterial = new THREE.MeshLambertMaterial({side: THREE.DoubleSide})
@@ -255,7 +301,9 @@ export function modelKit(scene, onTextureLoad) {
     panelMaterial.dispose(); panelMap.dispose(); leafMaterial.dispose()
     concreteMaterial.dispose(); concreteMap.dispose()
   }
-  return {...operations,finish,meshes,ownerMeshes,dispose}
+  /** 0 by day, 1 at night: how strongly lit windows glow (see the material above). */
+  const setNightWindows = value => { nightWindows.value = value }
+  return {...operations,finish,meshes,ownerMeshes,dispose,setNightWindows}
 }
 
 export function randomSequence(seed) {

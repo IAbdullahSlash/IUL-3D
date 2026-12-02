@@ -1,16 +1,17 @@
 // Graphics tiers for the campus renderer. Each tier sets a frame-rate target, a
 // device-pixel-ratio cap, a pixel budget for the drawing buffer, the shadow map
-// size and the share of the student crowd that is drawn.
+// size, the share of the student crowd that is drawn, how many pooled lamps
+// light the night, and how many contact shadows ground nearby figures.
 export const qualityLevels = [
-  { name: 'low', fps: 30, pixelRatio: 1, pixelBudget: 1.0e6, shadowSize: 1024, students: .36 },
-  { name: 'standard', fps: 60, pixelRatio: 1.25, pixelBudget: 1.8e6, shadowSize: 2048, students: .66 },
-  { name: 'high', fps: 60, pixelRatio: 1.65, pixelBudget: 3.2e6, shadowSize: 4096, students: 1 },
+  { name: 'low', fps: 30, pixelRatio: 1, pixelBudget: 1.0e6, shadowSize: 1024, students: .36, lamps: 2, contactShadows: 8 },
+  { name: 'standard', fps: 60, pixelRatio: 1.25, pixelBudget: 1.8e6, shadowSize: 2048, students: .66, lamps: 4, contactShadows: 16 },
+  { name: 'high', fps: 60, pixelRatio: 1.65, pixelBudget: 3.2e6, shadowSize: 4096, students: 1, lamps: 5, contactShadows: 24 },
 ]
 
 // Auto starts from device hints and steps down on measured frame delivery; the
 // other modes hold one tier. Battery saver is the low tier on a smaller buffer.
 export const qualityModes = ['auto', 'low', 'standard', 'high', 'battery']
-const battery = { ...qualityLevels[0], name: 'battery', pixelRatio: .9, pixelBudget: .7e6 }
+const battery = { ...qualityLevels[0], name: 'battery', pixelRatio: .9, pixelBudget: .7e6, contactShadows: 6 }
 
 export function qualityProfile(mode, autoLevel) {
   if (mode === 'battery') return { ...battery, level: 0 }

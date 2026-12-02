@@ -15,6 +15,7 @@ import { drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
 import { defaultWalkHour } from './walk-atmosphere.js'
+import { campusTime, clockLabel, isNightHour } from './walk-clock.js'
 import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, saveViewpoints, viewpointLimit } from './walk-viewpoints.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -163,7 +164,7 @@ $('#app').innerHTML = `<header class="topbar">
           <div class="walk-origin">${icon('footprints', 19)}<div><span class="walk-campus">Integral University</span><strong id="walk-place">Campus</strong><span id="walk-origin" hidden></span></div></div>
           <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button></div>
         </div>
-        <div class="walk-buttons"><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-pause" aria-keyshortcuts="Escape" aria-haspopup="dialog">${icon('list', 17)}<span>Pause</span></button></div>
+        <div class="walk-buttons"><span id="walk-clock" class="walk-clock" role="img"></span><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-pause" aria-keyshortcuts="Escape" aria-haspopup="dialog">${icon('list', 17)}<span>Pause</span></button></div>
       </div>
       <section class="walk-wayfinding" aria-label="Walk directions">
         <div id="walk-guidance-panel" class="walk-card" hidden>
@@ -245,6 +246,7 @@ $('#app').innerHTML = `<header class="topbar">
     </div>
     <fieldset class="walk-atmosphere-settings">
       <legend>Atmosphere</legend>
+      <label class="walk-option"><input id="walk-live-time" type="checkbox" checked> Live campus time <small>India Standard Time; turn off to choose a time</small></label>
       <label for="walk-hour">Time of day <output id="walk-hour-label" for="walk-hour">13:30</output></label>
       <input id="walk-hour" type="range" min="0" max="23.75" step=".25" value="${defaultWalkHour}" aria-valuetext="13:30">
       <label class="walk-option"><input id="walk-sound" type="checkbox"> Campus sounds <small>Ambience, crowds and footsteps</small></label>
@@ -641,6 +643,35 @@ function updateWalkPlace(pose, time) {
   chip.textContent = name
   $('#announcer').textContent = name
 }
+// Walk mode follows the campus clock (IST) by default. Moving the time slider
+// switches to a chosen time until "Live campus time" is turned back on.
+let walkLiveTime = true, walkClockTimer = 0, walkShownMinute = -1
+function showWalkHour(hour, live) {
+  const reading = clockLabel(hour)
+  const slider = $('#walk-hour')
+  slider.value = String(Math.round(hour * 4) / 4)
+  slider.setAttribute('aria-valuetext', reading)
+  $('#walk-hour-label').value = reading
+  const clock = $('#walk-clock')
+  clock.innerHTML = `${icon(isNightHour(hour) ? 'moon' : 'sun', 14)}<span>${reading}</span>${live ? '<small>IST</small>' : ''}`
+  clock.classList.toggle('chosen', !live)
+  clock.setAttribute('aria-label', `${live ? 'Campus time' : 'Chosen time'} ${reading}`)
+}
+function syncWalkClock(force = false) {
+  if (!walkLiveTime) return
+  const { hour, minutes } = campusTime()
+  if (!force && minutes === walkShownMinute) return
+  walkShownMinute = minutes
+  scene.setWalkHour(hour)
+  showWalkHour(hour, true)
+}
+function startWalkClock() {
+  clearInterval(walkClockTimer)
+  walkShownMinute = -1
+  if (walkLiveTime) syncWalkClock(true)
+  else showWalkHour(Number($('#walk-hour').value), false)
+  walkClockTimer = setInterval(syncWalkClock, 15000)
+}
 function startWalking(options, label = 'Gate 1') {
   if (!scene?.startWalk) return false
   const lastPose = walkRecording.active ? scene.walking.snapshot : null
@@ -650,6 +681,7 @@ function startWalking(options, label = 'Gate 1') {
   }
   stopWalkRecording(lastPose)
   walkJumping = false
+  startWalkClock()
   $('#walk-hud').inert = false
   clearTimeout(walkMessageTimer)
   $('#walk-message').hidden = true
@@ -1010,6 +1042,7 @@ function jumpWalking() {
 function stopWalking(restoreFocus = true) {
   if (!state.walking) return
   state.walking = false
+  clearInterval(walkClockTimer)
   stopWalkRecording(scene.walking.snapshot)
   walkJumping = false
   wasInterior = null
@@ -1402,11 +1435,14 @@ document.addEventListener('input', async (ev) => {
     if (enabled && !accepted) ev.target.checked = false
   } else if (ev.target.id === 'walk-hour') {
     const time = Number(ev.target.value)
-    const minutes = Math.round(time * 60)
-    const reading = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
-    ev.target.setAttribute('aria-valuetext', reading)
-    $('#walk-hour-label').value = reading
+    walkLiveTime = false
+    $('#walk-live-time').checked = false
+    showWalkHour(time, false)
     scene.setWalkHour(time)
+  } else if (ev.target.id === 'walk-live-time') {
+    walkLiveTime = ev.target.checked
+    if (walkLiveTime) syncWalkClock(true)
+    else showWalkHour(Number($('#walk-hour').value), false)
   } else if (ev.target.id === 'walk-sound') {
     const status = $('#walk-sound-status')
     status.hidden = true

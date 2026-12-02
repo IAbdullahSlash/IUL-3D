@@ -65,3 +65,15 @@ export const interiorLabels = {
   'opd-atrium': 'OPD Building',
   'opd-lobby': 'OPD Building',
 }
+
+// Ambience beds (see walk-audio.js): lawns quieten traffic and bring birdsong;
+// Kursi Road carries furthest, the campus drives less.
+const rect = (place) => ({ x: place.x, z: place.z, rotation: place.rotation || 0, hw: place.w / 2, hd: place.d / 2 })
+export const ambienceZones = {
+  lawns: places.filter((place) => place.id === 'garden' || place.id === 'ground').map(rect),
+  roads: paths.filter((path) => path.kind === 'external' || path.kind === 'drive').map((path) => ({
+    points: path.points,
+    halfWidth: path.width / 2,
+    fade: path.kind === 'external' ? 45 : path.name === 'Main avenue' ? 24 : 14,
+  })),
+}

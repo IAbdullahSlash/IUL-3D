@@ -20,6 +20,7 @@ import {walkInteriorAt} from './walk-travel.js'
 import {createFrameMetrics,createWalkDebug} from './walk-debug.js'
 import {angleDelta} from './walk-motion.js'
 import {createWalkSession} from './walk-session.js'
+import {createContactShadows,nearestFigures} from './walk-shadows.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -145,7 +146,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let mapWidth=0,mapHeight=0
   let movement=null,route=null,routeEnabled=true,buildingView=null
   const atmosphere=createWalkAtmosphere({world,renderer,sun,hemi,siteCenter,siteRadius,
-    fixtures:kit.lightFixtures,invalidate:markDirty})
+    fixtures:kit.lightFixtures,invalidate:markDirty,setNightWindows:kit.setNightWindows})
+  const contactShadows=createContactShadows(world)
+  const tierEffects=()=>{
+    atmosphere.setLampBudget(graphics().lamps)
+    contactShadows.setLimit(graphics().contactShadows)
+  }
+  tierEffects()
   const walkAudio=createWalkAudio(paths,byId.get('cafeteria'))
   const walkSigns=createWalkSignposts(world,places)
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
@@ -258,6 +265,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     sun.shadow.mapSize.setScalar(Math.min(siteRadius>380?4096:2048,profile.shadowSize))
     renderer.shadowMap.needsUpdate=true
     actors.setStudentPopulation(profile.students)
+    tierEffects()
     quality.reset()
     frameMetrics?.reset()
     markDirty()
@@ -271,7 +279,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden || !ready){previous=t;return}
     if(walking.active){
-      if(session.owner==='replay' && replay && renderWalkReplay(t)){quality.reset();previous=t;return}
+      if(session.owner==='replay' && replay && renderWalkReplay(t)){quality.reset();contactShadows.hide();previous=t;return}
       if(session.owner==='flight' && walkFlight){
         quality.reset()
         const flight=walkFlight
@@ -320,6 +328,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         onWalkPosition(walkPose,t)
         walkAudio.update(walkPose,walking.interior,walking.riding)
         if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
+        const walker={x:walkPose.x,y:walkPose.y,z:walkPose.z,radius:walkPose.radius+.06}
+        contactShadows.update([walker,...nearestFigures(walkPose,actors.figures(walkPose),graphics().contactShadows-1)],atmosphere.daylight)
       }
       if(walking.paused)walkAudio.silence()
       atmosphere.update(walkPose)
@@ -702,6 +712,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       walkFlight=null
       stopWalkReplay()
       walking.stop()
+      contactShadows.hide()
       session.transition('overview')
       walkDebug?.hide()
       quality.reset()
