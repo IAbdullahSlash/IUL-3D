@@ -6,12 +6,12 @@ import { canteenLayout } from './canteen-layout.js'
 import { gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { gymLayout } from './service-buildings.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
-import { blockDFront, blockDPortico, blockDYaw } from './block-d-layout.js'
+import { blockDFront, blockDPortico, blockDTower, blockDYaw } from './block-d-layout.js'
 import { adminLayout } from './admin-block.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { examinationCell, libraryLayout } from './library-layout.js'
 import { sportsBoard, trussHall } from './site-details.js'
-import { directorySign, foodLeCafe, lawnKiosks, sportsGantry } from './campus-amenities.js'
+import { cafeNoticeBoard, directorySign, foodLeCafe, lawnKiosks, sportsGantry, stopFrameYaw, trafficControls } from './campus-amenities.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
@@ -223,6 +223,11 @@ export function addCampusSigns(world, places) {
     const z = blockDFront - blockDPortico.margin + 0.2
     board('block-d', 'INTEGRAL UNIVERSITY', -z, 3.99, 0, 4.0, 0.33, '#ffffff', '#1f3463', blockDYaw)
     board('block-d', 'ACADEMIC BLOCK D', -z, 3.62, 0, 4.0, 0.3, '#ffffff', '#1f3463', blockDYaw)
+    // A purple board low on the stair tower beside the portico reads DIRECTORATE OF
+    // ADMISSIONS AND ACADEMICS (Cnr7aRDMx-D). The tower side is interpreted.
+    const towerFace = blockDTower.z + blockDTower.d / 2 + 0.42
+    ;['DIRECTORATE OF', 'ADMISSIONS', 'AND ACADEMICS'].forEach((line, i) =>
+      board('block-d', line, -towerFace, 3.75 - i * 0.45, -blockDTower.x, 4.8, 0.45, '#ffffff', '#4b2f7d', blockDYaw))
   }
   {
     // Administration Block (2026 reels): maroon lettering on the cream bands of
@@ -257,6 +262,13 @@ export function addCampusSigns(world, places) {
     {
       const { x, z, yaw, length, plinth } = foodLeCafe
       worldBoard('cafeteria', 'Food Le Cafe', at(x, z, yaw, length / 2 + 0.07, 0), plinth + 2.72, 3.4, 0.6, '#c8202f', '#f7f4ec', yaw + Math.PI / 2)
+      worldBoard('cafeteria', 'INTEGRAL UNIVERSITY, LUCKNOW', at(x, z, yaw, cafeNoticeBoard.u, cafeNoticeBoard.v), 1.7, 1.5, 0.16, '#1d1d1d', '#f4f3ee', yaw + Math.PI / 2)
+    }
+    // Red STOP lettering on both faces of each barricade disc (Cgdh98rKLhQ).
+    for (const stop of trafficControls.stops) {
+      const yaw = stopFrameYaw(stop)
+      for (const face of [-1, 1])
+        worldBoard('garden', 'STOP', at(stop.x, stop.z, yaw, 0, face * 0.03), stop.top + 0.68, 0.42, 0.16, '#c7262c', null, face > 0 ? yaw : yaw + Math.PI)
     }
     const yuba = lawnKiosks.stalls.find((stall) => stall.kind === 'yuba')
     worldBoard('garden', 'YUBA COFFEE', at(yuba.x, yuba.z, yuba.yaw, 0, 1.0), 2.93, 2.4, 0.5, '#5a2d12', '#f39a1e', yuba.yaw)
