@@ -138,7 +138,7 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     const vehicle = isRoad(path), pace = vehicle?4.3:1.1
     for (let i=1;i<path.points.length;i++) {
       const a = path.points[i-1], b = path.points[i], length=Math.hypot(b[0]-a[0],b[1]-a[1])
-      const count=Math.floor(length / (vehicle?46:19))
+      const count=Math.floor(length / (!vehicle?19:path.kind==='external'?46:140))
       for(let j=0;j<count;j++) {
         const dir=random()<.5?-1:1
         actors.push({a,b,length,vehicle,bike:vehicle && path.kind !== 'external',dir,pace:vehicle && j%5===0?0:pace*(.7+random()*.6),

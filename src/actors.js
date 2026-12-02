@@ -356,7 +356,10 @@ export function createActors(scene, { paths, places }) {
       pedestrians.push(Object.assign(mobile(student(k), lane, phase, 0.95 + 0.09 * (k % 5), offset, true, k), { radius: .3, halfLength: 0 }));
     }
     if (!roadway || lane.length < 34) continue;
-    const trafficCount = Math.min(10, Math.max(1, Math.round(lane.length / (external ? 33 : 74))));
+    // Kursi Road is busy. Campus drives carry about one bike per 150 m.
+    const trafficCount = external
+      ? Math.min(10, Math.max(1, Math.round(lane.length / 33)))
+      : Math.min(4, Math.round(lane.length / 150));
     for (let i = 0; i < trafficCount; i++) {
       const k = vehicles.length;
       const type = i % 7 === 0 ? 'bus' : k % 4 === 1 ? 'auto' : 'car';

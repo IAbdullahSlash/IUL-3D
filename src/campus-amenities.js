@@ -29,11 +29,11 @@ export const lawnKiosks = {
 // just inside the avenue's east curb at the ground's west entrance.
 export const sportsGantry = { u: -76.0, v: 2.8, span: 6.6, height: 4.0 }
 
-// A tall blue directory sign on a striped-kerb island (Cu1hHM3ptwK). Its arrows put
-// the West Campus behind and Blocks B to F ahead, so the model stands it at the
-// first junction inside Gate 1, facing people coming in.
+// A tall blue directory sign on a striped-kerb island (Cu1hHM3ptwK). The site owner
+// places it on the north side of the Main avenue, about 33 m inside Gate 1, where
+// the way past the red-tiled shelter toward Gate 2 begins. It faces people coming in.
 export const directorySign = {
-  x: -181.4, z: -19.3, yaw: -2.083,
+  x: -172.55, z: -27.65, yaw: -2.083,
   rows: [
     'Admissions & Accounts  ↑', 'Sports Ground  ↑', 'Block B, C, D, E, F  ↑', 'Guest House  ↑',
     'Central Auditorium  ↑', 'Lawn 1, 3  ↑', '←  Lawn 2 · Block G, H, J', '←  Administrative Block A',
