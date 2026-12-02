@@ -1704,3 +1704,26 @@ dialog::backdrop {
   background: #d4ebdb;
   color: #1e352c;
 }
+.world-fade-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: #050709;
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.world-fade-overlay.active {
+  pointer-events: auto;
+}
+.world-fade-label {
+  color: #eef4ef;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 0 24px;
+}

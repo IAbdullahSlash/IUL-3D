@@ -19,6 +19,8 @@ import {replayBearing,replayPoint} from './walk-viewpoints.js'
 import {walkInteriorAt} from './walk-travel.js'
 import {createWalkDebug} from './walk-debug.js'
 import {angleDelta} from './walk-motion.js'
+import {createBlockBInteriorWorld} from './interior-world.js'
+import {createWorldTransition} from './world-transition.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -74,7 +76,7 @@ function walkEntry(place, points) {
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onAutoStatus=()=>{},onGyroStatus,onWalkChange=()=>{},onFirstFrame=()=>{},joystick}={}) {
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onAutoStatus=()=>{},onGyroStatus,onWalkChange=()=>{},onWorldChange=()=>{},onFirstFrame=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   const touchDevice=window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0
   const initialLevel=initialWalkQuality({touch:touchDevice,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency})
@@ -159,11 +161,70 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     dirty=true
   }
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
+  const blockBInterior=createBlockBInteriorWorld()
+  const worldTransition=createWorldTransition({host,reducedMotion})
+  let activeWorld='campus'
+  const attachWalkExtras=targetScene=>{
+    for(const name of ['Walk avatar','Walk bike','Walk collision overlay']){
+      const obj=world.getObjectByName(name) || blockBInterior.scene?.getObjectByName(name)
+      if(obj && obj.parent!==targetScene)targetScene.add(obj)
+    }
+  }
   const walking=createWalkingView({
     canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,onWalkTarget:walkTowardTap,onAutoStatus,onGyroStatus,
     createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
     createAvatar:()=>createWalkAvatar(world),reducedMotion,
   })
+  async function enterBlockB(portal){
+    if(worldTransition.transitioning || activeWorld==='block-b')return
+    walking.resetInput()
+    walkAudio.silence()
+    walkSigns.hide()
+    walkTarget.visible=false
+    await worldTransition.run({
+      label:'Academic Block B',
+      onSwitch:async ()=>{
+        const instance=await blockBInterior.activate()
+        activeWorld='block-b'
+        attachWalkExtras(instance.scene)
+        walking.switchWorld({
+          space:instance.space,
+          spawn:portal.interior.spawn,
+          heading:portal.interior.heading,
+          interior:'block-b-interior',
+        })
+        renderer.shadowMap.needsUpdate=true
+        dirty=true
+        onWorldChange({world:'block-b',portalId:portal.id,zone:blockBInterior.zoneLabel(walking.pose)})
+      },
+    })
+  }
+  async function exitBlockB(portal){
+    if(worldTransition.transitioning || activeWorld==='campus')return
+    walking.resetInput()
+    walkAudio.silence()
+    await worldTransition.run({
+      label:'Integral University Campus',
+      onSwitch:()=>{
+        blockBInterior.deactivate()
+        activeWorld='campus'
+        attachWalkExtras(world)
+        const ext=portal.exterior
+        walking.switchWorld({
+          space:null,
+          spawn:{x:ext.exitSpawn[0],y:.24,z:ext.exitSpawn[1]},
+          heading:ext.exitHeading,
+          interior:null,
+        })
+        atmosphere.update(walking.pose,false,true)
+        updateWalkSigns(walking.pose)
+        syncCover(walking.interior)
+        renderer.shadowMap.needsUpdate=true
+        dirty=true
+        onWorldChange({world:'campus',portalId:portal.id,zone:null})
+      },
+    })
+  }
   reducedMotion.addEventListener('change',markDirty)
   const onVisibility=()=>{
     quality.reset()
@@ -283,36 +344,57 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         }
       }
       if(walking.paused || reducedMotion.matches)quality.reset()
-      if(!dirty && reducedMotion.matches && !walking.moving && !walkContact){
-        if(!walking.paused)onWalkPosition(walking.pose,t)
+      if(!dirty && reducedMotion.matches && !walking.moving && !walkContact && !worldTransition.transitioning){
+        if(!walking.paused)onWalkPosition(walking.pose,t,false,activeWorld==='block-b'?blockBInterior.zoneLabel(walking.pose):null)
         if(walking.paused)walkAudio.silence()
         else walkAudio.update(walking.pose,walking.interior,walking.riding)
         previous=t
         return
       }
-      if(!dirty && t-previous<1000/30-1)return
+      if(activeWorld!=='block-b' && !dirty && t-previous<1000/30-1)return
       const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
-      walking.update(dt,actors.obstaclesNear(walking.pose),walkDebug?.enabled ? contact=>{
-        walkContact=contact
-        contactUntil=t+600
-      } : undefined)
-      const walkPose=walking.pose
-      if(!walking.paused){
-        onWalkPosition(walkPose,t)
-        walkAudio.update(walkPose,walking.interior,walking.riding)
-        if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
+      if(worldTransition.transitioning){
+        walking.update(0,[])
+      }else if(activeWorld==='block-b'){
+        walking.update(dt,[],walkDebug?.enabled ? contact=>{
+          walkContact=contact
+          contactUntil=t+600
+        } : undefined)
+        if(!reducedMotion.matches)blockBInterior.update(dt)
+        const walkPose=walking.pose
+        if(!walking.paused){
+          onWalkPosition(walkPose,t,false,blockBInterior.zoneLabel(walkPose))
+          walkAudio.update(walkPose,walking.interior,walking.riding)
+          const exitPortal=!worldTransition.coolingDown && blockBInterior.checkInteriorExit(walkPose)
+          if(exitPortal)exitBlockB(exitPortal)
+        }
+        if(walking.paused)walkAudio.silence()
+      }else{
+        walking.update(dt,actors.obstaclesNear(walking.pose),walkDebug?.enabled ? contact=>{
+          walkContact=contact
+          contactUntil=t+600
+        } : undefined)
+        const walkPose=walking.pose
+        if(!walking.paused){
+          onWalkPosition(walkPose,t,false,null)
+          walkAudio.update(walkPose,walking.interior,walking.riding)
+          if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
+          const entryPortal=!worldTransition.coolingDown && blockBInterior.checkExteriorEntry(walkPose)
+          if(entryPortal)enterBlockB(entryPortal)
+        }
+        if(walking.paused)walkAudio.silence()
+        atmosphere.update(walkPose)
+        updateWalkSigns(walkPose)
+        syncWalkTarget()
+        syncCover(walking.interior)
       }
-      if(walking.paused)walkAudio.silence()
-      atmosphere.update(walkPose)
-      updateWalkSigns(walkPose)
-      syncWalkTarget()
-      syncCover(walking.interior)
       if(walkDebug?.enabled){
         if(t>=contactUntil)walkContact=null
-        walkDebug.update(walkPose,walking.debugNearby,walkContact)
+        walkDebug.update(walking.pose,walking.debugNearby,walkContact)
       }
       previous=t;dirty=false
-      renderer.render(world,walking.camera)
+      const activeScene=activeWorld==='block-b' && blockBInterior.scene ? blockBInterior.scene : world
+      renderer.render(activeScene,walking.camera)
       if(!shown)firstFrame()
       if(!walking.paused && !reducedMotion.matches && quality.sample(t))reduceGraphics()
       return
@@ -358,7 +440,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     raycaster.setFromCamera(pointer,viewCamera)
   }
   function walkTowardTap(event){
-    if(!walking.active || walking.paused)return
+    if(!walking.active || walking.paused || activeWorld==='block-b')return
     rayAt(event,walking.camera)
     raycaster.near=walking.camera.near
     raycaster.far=41
@@ -376,7 +458,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     onAutoStatus('Double-tap a nearby open path.')
   }
   function inspectWalkSign(e) {
-    if(!onWalkInspect)return false
+    if(!onWalkInspect || activeWorld==='block-b')return false
     if(e)rayAt(e,walking.camera)
     else raycaster.setFromCamera(pointer.set(0,0),walking.camera)
     raycaster.near=0
@@ -534,7 +616,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     return true
   }
   function startWalkReplay(recording,onEnd){
-    if(!walking.active || replay || walkFlight || !recording)return false
+    if(!walking.active || replay || walkFlight || !recording || activeWorld==='block-b')return false
     walking.setPaused(true)
     walking.hideAvatar()
     walkAudio.silence()
@@ -571,7 +653,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
 
   function jumpWalk(id,onArrival){
     const place=byId.get(id)
-    if(!walking.active || !place || walkFlight || replay)return false
+    if(!walking.active || !place || walkFlight || replay || worldTransition.transitioning)return false
+    if(activeWorld==='block-b'){
+      blockBInterior.deactivate()
+      activeWorld='campus'
+      attachWalkExtras(world)
+      walking.switchWorld({space:null,spawn:{x:place.entrance[0],y:.24,z:place.entrance[1]},heading:0,interior:null})
+      onWorldChange({world:'campus',zone:null})
+    }
     const {point,yaw}=walkEntry(place)
     const spawn=walking.findSpawn(point,9)
     if(!spawn)return false
@@ -608,11 +697,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const showMap=()=>{if(!ready){ready=true;dirty=true}}
   renderer.compileAsync(world,camera).then(showMap,showMap)
   // Development-only camera handle for comparing the model with reference photos.
-  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,activeWorld:()=>activeWorld,
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
     walking,jumpWalk,startWalkReplay,stopWalkReplay,
+    get activeWorld(){return activeWorld},
+    get roomDirectory(){return blockBInterior.portals},
     setWalkDebug(enabled){
       walkDebug?.setEnabled(enabled)
       walkContact=null
@@ -623,6 +714,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points, view}={}){
       cancelGroundPick()
+      if(activeWorld==='block-b'){
+        blockBInterior.deactivate()
+        activeWorld='campus'
+        attachWalkExtras(world)
+        onWorldChange({world:'campus',zone:null})
+      }
       if(view){
         if(!walking.startView(view))return false
       }else{
@@ -651,6 +748,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     stopWalk(){
       walkFlight=null
       stopWalkReplay()
+      if(activeWorld==='block-b'){
+        blockBInterior.deactivate()
+        activeWorld='campus'
+        attachWalkExtras(world)
+        onWorldChange({world:'campus',zone:null})
+      }
       walking.stop()
       walkDebug?.hide()
       quality.reset()
@@ -750,6 +853,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       renderer.domElement.removeEventListener('dblclick',walkAt)
       walkSigns.dispose();walkArrow.geometry.dispose();arrowMaterial.dispose()
       walking.dispose();controls.dispose();closeBuildingView();actors.dispose();signage.dispose();clearRoute();grounds.dispose();kit.dispose()
+      blockBInterior.dispose();worldTransition.dispose()
       sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()
     }
   }

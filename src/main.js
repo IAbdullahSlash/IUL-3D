@@ -11,7 +11,7 @@ import { places, getRoute, getRouteFromPoint, hasStairEntrance } from './places.
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
-import { drawWalkMinimap } from './walk-minimap.js'
+import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { defaultWalkHour } from './walk-atmosphere.js'
 import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, saveViewpoints, viewpointLimit } from './walk-viewpoints.js'
 
@@ -602,7 +602,7 @@ function onCameraChange(info = {}) {
 }
 let returnFocus, walkMessageTimer, walkNav, activeTour, walkLandmarkId
 let lastWalkUpdate = 0, minimapExpanded = false, walkJumping = false
-let wasInterior = null
+let wasInterior = null, activeZoneLabel = null
 function showWalkMessage(text) {
   if (walkRoutePicker.open) {
     $('#walk-route-status').textContent = text
@@ -729,15 +729,26 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
   $('#viewport').focus({ preventScroll: true })
   return true
 }
-function refreshWalkHud(pose, time, force = false) {
-  if (state.walking && pose && !walkJumping && walkRecording.active) {
+function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) {
+  const inBlockB = scene?.activeWorld === 'block-b'
+  const zoneChanged = zoneLabel !== undefined && zoneLabel !== activeZoneLabel
+  if (zoneLabel !== undefined) activeZoneLabel = zoneLabel
+  if (state.walking && pose && !walkJumping && !inBlockB && walkRecording.active) {
     walkRecording.append(pose)
     if (!walkRecording.active) $('#walk-recording-badge').hidden = true
   }
-  if (!state.walking || !pose || (!force && time - lastWalkUpdate < 125)) return
+  if (!state.walking || !pose || (!force && !zoneChanged && time - lastWalkUpdate < 125)) return
   lastWalkUpdate = time
+  if (inBlockB) {
+    drawBlockBInteriorMinimap($('#walk-minimap'), pose, minimapExpanded)
+    const originText = activeZoneLabel ? `Block B · ${activeZoneLabel}` : 'Academic Block B'
+    if ($('#walk-origin').textContent !== originText) $('#walk-origin').textContent = originText
+    $('#walk-guidance-panel').hidden = true
+    return
+  }
   drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded)
   if (!walkNav) return
+  $('#walk-guidance-panel').hidden = false
   const nav = walkNav, point = [pose.x, pose.z]
   if (nav.arrived) return
   const location = locateOnRoute(nav.guidance, point, nav.progress)
@@ -1155,9 +1166,10 @@ document.addEventListener('click', (ev) => {
       break
     case 'walk-recover': {
       const lastPose = scene.walking.snapshot
-      if (scene.walking.recover(walkNav?.safe)) {
+      const safe = scene.activeWorld === 'block-b' ? undefined : walkNav?.safe
+      if (scene.walking.recover(safe)) {
         stopWalkRecording(lastPose)
-        showWalkMessage(walkNav ? 'Returned to the path.' : 'Returned to your walk starting point.')
+        showWalkMessage(scene.activeWorld === 'block-b' ? 'Returned to interior entrance.' : walkNav ? 'Returned to the path.' : 'Returned to your walk starting point.')
         $('#viewport').focus({ preventScroll: true })
         refreshWalkHud(scene.walking.pose, performance.now(), true)
       } else showWalkMessage('No clear return point is available.')
@@ -1437,6 +1449,22 @@ const mapLoaded = () => $('.map-loading')?.remove()
 const opts = {
   onSelect: pick, onCameraChange, onWalkChange, onFirstFrame: mapLoaded, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
   onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
+  onWorldChange({ world, zone }) {
+    activeZoneLabel = zone ?? null
+    if (!state.walking) return
+    if (world === 'block-b') {
+      stopWalkRecording(null)
+      $('#walk-origin').textContent = zone ? `Block B · ${zone}` : 'Academic Block B'
+      $('#walk-guidance-panel').hidden = true
+      scene.setWalkTurn(null)
+      $('#announcer').textContent = 'Entered Academic Block B'
+    } else {
+      $('#walk-origin').textContent = walkNav ? `To ${byId(walkNav.to).shortName}` : 'Academic Block B'
+      $('#walk-guidance-panel').hidden = !walkNav
+      $('#announcer').textContent = 'Exited Academic Block B to campus'
+    }
+    refreshWalkHud(scene.walking.pose, performance.now(), true, zone)
+  },
 }
 function startCampus() {
   try {

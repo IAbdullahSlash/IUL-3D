@@ -22,13 +22,13 @@ export function createWalkingView({
   const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
   const keys = new Set()
   const accessibleEdges = new Map()
-  let space, avatar, position, input, drag, resetTouch, lockRequest, auto
+  let space, defaultSpace, avatar, position, input, drag, resetTouch, lockRequest, auto
   let heading, pitch, zoom, armFraction, avatarHeading, stride, lastSafe
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
   let invert = false, comfort = false, visualHeight = 0
   let gyroX = 0, gyroY = 0
   let motionX = 0, motionZ = 0, jogTime = 0
-  let paused = false, cycling = false, interior = null
+  let paused = false, cycling = false, interior = null, worldInterior = null
   let side = 0, forward = 0, running = false, jump = false, cameraSettling = false
 
   const locked = () => document.pointerLockElement === canvas
@@ -205,7 +205,7 @@ export function createWalkingView({
   }
 
   function syncInterior() {
-    const next = walkInteriorAt(position)
+    const next = worldInterior ?? walkInteriorAt(position)
     if (next === interior) return
     interior = next
     if (!interior) pitch = Math.min(pitch, lookLimit)
@@ -254,9 +254,37 @@ export function createWalkingView({
   }
 
   // The scene builds this index once. Every start, jump, route and debug view reuses it.
-  const getSpace = () => space ??= createSpace()
+  const getSpace = () => (space ??= (defaultSpace ??= createSpace()))
   function findSpawn(point, searchRadius) {
     return getSpace().spawn(point, searchRadius)
+  }
+
+  function switchWorld({ space: nextSpace = null, spawn, heading: nextHeading, interior: nextInterior = null }) {
+    if (!position) return false
+    // Clear active movement and auto-walk without dropping pointer lock across transitions.
+    resetInput()
+    space = nextSpace ?? (defaultSpace ??= createSpace())
+    accessibleEdges.clear()
+    const candidate = spawn?.y !== undefined
+      ? (space.restore(spawn) ?? space.spawn([spawn.x, spawn.z], 3))
+      : space.spawn([spawn.x, spawn.z], 3)
+    if (!candidate) return false
+    position = { ...candidate }
+    visualHeight = candidate.y
+    lastSafe = { ...candidate }
+    motionX = motionZ = jogTime = 0
+    if (Number.isFinite(nextHeading)) {
+      heading = nextHeading
+      avatarHeading = Math.PI - nextHeading
+    }
+    armFraction = 1
+    stride = { phase: 0, amount: 0 }
+    worldInterior = nextInterior
+    interior = nextInterior ?? walkInteriorAt(position)
+    if (!interior) pitch = Math.min(pitch, lookLimit)
+    updateCamera(0)
+    report()
+    return true
   }
 
   function placeWalker(start, yaw, view) {
@@ -282,7 +310,7 @@ export function createWalkingView({
   }
 
   return {
-    camera,findSpawn,placeWalker,
+    camera,findSpawn,placeWalker,switchWorld,resetInput,
     get snapshot() { return position ? { x: position.x, y: position.y, z: position.z, heading, pitch, zoom } : null },
     hideAvatar() { avatar.update(position, avatarHeading, stride, false) },
     startView(view) {
@@ -401,7 +429,8 @@ export function createWalkingView({
       releaseInput()
       gyro.stop()
       running = paused = cycling = false
-      interior = null
+      worldInterior = interior = null
+      if (defaultSpace) space = defaultSpace
       avatar.update(position, avatarHeading, stride, false)
       position = null
     },
