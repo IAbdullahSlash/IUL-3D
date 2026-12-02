@@ -26,6 +26,8 @@ import {createNpcPresenter,createNpcSimulation} from './walk-npcs.js'
 import {selectInteractable} from './walk-interactions.js'
 import {seatFromAnchor} from './walk-seats.js'
 import {findApproachPoint,planWalkPath} from './walk-navigation.js'
+import {characterIds,characterPack} from './character-pack.js'
+import {createAnimatedCharacter,loadCharacterPack} from './walk-character.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -162,6 +164,30 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const walkSigns=createWalkSignposts(world,places)
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
   const session=createWalkSession()
+  let walkAvatar=null, charactersRequested=false
+  // Animated characters load after the first walk starts; until then, and if
+  // they fail, the procedural figures stay. Shaders compile before they show.
+  function loadCharacters(){
+    if(charactersRequested)return
+    charactersRequested=true
+    loadCharacterPack(characterIds).then(async models=>{
+      const make=(id,name)=>models.get(id) ? createAnimatedCharacter(models.get(id),{name}) : null
+      const player=make(characterPack.player,'Walk character')
+      const byNpc=new Map()
+      for(const npc of npcSim?.npcs ?? []){
+        const character=make(characterPack.npcs[npc.id],`NPC ${npc.name}`)
+        if(character)byNpc.set(npc,character)
+      }
+      const warm=new THREE.Group()
+      for(const character of [player,...byNpc.values()].filter(Boolean))warm.add(character.group)
+      world.add(warm)
+      await renderer.compileAsync(warm,walking.camera,world).catch(()=>{})
+      world.remove(warm)
+      if(player){world.add(player.group);player.group.visible=false;walkAvatar?.useCharacter(player)}
+      npcView?.attachCharacters(byNpc,()=>graphics().animatedNpcs)
+      markDirty()
+    })
+  }
   // Campus NPCs appear on the first walk, once the walk space can place them.
   let npcSim=null, npcView=null, interactable=null, conversationId=null, npcChase=null, preview=null
   const seats=kit.anchors.filter(anchor=>anchor.kind==='seat').map((anchor,i)=>seatFromAnchor(anchor,'seat-'+i))
@@ -206,7 +232,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const walking=createWalkingView({
     canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,onWalkTarget:walkTowardTap,onAutoStatus,onGyroStatus,
     createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
-    createAvatar:()=>createWalkAvatar(world),reducedMotion,
+    createAvatar:()=>walkAvatar=createWalkAvatar(world),reducedMotion,
   })
   reducedMotion.addEventListener('change',markDirty)
   const onVisibility=()=>{
@@ -829,6 +855,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       // A restored viewpoint keeps its exact camera; other starts settle in.
       ensureNpcs()
       npcView.setVisible(true)
+      loadCharacters()
       if(!view)walking.beginArrival()
       session.transition(view ? 'exploring' : 'arriving')
       walkContact=null

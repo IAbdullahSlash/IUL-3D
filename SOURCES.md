@@ -98,6 +98,8 @@ The official campus tour, gallery and brochure requests returned HTTP 403 in thi
 
 `data/media/brick-wall.webp` is a resized and converted diffuse texture from **Brick Wall 08**, Amal Kumar, Poly Haven, CC0. It represents generic brickwork. [Asset](https://polyhaven.com/a/brick_wall_08) · [CC0](https://polyhaven.com/license) · [Source download](https://github.com/zuujis-cc0/polyhaven-textures-brick-and-block/tree/071f628caa54b5012c4295617c25529fa49db21e/brick_wall_08/1k)
 
+Walk mode's animated characters (`public/models/characters/`) are eight unmodified models from **Blocky Characters 2.0** by Kenney, CC0, with their textures and licence file. The walker wears `character-b`; campus NPCs wear `a`, `c`, `e`, `f`, `k`, `n` and `q` (see `src/character-pack.js`). The full pack is kept out of the repository. [Asset](https://kenney.nl/assets/blocky-characters) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
 The Hussainabad reference was inspected through the author's public repository and the Indiranagar reference through its documented screenshot. They informed the use of an oblique camera, rooftop detail and street activity. [Hussainabad, Live](https://github.com/IAbdullahSlash/Lucknow-3D) · [Indiranagar reference image](https://github.com/ummydev/awesome-claude-fable-games/blob/main/assets/covers/1-km-of-indiranagar.jpg)
 
 ## Residential quarter, sports courts and street furniture

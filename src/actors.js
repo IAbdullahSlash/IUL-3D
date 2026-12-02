@@ -73,6 +73,7 @@ export function batchActors(scene, actors) {
   const base = new THREE.Matrix4();
   const joint = new THREE.Matrix4();
   const world = new THREE.Matrix4();
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   let initial = true, count = actors.length;
   return {
     get count() { return count; },
@@ -89,6 +90,11 @@ export function batchActors(scene, actors) {
         const actor = actors[i];
         if (actor.parked && !initial) continue;
         place(actor);
+        // A figure drawn by an animated character instead collapses to nothing.
+        if (actor.hidden) {
+          for (const part of actor.parts) batches[part.shape].setMatrixAt(part.index, hidden);
+          continue;
+        }
         base.makeRotationY(actor.yaw);
         // `sit` (0–1) lowers the hips 0.22 m onto a 0.6 m seat and raises the legs.
         const sit = actor.sit ?? 0;
@@ -168,11 +174,28 @@ export function createWalkAvatar(scene) {
     actor.group.userData.excludeFromExport = true;
     actor.group.visible = false;
   }
+  // An animated character (walk-character.js) can stand in for the walking figure.
+  let character = null, last = null;
   return {
+    useCharacter(next) {
+      character = next;
+      last = null;
+    },
     update(position, yaw, stride, visible, cycling = false, sit = 0) {
-      avatar.group.visible = visible && !cycling;
+      const animated = character && !cycling;
+      avatar.group.visible = visible && !cycling && !animated;
       bike.group.visible = visible && cycling;
-      if (!visible) return;
+      if (character) character.group.visible = visible && animated;
+      if (!visible) { last = null; return; }
+      if (animated) {
+        const now = performance.now();
+        const dt = last ? Math.min(.1, (now - last.time) / 1000) : 0;
+        const speed = last && dt > 0 ? Math.hypot(position.x - last.x, position.z - last.z) / dt : 0;
+        last = { x: position.x, z: position.z, time: now };
+        character.setPose(position, yaw);
+        character.update(dt, { speed, sprinting: stride.amount > .5, sit });
+        return;
+      }
       if (cycling) {
         Object.assign(rider, position, { yaw });
         bike.update(0);
@@ -185,7 +208,7 @@ export function createWalkAvatar(scene) {
       });
       avatar.update(0);
     },
-    dispose() { avatar.dispose(); bike.dispose(); },
+    dispose() { avatar.dispose(); bike.dispose(); character?.dispose(); },
   };
 }
 

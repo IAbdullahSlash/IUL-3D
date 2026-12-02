@@ -190,13 +190,48 @@ export function createNpcPresenter(world, sim, { canSee, maxPlates = 3, plateRan
   plates.add(...sprites.values())
   world.add(plates)
   const eye = new THREE.Vector3(), head = new THREE.Vector3()
-  let nextPlates = 0, shown = new Set()
+  let nextPlates = 0, shown = new Set(), lastTime = null
+  // Animated stand-ins (walk-character.js): the nearest few NPCs within 40 m,
+  // kept until they pass 45 m so figures do not swap back and forth at the edge.
+  let characters = new Map(), limit = () => 0
+  const active = new Set()
+  function updateCharacters(pose, dt) {
+    const ranked = [...characters.keys()]
+      .map((npc) => ({ npc, distance: Math.hypot(npc.x - pose.x, npc.z - pose.z) }))
+      .filter(({ npc, distance }) => distance <= (active.has(npc) ? 45 : 40))
+      .sort((a, b) => a.distance - b.distance).slice(0, limit())
+    const next = new Set(ranked.map(({ npc }) => npc))
+    for (const [npc, character] of characters) {
+      const on = next.has(npc)
+      npc.hidden = on
+      character.group.visible = on
+      if (!on) { active.delete(npc); continue }
+      active.add(npc)
+      const speed = dt > 0 && npc.lastX !== undefined ? Math.hypot(npc.x - npc.lastX, npc.z - npc.lastZ) / dt : 0
+      character.setPose(npc, npc.yaw)
+      character.update(dt, { speed, activity: npc.state, talking: npc.talkingTo === 'walker' || npc.state === 'talk' })
+    }
+    for (const npc of characters.keys()) { npc.lastX = npc.x; npc.lastZ = npc.z }
+  }
   return {
+    /** Gives NPCs animated characters; `maxCount()` is the graphics tier's budget. */
+    attachCharacters(byNpc, maxCount) {
+      characters = byNpc
+      limit = maxCount
+      for (const character of characters.values()) {
+        character.group.visible = false
+        world.add(character.group)
+      }
+    },
     setVisible(visible) {
       figures.group.visible = visible
       plates.visible = visible
+      if (!visible) for (const [npc, character] of characters) { character.group.visible = false; npc.hidden = false; active.delete(npc) }
     },
     update(pose, time) {
+      const dt = lastTime === null ? 0 : Math.min(.1, (time - lastTime) / 1000)
+      lastTime = time
+      if (pose && characters.size) updateCharacters(pose, dt)
       figures.update(0, () => {})
       for (const [npc, sprite] of sprites) sprite.position.set(npc.x, npc.y + 2.15, npc.z)
       if (!pose || time < nextPlates) return
@@ -209,6 +244,7 @@ export function createNpcPresenter(world, sim, { canSee, maxPlates = 3, plateRan
       for (const [npc, sprite] of sprites) sprite.visible = shown.has(npc)
     },
     dispose() {
+      for (const character of characters.values()) character.dispose()
       figures.dispose()
       world.remove(plates)
       for (const sprite of sprites.values()) {
