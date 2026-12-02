@@ -1280,6 +1280,20 @@ dialog::backdrop {
   font-size: 11px;
   color: var(--walk-muted);
 }
+/* Campus name above the live place label; a route destination below it. */
+.walk-origin .walk-campus {
+  margin: 0 0 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.walk-origin #walk-place {
+  font-size: 14px;
+}
+.walk-origin #walk-origin {
+  color: #b7dbc1;
+}
 .walk-buttons {
   display: flex;
   gap: 6px;

@@ -1,0 +1,67 @@
+import { places, paths } from './places.js'
+
+// Landmark zones for Walk mode's "where am I" label. Each named place gets a
+// rotated rectangle around its footprint, widened to take in its forecourt;
+// small spots win over the buildings that contain them, buildings over open
+// grounds, and the campus drives fill the gaps between them. Margins and
+// priorities are authored; footprints come from places.js.
+const byKind = {
+  spot: { priority: 4, margin: 3 },
+  gate: { priority: 3, margin: 9 },
+  ground: { priority: 1, margin: 2 },
+  garden: { priority: 1, margin: 1.5 },
+  parking: { priority: 1.5, margin: 2 },
+}
+const building = { priority: 2, margin: 8 }
+
+// Short labels where a place's full name carries a second part for the directory.
+const labels = {
+  library: 'Central Library',
+  hospital: 'Integral Hospital',
+  'gate-3': 'Gate 3',
+  'examination-cell': 'Examination Cell',
+  medical: 'Medical Block',
+}
+
+const drives = [
+  { path: 'Main avenue', label: 'Main Avenue', width: 15 },
+  { path: 'North drive', label: 'North Drive', width: 12 },
+  { path: 'Medical drive', label: 'Medical Drive', width: 12 },
+  { path: 'Hostel road', label: 'Hostel Road', width: 12 },
+  { path: 'South approach', label: 'South Approach', width: 12 },
+  { path: 'Hall road', label: 'Hall Road', width: 11 },
+]
+
+export const landmarkZones = [
+  ...places.map((place) => {
+    const { priority, margin } = byKind[place.kind] ?? building
+    return {
+      id: place.id, label: labels[place.id] ?? place.name, priority, kind: 'rect',
+      x: place.x, z: place.z, rotation: place.rotation || 0,
+      hw: place.w / 2 + margin, hd: place.d / 2 + margin,
+    }
+  }),
+  // Some modeled entrances stand well off a footprint's box (Block A, Block B), so
+  // each place also names the ground around its entrance.
+  ...places.filter((place) => place.entrance).map((place) => {
+    const { priority } = byKind[place.kind] ?? building
+    const [x, z] = place.entrance
+    return {
+      id: `${place.id}:entrance`, label: labels[place.id] ?? place.name, priority, kind: 'rect',
+      x, z, rotation: place.rotation || 0, hw: 12, hd: 12,
+    }
+  }),
+  ...drives.flatMap(({ path, label, width }) => {
+    const points = paths.find((p) => p.name === path)?.points
+    return points ? [{ id: `drive:${path}`, label, priority: 0, kind: 'corridor', points, halfWidth: width / 2 }] : []
+  }),
+]
+
+// Indoor areas take the label of the room the walker is in (see walkInteriorAt).
+export const interiorLabels = {
+  auditorium: 'Central Auditorium',
+  'examination-cell': 'Examination Cell',
+  library: 'Central Library',
+  'opd-atrium': 'OPD Building',
+  'opd-lobby': 'OPD Building',
+}

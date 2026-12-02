@@ -12,6 +12,8 @@ import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
 import { drawWalkMinimap } from './walk-minimap.js'
+import { createLandmarkTracker } from './walk-landmarks.js'
+import { interiorLabels, landmarkZones } from './campus-walk-data.js'
 import { defaultWalkHour } from './walk-atmosphere.js'
 import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, saveViewpoints, viewpointLimit } from './walk-viewpoints.js'
 
@@ -158,8 +160,8 @@ $('#app').innerHTML = `<header class="topbar">
     <div id="walk-hud" class="walk-hud" role="region" aria-label="Walking controls" hidden>
       <div class="walk-top">
         <div class="walk-location">
-          <div class="walk-origin">${icon('footprints', 19)}<div><strong>Walk mode</strong><span id="walk-origin"></span></div></div>
-          <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button><button data-action="open-walk-jump" aria-haspopup="dialog">Jump to…</button></div>
+          <div class="walk-origin">${icon('footprints', 19)}<div><span class="walk-campus">Integral University</span><strong id="walk-place">Campus</strong><span id="walk-origin" hidden></span></div></div>
+          <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button></div>
         </div>
         <div class="walk-buttons"><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-pause" aria-keyshortcuts="Escape" aria-haspopup="dialog">${icon('list', 17)}<span>Pause</span></button></div>
       </div>
@@ -171,8 +173,7 @@ $('#app').innerHTML = `<header class="topbar">
           <button data-action="clear-walk-guidance">End directions</button>
         </div>
         <div class="walk-buttons">
-          <button data-action="walk-recover" title="Return to the last point on the route" aria-label="Return to path">${icon('compass', 16)}<span>Return to path</span></button>
-          <button data-action="walk-settings" aria-label="Walk settings">${icon('list', 16)}<span>Settings</span></button>
+          <button id="walk-recover" data-action="walk-recover" title="Return to the last point on the route" aria-label="Return to path" hidden>${icon('compass', 16)}<span>Return to path</span></button>
         </div>
       </section>
       <div class="walk-minimap">
@@ -184,7 +185,7 @@ $('#app').innerHTML = `<header class="topbar">
         <div class="walk-buttons"><button data-action="walk-run" aria-pressed="false">Jog</button><button data-action="walk-hop">Hop</button></div>
       </div>
       <p class="walk-touch-hint">Hold to move · Double-tap to walk</p>
-      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><span id="walk-look"></span></div>
+      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><div><kbd>M</kbd> Map</div><div><kbd>Esc</kbd> Pause</div><span id="walk-look"></span></div>
     </div>
     <div class="walk-replay-bar" id="walk-replay-bar" hidden><span>Replaying your walk</span><button data-action="cancel-walk-replay">End replay</button></div>
     <span id="walk-recording-badge" class="walk-recording-badge" hidden>Recording walk</span>
@@ -220,6 +221,9 @@ $('#app').innerHTML = `<header class="topbar">
       <button class="secondary" data-action="walk-cycle" aria-pressed="false" aria-keyshortcuts="B">Cycle mode</button>
       <p id="walk-cycle-status" class="walk-modal-note" hidden>Cycle mode resumes outdoors.</p>
       <button class="secondary" data-action="walk-spots">${icon('bookmark', 16)} Viewpoints &amp; replay</button>
+      <button class="secondary" data-action="open-walk-jump" aria-haspopup="dialog">${icon('map-pin', 16)} Jump to a place</button>
+      <button class="secondary" data-action="walk-settings" aria-haspopup="dialog">${icon('list', 16)} Settings</button>
+      <button class="secondary" data-action="walk-recover-start">${icon('compass', 16)} Return to starting point</button>
       <button class="secondary" data-action="walk-exit">Exit Walk mode</button>
     </div>
   </div>
@@ -616,6 +620,27 @@ function showWalkMessage(text) {
   message.hidden = false
   walkMessageTimer = setTimeout(() => { message.hidden = true }, 3600)
 }
+// The place label follows landmark zones as you walk; the line beneath it shows
+// only a route destination.
+const landmarks = createLandmarkTracker(landmarkZones)
+const placeLabels = new Map(landmarkZones.map((zone) => [zone.id, zone.label]))
+function setWalkDestination(text) {
+  const line = $('#walk-origin')
+  line.textContent = text
+  line.hidden = !text
+}
+function walkPlaceName(pose, time) {
+  const interior = scene.walking.interior
+  if (interior) return interiorLabels[interior] ?? placeLabels.get(interior) ?? 'Indoors'
+  return landmarks.update(pose, time / 1000)?.label ?? 'Campus grounds'
+}
+function updateWalkPlace(pose, time) {
+  const name = walkPlaceName(pose, time)
+  const chip = $('#walk-place')
+  if (chip.textContent === name) return
+  chip.textContent = name
+  $('#announcer').textContent = name
+}
 function startWalking(options, label = 'Gate 1') {
   if (!scene?.startWalk) return false
   const lastPose = walkRecording.active ? scene.walking.snapshot : null
@@ -634,7 +659,9 @@ function startWalking(options, label = 'Gate 1') {
   refreshWalkHud(scene.walking.pose, performance.now(), true)
   if (walkRoutePicker.open) walkRoutePicker.close()
   $('#app').classList.add('walking')
-  $('#walk-origin').textContent = label
+  landmarks.reset()
+  setWalkDestination(label.startsWith('To ') ? label : '')
+  updateWalkPlace(scene.walking.pose, performance.now())
   $('#walk-hud').hidden = false
   toggleLayers(false)
   $('#viewport').setAttribute('aria-label', 'Walk mode. Use W, A, S, D to move and arrow keys to move or turn.')
@@ -694,14 +721,17 @@ function clearWalkGuidance(restoreMap) {
   walkNav = null
   activeTour = null
   $('#walk-guidance-panel').hidden = true
+  $('#walk-recover').hidden = true
+  setWalkDestination('')
   scene.setWalkTurn(null)
   scene.setWalkDestination(null)
   scene.setRoute(restoreMap && state.route ? state.route.points : null)
 }
 function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = state.stairsFree) {
   walkNav = { to, route, stairsFree, guidance: buildGuidance(route.points), progress: 0, safe }
-  $('#walk-origin').textContent = `To ${byId(to).shortName}`
+  setWalkDestination(`To ${byId(to).shortName}`)
   $('#walk-guidance-panel').hidden = false
+  $('#walk-recover').hidden = false
   scene.setWalkTurn(null)
   scene.setWalkDestination(to)
   scene.setRoute(route.points.length > 1 ? route.points : null)
@@ -738,6 +768,7 @@ function refreshWalkHud(pose, time, force = false) {
   }
   if (!state.walking || !pose || (!force && time - lastWalkUpdate < 125)) return
   lastWalkUpdate = time
+  updateWalkPlace(pose, time)
   drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded)
   if (!walkNav) return
   const nav = walkNav, point = [pose.x, pose.z]
@@ -964,7 +995,7 @@ function jumpWalking() {
     $('#walk-message').hidden = true
     if (walkJumpDialog.open) walkJumpDialog.close()
     clearWalkGuidance(false)
-    $('#walk-origin').textContent = name
+    landmarks.reset()
     $('#viewport').focus({ preventScroll: true })
     if (destination) routeFromHere(destination, tour, stairsFree)
     refreshWalkHud(scene.walking.pose, performance.now(), true)
@@ -1158,15 +1189,17 @@ document.addEventListener('click', (ev) => {
     }
     case 'clear-walk-guidance':
       clearWalkGuidance(false)
-      $('#walk-origin').textContent = 'Explore campus'
       $('#viewport').focus({ preventScroll: true })
       refreshWalkHud(scene.walking.pose, performance.now(), true)
       break
+    case 'walk-recover-start':
     case 'walk-recover': {
+      if (walkPauseDialog.open) walkPauseDialog.close()
       const lastPose = scene.walking.snapshot
-      if (scene.walking.recover(walkNav?.safe)) {
+      if (scene.walking.recover(action === 'walk-recover' ? walkNav?.safe : undefined)) {
+        landmarks.reset()
         stopWalkRecording(lastPose)
-        showWalkMessage(walkNav ? 'Returned to the path.' : 'Returned to your walk starting point.')
+        showWalkMessage(action === 'walk-recover' && walkNav ? 'Returned to the path.' : 'Returned to your walk starting point.')
         $('#viewport').focus({ preventScroll: true })
         refreshWalkHud(scene.walking.pose, performance.now(), true)
       } else showWalkMessage('No clear return point is available.')
@@ -1202,6 +1235,7 @@ document.addEventListener('click', (ev) => {
       startWalking({ placeId: state.selected }, byId(state.selected).shortName)
       break
     case 'open-walk-jump':
+      if (walkPauseDialog.open) walkPauseDialog.close()
       openWalkJump()
       break
     case 'close-walk-jump':
@@ -1415,6 +1449,11 @@ document.addEventListener('keydown', (ev) => {
     if (ev.code === 'KeyR' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
       ev.preventDefault()
       chooseWalkRoute()
+    }
+    // M expands or collapses the minimap. F is reserved for a campus finder.
+    if (ev.code === 'KeyM' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault()
+      $('[data-action="walk-minimap"]').click()
     }
     return
   }

@@ -5,6 +5,7 @@ import { angleDelta, easeWalkHeight, walkBob } from './walk-motion.js'
 import { bindWalkTouch } from './walk-touch.js'
 import { createWalkGyro } from './walk-gyro.js'
 import { validWalkView } from './walk-viewpoints.js'
+import { createWalkCameraRig, walkFov } from './walk-camera.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
@@ -13,6 +14,8 @@ const eyeHeight = 1.58
 // Collision radii: a walker, and a rider whose handlebars and pedals reach wider.
 const walkerRadius = footRadius
 const riderRadius = .41
+// Velocity response (s⁻¹): softer than an instant start, a little quicker to stop.
+export const moveResponse = { accelerate: 14, release: 22 }
 const moveKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight',
@@ -22,11 +25,12 @@ export function createWalkingView({
   canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, onWalkTarget, onAutoStatus, onGyroStatus, invalidate, reducedMotion,
 }) {
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
-  const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
+  const eye = new Vector3(), probe = new Vector3()
+  const rig = createWalkCameraRig()
   const keys = new Set()
   const accessibleEdges = new Map()
   let space, avatar, position, input, drag, resetTouch, lockRequest, auto
-  let heading, pitch, zoom, armFraction, avatarHeading, stride, lastSafe
+  let heading, pitch, zoom, avatarHeading, stride, lastSafe, rigReset = true, arrivalPending = false
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
   let invert = false, comfort = false, visualHeight = 0
   let gyroX = 0, gyroY = 0
@@ -42,6 +46,7 @@ export function createWalkingView({
   }
 
   function look(dx, dy, scale) {
+    rig.skipArrival()
     const gain = scale * sensitivity
     heading += dx * gain
     pitch = MathUtils.clamp(pitch - dy * gain * (invert ? -1 : 1), -lookLimit, interior ? 1.48 : lookLimit)
@@ -51,11 +56,12 @@ export function createWalkingView({
   function setZoom(next) {
     const wasFirstPerson = firstPerson()
     zoom = MathUtils.clamp(next, 0, 7.2)
+    rig.skipArrival()
     if (firstPerson() === wasFirstPerson) {
       invalidate()
       return
     }
-    armFraction = 1
+    rigReset = true
     report()
   }
 
@@ -226,33 +232,28 @@ export function createWalkingView({
     camera.position.copy(eye)
     cameraSettling = false
     let showAvatar = false
-    if (!firstPerson()) {
-      const shoulder = interior ? 0.35 : 0.57
-      const reach = interior ? Math.min(zoom, 2.55) : zoom
-      arm.set(-s * flat * reach + c * shoulder, Math.max(-0.35, 0.56 - Math.sin(pitch) * reach),
-        c * flat * reach + s * shoulder)
-      let safe = 1
-      const distance = arm.length()
-      const count = Math.ceil(distance / 0.18)
-      for (let i = 1; i <= count; i++) {
-        probe.copy(eye).addScaledVector(arm, i / count)
-        if (!space.clear(probe.x, probe.y - 0.12, probe.z, 0.16, 0.24)) {
-          safe = (i - 1) / count
-          break
-        }
-      }
-      armFraction = Math.min(safe, MathUtils.damp(armFraction, safe, 9, dt))
-      cameraSettling = (safe - armFraction) * distance > 0.01
-      camera.position.addScaledVector(arm, armFraction)
-      showAvatar = distance * armFraction >= 0.95
+    if (firstPerson()) rigReset = true
+    else {
+      if (rigReset) rig.resetToPose(eye)
+      rigReset = false
+      if (arrivalPending && !steady) rig.beginArrival(eye, heading)
+      arrivalPending = false
+      const { distance, settling } = rig.update(camera, {
+        eye, heading, pitch, reach: zoom, interior, steady,
+        jog: riding ? 1 : jogTime / 1.25,
+        clear: (x, y, z, radius, height) => space.clear(x, y, z, radius, height),
+      }, dt)
+      cameraSettling = settling
+      showAvatar = distance >= .95
     }
+    arrivalPending = false
     probe.set(s * flat, Math.sin(pitch), -c * flat).add(camera.position)
     camera.lookAt(probe)
     avatar.update({ ...position, y: visualHeight }, avatarHeading, stride, showAvatar, riding)
   }
 
   function applyFov() {
-    camera.fov = (camera.aspect < .8 ? 68 : 59) - (comfort ? 12 : 0)
+    camera.fov = walkFov(camera.aspect, comfort)
     camera.updateProjectionMatrix()
   }
 
@@ -276,7 +277,7 @@ export function createWalkingView({
     avatarHeading = Math.PI - yaw
     pitch = view?.pitch ?? -.105
     if (view) zoom = view.zoom
-    armFraction = 1
+    rigReset = true
     stride = { phase: 0, amount: 0 }
     avatar ??= createAvatar()
     syncInterior()
@@ -320,6 +321,15 @@ export function createWalkingView({
       return true
     },
     get riding() { return cycling && !interior },
+    /** Settles the third-person camera in from behind and above (see walk-camera.js). */
+    beginArrival() {
+      arrivalPending = true
+      invalidate()
+    },
+    skipArrival() { rig.skipArrival(); arrivalPending = false },
+    get arriving() { return arrivalPending || rig.arriving },
+    /** Comfort view or reduced motion: automatic camera travel becomes a cut. */
+    get steadyCamera() { return comfort || reducedMotion.matches },
     setPaused(value) {
       paused = value
       if (paused) releaseInput()
@@ -369,6 +379,7 @@ export function createWalkingView({
       releaseInput()
       position = { ...target }
       visualHeight = target.y
+      rigReset = true
       syncInterior()
       updateCamera(0)
       invalidate()
@@ -463,7 +474,7 @@ export function createWalkingView({
       for (let i = 0; i < count; i++) {
         const step = dt / count
         // Release quickly near corners and smoothly pick up speed when steering.
-        const response = f || s || auto ? 24 : 34
+        const response = f || s || auto ? moveResponse.accelerate : moveResponse.release
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
         space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, onContact, riding ? riderRadius : walkerRadius)

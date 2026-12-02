@@ -19,6 +19,7 @@ import {replayBearing,replayPoint} from './walk-viewpoints.js'
 import {walkInteriorAt} from './walk-travel.js'
 import {createFrameMetrics,createWalkDebug} from './walk-debug.js'
 import {angleDelta} from './walk-motion.js'
+import {createWalkSession} from './walk-session.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -148,6 +149,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const walkAudio=createWalkAudio(paths,byId.get('cafeteria'))
   const walkSigns=createWalkSignposts(world,places)
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
+  const session=createWalkSession()
   let walkContact, contactUntil=0
   const walkDebug=import.meta.env.DEV ? createWalkDebug(world) : null
   const frameMetrics=import.meta.env.DEV ? createFrameMetrics() : null
@@ -269,8 +271,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden || !ready){previous=t;return}
     if(walking.active){
-      if(replay && renderWalkReplay(t)){quality.reset();previous=t;return}
-      if(walkFlight){
+      if(session.owner==='replay' && replay && renderWalkReplay(t)){quality.reset();previous=t;return}
+      if(session.owner==='flight' && walkFlight){
         quality.reset()
         const flight=walkFlight
         const t01=THREE.MathUtils.clamp((t-flight.started)/1050,0,1)
@@ -290,6 +292,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           return
         }
       }
+      // The walker's rig owns the camera: follow pause and the end of an arrival.
+      if(walking.paused)session.transition('paused')
+      else session.transition(walking.arriving ? 'arriving' : 'exploring')
       if(walking.paused || reducedMotion.matches)quality.reset()
       if(!dirty && reducedMotion.matches && !walking.moving && !walkContact){
         if(!walking.paused)onWalkPosition(walking.pose,t)
@@ -561,6 +566,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     walkDebug?.hide()
     syncWalkTarget()
     flyCamera.copy(walking.camera)
+    session.transition('replaying')
     replay={recording,onEnd,elapsed:0,showArrow:walkArrow.visible,
       duration:THREE.MathUtils.clamp(recording.distance*145,4500,24000)}
     if(route)route.visible=false
@@ -572,6 +578,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(!replay)return
     const {onEnd,showArrow}=replay
     replay=null
+    session.transition('exploring')
     if(route)route.visible=routeEnabled
     walkArrow.visible=showArrow
     walking.setPaused(false)
@@ -583,6 +590,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   function finishWalkJump({spawn,yaw,onArrival}){
     walking.placeWalker(spawn,yaw)
     walking.setPaused(false)
+    session.transition('exploring')
     syncCover(walking.interior)
     updateWalkSigns(walking.pose)
     onArrival()
@@ -599,10 +607,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const camera=walking.camera
     const from=camera.position.clone()
     const distance=Math.hypot(from.x-x,from.z-z)
-    if(reducedMotion.matches || distance<8){
+    // Comfort view and reduced motion cut straight to the destination.
+    if(walking.steadyCamera || distance<8){
       finishWalkJump({spawn,yaw,onArrival})
       return true
     }
+    session.transition('traveling')
     walking.setPaused(true)
     syncCover(null)
     flyCamera.copy(camera)
@@ -646,6 +656,17 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     },
     get graphicsQuality(){return {mode:qualityMode,tier:graphics().name}},
     setWalkSound(enabled){return walkAudio.setEnabled(enabled)},
+    get walkSession(){return session.state},
+    /** Ends an arrival or quick-travel flight at once, landing where it was heading. */
+    cancelCameraTransition(){
+      walking.skipArrival()
+      if(walkFlight){
+        const flight=walkFlight
+        walkFlight=null
+        finishWalkJump(flight)
+      }
+      markDirty()
+    },
     setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points, view}={}){
       cancelGroundPick()
@@ -657,6 +678,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       }
       walkFlight=null
       walking.setPaused(false)
+      // A restored viewpoint keeps its exact camera; other starts settle in.
+      if(!view)walking.beginArrival()
+      session.transition(view ? 'exploring' : 'arriving')
       walkContact=null
       walkDebug?.hide()
       quality.reset()
@@ -678,6 +702,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       walkFlight=null
       stopWalkReplay()
       walking.stop()
+      session.transition('overview')
       walkDebug?.hide()
       quality.reset()
       syncWalkTarget()
