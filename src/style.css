@@ -1591,6 +1591,53 @@ dialog::backdrop {
 .walk-pause-actions .secondary {
   margin: 0;
 }
+/* "Talk to …" prompt above the key hint, and the conversation's choices. */
+.walk-talk-prompt {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px 13px;
+  background: var(--walk-panel);
+  border: 1px solid #a5dcc466;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px #1930263b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.walk-talk-prompt kbd {
+  border: 1px solid #d8ece44d;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font: 11px var(--mono);
+}
+.walk-talk-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.walk-talk-options .secondary {
+  margin: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+#walk-talk-role {
+  margin: 2px 0 0;
+}
+#walk-talk-units {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
 .walk-pause-actions .secondary[aria-pressed='true'] {
   background: #deeee4;
   border-color: #7aab91;

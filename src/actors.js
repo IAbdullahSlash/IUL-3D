@@ -26,7 +26,7 @@ function transform(x, y, z, w, h, d) {
 }
 
 // Every figure shares these instanced meshes, including figures with different clothes and poses.
-function batchActors(scene, actors) {
+export function batchActors(scene, actors) {
   const group = new THREE.Group();
   const geometry = {
     box: new THREE.BoxGeometry(1, 1, 1),
@@ -127,7 +127,7 @@ function addPart(parts, shape, color, x, y, z, w, h, d, limb) {
   parts.push({ shape, color, matrix: transform(x, y, z, w, h, d), limb });
 }
 
-function student(index) {
+export function student(index) {
   const parts = [];
   const shirt = BROAD_COLORS[index % BROAD_COLORS.length];
   const skin = SKIN[index % SKIN.length];

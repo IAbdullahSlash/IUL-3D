@@ -14,6 +14,7 @@ import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './wa
 import { drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
+import { campusNpcs } from './campus-npcs.js'
 import { defaultWalkHour } from './walk-atmosphere.js'
 import { campusTime, clockLabel, isNightHour } from './walk-clock.js'
 import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, saveViewpoints, viewpointLimit } from './walk-viewpoints.js'
@@ -186,6 +187,7 @@ $('#app').innerHTML = `<header class="topbar">
         <div class="walk-buttons"><button data-action="walk-run" aria-pressed="false">Jog</button><button data-action="walk-hop">Hop</button></div>
       </div>
       <p class="walk-touch-hint">Hold to move · Double-tap to walk</p>
+      <div id="walk-talk-prompt" class="walk-talk-prompt" role="status" hidden><kbd>E</kbd><span></span></div>
       <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><div><kbd>M</kbd> Map</div><div><kbd>Esc</kbd> Pause</div><span id="walk-look"></span></div>
     </div>
     <div class="walk-replay-bar" id="walk-replay-bar" hidden><span>Replaying your walk</span><button data-action="cancel-walk-replay">End replay</button></div>
@@ -279,6 +281,14 @@ $('#app').innerHTML = `<header class="topbar">
     <button class="primary" data-action="route-to-landmark">${icon('route', 16)} Route here</button>
   </div>
 </dialog>
+<dialog id="walk-talk-dialog" aria-labelledby="walk-talk-name" aria-describedby="walk-talk-line">
+  <div class="modal-body">
+    <div class="modal-head"><div><h2 id="walk-talk-name"></h2><p id="walk-talk-role" class="walk-modal-note"></p></div><button class="icon-btn" data-action="close-walk-talk" aria-label="End conversation">${icon('x')}</button></div>
+    <p id="walk-talk-line" aria-live="polite"></p>
+    <ul id="walk-talk-units" hidden></ul>
+    <div id="walk-talk-options" class="walk-talk-options"></div>
+  </div>
+</dialog>
 <dialog id="about"><div class="modal-body"><div class="modal-head"><img src="/atlas.svg" width="36" height="36" alt=""><button class="icon-btn" data-action="close-about" aria-label="Close map information">${icon('x')}</button></div><p class="eyebrow">CAMPUS ATLAS</p><h2>About this map</h2><p>A 3D study of Integral University’s Phase 1 campus in Lucknow. Campus landmarks use public map positions. Building heights, façades, walking connections and activity are illustrative.</p><button class="secondary export-btn" data-action="export">${icon('box', 16)} Download 3D model (.glb)</button><p class="export-status" aria-live="polite"></p><div class="source-links"><a href="https://www.openstreetmap.org/search?query=Integral%20University%20Lucknow" target="_blank" rel="noreferrer">© OpenStreetMap contributors ${icon('arrow-up-right', 16)}</a><a href="https://overturemaps.org/" target="_blank" rel="noreferrer">Overture Maps Foundation ${icon('arrow-up-right', 16)}</a><a href="https://www.google.com/maps/search/?api=1&query=Integral+University+Lucknow" target="_blank" rel="noreferrer">View campus on Google Maps ${icon('arrow-up-right', 16)}</a><a href="/sources.html" target="_blank" rel="noreferrer">Model sources and credits ${icon('arrow-up-right', 16)}</a></div></div></dialog>`
 
 const walkRoutePicker = $('#walk-route-picker')
@@ -287,6 +297,7 @@ const walkPauseDialog = $('#walk-pause-dialog')
 const walkJumpDialog = $('#walk-jump-dialog')
 const walkLandmarkDialog = $('#walk-landmark-dialog')
 const walkSpotsDialog = $('#walk-spots-dialog')
+const walkTalkDialog = $('#walk-talk-dialog')
 const firstDayTour = ['library', 'cafeteria', 'block-d']
 
 function titleBar(kicker, title, subtitle) {
@@ -872,6 +883,70 @@ function showWalkLandmark(id) {
   $('[data-action="route-to-landmark"]').hidden = walkNav?.arrived && walkNav.to === id
   walkLandmarkDialog.showModal()
 }
+// Conversations with campus NPCs (see campus-npcs.js). Answers come from the
+// place descriptions and directory listings already shown elsewhere in the app.
+const npcScripts = new Map(campusNpcs.map((npc) => [npc.id, npc]))
+let walkTalkId = null
+function showWalkInteractable(npc) {
+  const prompt = $('#walk-talk-prompt')
+  prompt.hidden = !npc || !state.walking
+  if (!npc) return
+  const touch = matchMedia('(any-pointer: coarse)').matches
+  prompt.querySelector('kbd').hidden = touch
+  prompt.querySelector('span').textContent = `${touch ? 'Tap to talk to' : 'Talk to'} ${npc.name} · ${npc.role}`
+}
+function farewell() {
+  const button = document.createElement('button')
+  button.className = 'secondary'
+  button.dataset.action = 'close-walk-talk'
+  button.textContent = 'Thanks, bye'
+  return button
+}
+function renderTalk(npc, line, placeId) {
+  $('#walk-talk-line').textContent = line
+  const units = placeId ? buildingProfiles[placeId]?.units ?? [] : []
+  const list = $('#walk-talk-units')
+  list.replaceChildren(...units.slice(0, 5).map((unit) => {
+    const item = document.createElement('li')
+    item.textContent = unit.location ? `${unit.name} · ${unit.location}` : unit.name
+    return item
+  }))
+  list.hidden = !units.length
+  const options = $('#walk-talk-options')
+  options.replaceChildren(...npc.options.map((option, index) => {
+    const button = document.createElement('button')
+    button.className = 'secondary'
+    button.dataset.action = 'walk-talk-option'
+    button.dataset.index = String(index)
+    button.textContent = option.label
+    return button
+  }), farewell())
+}
+function openWalkTalk(id) {
+  const npc = npcScripts.get(id)
+  if (!state.walking || !npc || document.querySelector('dialog[open]')) return
+  scene.walking.releaseInput()
+  scene.beginConversation(id)
+  walkTalkId = id
+  $('#walk-talk-name').textContent = npc.name
+  $('#walk-talk-role').textContent = npc.role
+  renderTalk(npc, npc.greeting)
+  walkTalkDialog.showModal()
+  walkTalkDialog.querySelector('[data-action="walk-talk-option"]')?.focus()
+}
+function chooseWalkTalkOption(index) {
+  const npc = npcScripts.get(walkTalkId)
+  const option = npc?.options[index]
+  if (!option) return
+  if (option.about) {
+    const place = byId(option.about)
+    renderTalk(npc, place?.description ?? 'I am not sure, sorry.', option.about)
+    return
+  }
+  walkTalkDialog.close()
+  if (option.tour) routeFromHere(firstDayTour[0], { index: 0 })
+  else if (option.route && routeFromHere(option.route)) showWalkMessage(`${npc.name} pointed the way to ${byId(option.route).shortName}.`)
+}
 function onGyroStatus(status) {
   const message = {
     denied: 'Motion sensor permission was denied.',
@@ -1212,6 +1287,12 @@ document.addEventListener('click', (ev) => {
     case 'walk-arrival-details':
       if (walkNav?.arrived) showWalkLandmark(walkNav.to)
       break
+    case 'walk-talk-option':
+      chooseWalkTalkOption(Number(target.dataset.index))
+      break
+    case 'close-walk-talk':
+      walkTalkDialog.close()
+      break
     case 'walk-tour':
       routeFromHere(firstDayTour[0], { index: 0 })
       break
@@ -1513,7 +1594,11 @@ document.addEventListener('keydown', (ev) => {
 $('#about').addEventListener('click', (e) => {
   if (e.target === $('#about')) $('#about').close()
 })
-for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog, walkSpotsDialog]) {
+walkTalkDialog.addEventListener('close', () => {
+  if (walkTalkId) scene.endConversation(walkTalkId)
+  walkTalkId = null
+})
+for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog, walkSpotsDialog, walkTalkDialog]) {
   dialog.addEventListener('close', () => {
     if (!state.walking || walkJumping || walkReplaying || document.querySelector('dialog[open]')) return
     if (dialog === walkPauseDialog || dialog === walkSpotsDialog) scene.walking.setPaused(false)
@@ -1523,7 +1608,7 @@ for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, w
 sidebar()
 const mapLoaded = () => $('.map-loading')?.remove()
 const opts = {
-  onSelect: pick, onCameraChange, onWalkChange, onFirstFrame: mapLoaded, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
+  onSelect: pick, onCameraChange, onWalkChange, onFirstFrame: mapLoaded, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkInteract: showWalkInteractable, onWalkTalk: openWalkTalk, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
   onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
 }
 function startCampus() {

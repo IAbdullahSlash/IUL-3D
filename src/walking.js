@@ -5,7 +5,7 @@ import { angleDelta, easeWalkHeight, walkBob } from './walk-motion.js'
 import { bindWalkTouch } from './walk-touch.js'
 import { createWalkGyro } from './walk-gyro.js'
 import { validWalkView } from './walk-viewpoints.js'
-import { createWalkCameraRig, walkFov } from './walk-camera.js'
+import { createWalkCameraRig, resolveCameraClearance, walkFov } from './walk-camera.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
@@ -303,6 +303,10 @@ export function createWalkingView({
       return height
     },
     debugNearby(pose) { return space?.debugNearby(pose) ?? [] },
+    /** Whether a clear line runs between two points (eye to eye, for name plates). */
+    canSee(from, to) {
+      return !!space && resolveCameraClearance((x, y, z, radius, height) => space.clear(x, y, z, radius, height), from, to, { step: .5, radius: .05, height: .1 }) === 1
+    },
     get interior() { return interior },
     get paused() { return paused },
     get autoTarget() { return auto?.target },

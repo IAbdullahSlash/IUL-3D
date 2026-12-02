@@ -21,6 +21,9 @@ import {createFrameMetrics,createWalkDebug} from './walk-debug.js'
 import {angleDelta} from './walk-motion.js'
 import {createWalkSession} from './walk-session.js'
 import {createContactShadows,nearestFigures} from './walk-shadows.js'
+import {campusNpcs} from './campus-npcs.js'
+import {createNpcPresenter,createNpcSimulation} from './walk-npcs.js'
+import {selectInteractable} from './walk-interactions.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -76,7 +79,7 @@ function walkEntry(place, points) {
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkUnlock,onAutoStatus=()=>{},onGyroStatus,onWalkChange=()=>{},onFirstFrame=()=>{},joystick}={}) {
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkInteract=()=>{},onWalkTalk,onWalkUnlock,onAutoStatus=()=>{},onGyroStatus,onWalkChange=()=>{},onFirstFrame=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   const touchDevice=window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0
   const initialLevel=initialWalkQuality({touch:touchDevice,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency})
@@ -157,6 +160,18 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const walkSigns=createWalkSignposts(world,places)
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
   const session=createWalkSession()
+  // Campus NPCs appear on the first walk, once the walk space can place them.
+  let npcSim=null, npcView=null, interactable=null
+  function ensureNpcs(){
+    if(npcSim)return
+    npcSim=createNpcSimulation(campusNpcs,{snap:point=>walking.findSpawn(point,3)})
+    npcView=createNpcPresenter(world,npcSim,{canSee:(a,b)=>walking.canSee(a,b)})
+  }
+  function setInteractable(next){
+    if(next===interactable)return
+    interactable=next
+    onWalkInteract(next ? {id:next.id,name:next.name,role:next.role} : null)
+  }
   let walkContact, contactUntil=0
   const walkDebug=import.meta.env.DEV ? createWalkDebug(world) : null
   const frameMetrics=import.meta.env.DEV ? createFrameMetrics() : null
@@ -319,7 +334,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       const interval=t-previous
       const dt=THREE.MathUtils.clamp(interval/1000,0,.24)
       const updateStart=frameMetrics ? performance.now() : 0
-      walking.update(dt,actors.obstaclesNear(walking.pose),walkDebug?.enabled ? contact=>{
+      walking.update(dt,[...actors.obstaclesNear(walking.pose),...(npcSim?.obstaclesNear(walking.pose)??[])],walkDebug?.enabled ? contact=>{
         walkContact=contact
         contactUntil=t+600
       } : undefined)
@@ -327,10 +342,16 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       if(!walking.paused){
         onWalkPosition(walkPose,t)
         walkAudio.update(walkPose,walking.interior,walking.riding)
-        if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
+        if(!reducedMotion.matches){
+          actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
+          npcSim?.update(Math.min(dt,.12),walkPose)
+        }
+        npcView?.update(walkPose,t)
+        setInteractable(npcSim ? selectInteractable(walkPose,walkPose.heading,npcSim.npcs) : null)
         const walker={x:walkPose.x,y:walkPose.y,z:walkPose.z,radius:walkPose.radius+.06}
-        contactShadows.update([walker,...nearestFigures(walkPose,actors.figures(walkPose),graphics().contactShadows-1)],atmosphere.daylight)
-      }
+        const nearby=[...actors.figures(walkPose),...(npcSim?.figures(walkPose)??[])]
+        contactShadows.update([walker,...nearestFigures(walkPose,nearby,graphics().contactShadows-1)],atmosphere.daylight)
+      }else setInteractable(null)
       if(walking.paused)walkAudio.silence()
       atmosphere.update(walkPose)
       updateWalkSigns(walkPose)
@@ -410,6 +431,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     onAutoStatus('Double-tap a nearby open path.')
   }
   function inspectWalkSign(e) {
+    // E, or a tap on a touch screen, talks to the NPC in front of the walker.
+    if(interactable && onWalkTalk && (!e || e.pointerType!=='mouse')){onWalkTalk(interactable.id);return true}
     if(!onWalkInspect)return false
     if(e)rayAt(e,walking.camera)
     else raycaster.setFromCamera(pointer.set(0,0),walking.camera)
@@ -667,6 +690,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     get graphicsQuality(){return {mode:qualityMode,tier:graphics().name}},
     setWalkSound(enabled){return walkAudio.setEnabled(enabled)},
     get walkSession(){return session.state},
+    /** The NPC turns to the walker; endConversation lets it carry on. */
+    beginConversation(id){return npcSim?.beginConversation(id)},
+    endConversation(id){npcSim?.endConversation(id)},
+    npc(id){return npcSim?.byId.get(id)},
     /** Ends an arrival or quick-travel flight at once, landing where it was heading. */
     cancelCameraTransition(){
       walking.skipArrival()
@@ -689,6 +716,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       walkFlight=null
       walking.setPaused(false)
       // A restored viewpoint keeps its exact camera; other starts settle in.
+      ensureNpcs()
+      npcView.setVisible(true)
       if(!view)walking.beginArrival()
       session.transition(view ? 'exploring' : 'arriving')
       walkContact=null
@@ -713,6 +742,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       stopWalkReplay()
       walking.stop()
       contactShadows.hide()
+      npcView?.setVisible(false)
+      setInteractable(null)
       session.transition('overview')
       walkDebug?.hide()
       quality.reset()
