@@ -55,28 +55,58 @@ function field(k,p) {
   k.owner(null)
 }
 
+// Campus reels show slender, often leaning trunks with three or four metres of
+// clear stem, forking into a light canopy of separate leaf clusters (neem and
+// similar shade trees), tall narrow Ashoka trees, and the odd date palm.
+// Each branch draws the same number of random values as before, so every tree
+// keeps its place in the generated layout.
 function plantedTree(k,x,z,size,rnd,variant=Math.floor(rnd()*5)) {
   k.layer('trees')
   const tones=leafTones[variant%leafTones.length],h=size
-  k.cylinder(x,h*.25,z,h*.105,h*.49,h*.105,'#8a8069')
   if(rnd()<.11){
     // Date palms have a slim trunk and individual arching fronds.
+    k.cylinder(x,h*.25,z,h*.105,h*.49,h*.105,'#8a8069')
     k.cylinder(x,h*.43,z,h*.062,h*.86,h*.062,'#a79878')
     for(let j=0;j<8;j++){
       const a=j*Math.PI/4+rnd()*.16
       k.part('bush',x+Math.sin(a)*h*.20,h*.83,z+Math.cos(a)*h*.20,h*.13,h*.16,h*.60,j%2?tones[0]:tones[1],a,-.22)
       k.part('bush',x+Math.sin(a)*h*.43,h*.68,z+Math.cos(a)*h*.43,h*.10,h*.09,h*.35,tones[0],a,.6)
     }
-  }else if(rnd()<.11){
-    for(let j=0;j<3;j++)k.part('cone',x,h*(.56+j*.205),z,h*(.78-j*.15),h*(.85-j*.13),h*(.78-j*.15),j===1?tones[1]:tones[0],rnd()*2)
-  }else{
-    k.part('crown',x,h*.71,z,h*.91,h*.84,h*.85,tones[0],rnd()*5)
-    for(let t=0;t<3;t++){
-      const a=t*2.095+rnd()*.35
-      k.part('bush',x+Math.cos(a)*h*.23,h*(.64+rnd()*.11),z+Math.sin(a)*h*.23,h*.62,h*.64,h*.62,t===0?tones[1]:tones[0],rnd()*5)
-    }
-    k.part('crown',x-h*.065,h*.89,z+h*.05,h*.64,h*.57,h*.60,tones[1],rnd()*4)
+  }else if(rnd()<.11)ashokaTree(k,x,z,h,[rnd(),rnd(),rnd()])
+  else shadeTree(k,x,z,h,tones,Array.from({length:11},()=>rnd()))
+}
+/** Tall, narrow Ashoka (Polyalthia longifolia) with drooping dark foliage. */
+function ashokaTree(k,x,z,size,r){
+  const h=size*(1.05+r[0]*.2),w=Math.max(1.1,h*.16)
+  k.cylinder(x,h*.1,z,.18,h*.2,.18,'#5f5644')
+  k.part('cone',x,h*.5,z,w,h*.72,w,'#2f5a3a',r[1]*2)
+  k.part('cone',x,h*.7,z,w*.8,h*.5,w*.8,'#3c6a44',r[2]*2)
+  k.part('cone',x,h*.32,z,w*1.08,h*.3,w*1.08,'#2f5a3a',r[1]*3)
+}
+/** Leaning stem, three forked branches and a broken canopy of flattened clusters. */
+function shadeTree(k,x,z,size,tones,r){
+  const h=size*.92,bark='#6b6151'
+  const rad=Math.max(.11,h*.024),stem=h*(.4+r[0]*.1)
+  const lean=(r[1]-.5)*.2,heading=r[2]*Math.PI*2
+  // The stem leans from its base; three branches fork from its top.
+  const tx=x+Math.sin(heading)*Math.sin(lean)*stem,tz=z+Math.cos(heading)*Math.sin(lean)*stem,ty=Math.cos(lean)*stem
+  k.part('cylinder',(x+tx)/2,ty/2,(z+tz)/2,rad*2,stem,rad*2,bark,heading,lean)
+  const reach=h*.3, light=tones[1], dark=tones[0]
+  const ends=[]
+  for(let i=0;i<3;i++){
+    const a=heading+i*2.09+(r[3+i]-.5)*.7,tilt=.42+r[6+i]*.28
+    const ex=tx+Math.sin(a)*Math.sin(tilt)*reach,ez=tz+Math.cos(a)*Math.sin(tilt)*reach,ey=ty+Math.cos(tilt)*reach
+    k.part('cylinder',(tx+ex)/2,(ty+ey)/2,(tz+ez)/2,rad*1.1,reach,rad*1.1,bark,a,tilt)
+    ends.push([ex,ey,ez,a])
+    const spread=h*(.32+r[6+i]*.08)
+    k.part('crown',ex,ey+h*.04,ez,spread,h*(.15+r[3+i]*.04),spread*.92,i===1?light:dark,a)
   }
+  // Overlapping clusters fill the gaps between branches and over the fork.
+  for(let i=0;i<3;i++){
+    const [ax,ay,az]=ends[i],[bx,by,bz]=ends[(i+1)%3]
+    k.part('crown',(ax+bx)/2*.7+tx*.3,Math.max(ay,by)+h*.08,(az+bz)/2*.7+tz*.3,h*.26,h*.12,h*.24,i%2?dark:light,r[9+i%2]*5)
+  }
+  k.part('crown',tx,ty+reach*1.02,tz,h*.3,h*.15,h*.28,light,r[9]*5)
 }
 function bench(k,x,z,yaw=0){
   k.layer('furniture')
@@ -446,7 +476,7 @@ export function landscape(k,scene,places,paths) {
       if(!fitTrees(x,z,1.15))continue
       const size=5.2+rand()*3.5
       plantedTree(k,x,z,size,rand)
-      if(s.kind==='drive')paintedTrunk(k,x,z,size*.0525)
+      if(s.kind==='drive')paintedTrunk(k,x,z,size*.031)
     }
   }
   // A row of columnar conifers stands behind the railing north of Gate 1 in the aerial.
