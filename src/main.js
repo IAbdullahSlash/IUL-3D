@@ -232,6 +232,8 @@ $('#app').innerHTML = `<header class="topbar">
     <label class="walk-option"><input id="walk-invert-look" type="checkbox"> Invert vertical look</label>
     <label class="walk-option"><input id="walk-comfort" type="checkbox"> Comfort view <small>Narrower field of view and steady camera</small></label>
     <label>Movement speed <select id="walk-pace"><option value="0.75">Leisurely</option><option value="1" selected>Standard</option><option value="1.2">Brisk</option></select></label>
+    <label>Graphics quality <select id="walk-quality" aria-describedby="walk-quality-status"><option value="auto" selected>Auto</option><option value="high">High</option><option value="standard">Standard</option><option value="low">Low</option><option value="battery">Battery saver</option></select></label>
+    <p id="walk-quality-status" class="walk-modal-note" role="status"></p>
     ${import.meta.env.DEV ? '<label class="walk-option"><input id="walk-debug-toggle" type="checkbox"> Show collision boxes</label>' : ''}
     <div class="walk-gyro-settings">
       <label class="walk-option"><input id="walk-gyro" type="checkbox" aria-describedby="walk-gyro-status"> Tilt to look</label>
@@ -819,6 +821,13 @@ function onGyroStatus(status) {
   field.textContent = message || ''
   field.hidden = !message
 }
+const qualityNames = { high: 'High', standard: 'Standard', low: 'Low', battery: 'Battery saver' }
+function showGraphicsQuality() {
+  const { mode, tier } = scene.graphicsQuality
+  $('#walk-quality-status').textContent = mode === 'auto'
+    ? `Auto is using ${qualityNames[tier]}. It lowers detail if frames slow down.`
+    : `${qualityNames[tier]} is fixed.`
+}
 function updateWalkSettings() {
   scene.walking.configure({
     lookSpeed: Number($('#walk-sensitivity').value),
@@ -1165,6 +1174,7 @@ document.addEventListener('click', (ev) => {
     }
     case 'walk-settings':
       scene.walking.releaseInput()
+      showGraphicsQuality()
       walkSettingsDialog.showModal()
       break
     case 'close-walk-settings':
@@ -1371,6 +1381,9 @@ document.addEventListener('input', async (ev) => {
       status.textContent = 'Sound could not start in this browser.'
       status.hidden = false
     }
+  } else if (ev.target.id === 'walk-quality') {
+    scene.setGraphicsQuality(ev.target.value)
+    showGraphicsQuality()
   } else if (walkSettingsDialog.contains(ev.target)) updateWalkSettings()
   if (ev.target.id === 'search') {
     state.query = ev.target.value

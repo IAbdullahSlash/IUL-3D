@@ -8,16 +8,16 @@ import {createActors,createWalkAvatar} from './actors.js'
 import {places} from './places.js'
 import {campusPaths as paths,siteGroundY,siteOutline} from './campus-site.js'
 import {addCampusSigns, facadeViews, localPosition} from './campus-signs.js'
-import {walkSpaceFromScene} from './walk-space.js'
+import {setWalkSolid,walkSpaceFromScene} from './walk-space.js'
 import {createWalkingView} from './walking.js'
 import {createWalkSignposts} from './walk-signposts.js'
 import {walkedFraction} from './walk-guidance.js'
 import {createWalkAtmosphere} from './walk-atmosphere.js'
 import {createWalkAudio} from './walk-audio.js'
-import {createWalkQuality,initialWalkQuality,qualityLevels} from './walk-quality.js'
+import {createWalkQuality,initialWalkQuality,qualityProfile,renderPixelRatio} from './walk-quality.js'
 import {replayBearing,replayPoint} from './walk-viewpoints.js'
 import {walkInteriorAt} from './walk-travel.js'
-import {createWalkDebug} from './walk-debug.js'
+import {createFrameMetrics,createWalkDebug} from './walk-debug.js'
 import {angleDelta} from './walk-motion.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
@@ -78,11 +78,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   const touchDevice=window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0
   const initialLevel=initialWalkQuality({touch:touchDevice,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency})
-  const quality=createWalkQuality(touchDevice,initialLevel)
-  const graphics=()=>qualityLevels[quality.level]
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,graphics().pixelRatio))
+  const quality=createWalkQuality({initialLevel})
+  let qualityMode='auto'
+  const graphics=()=>qualityProfile(qualityMode,quality.level)
+  const pixelRatio=()=>renderPixelRatio(graphics(),window.devicePixelRatio||1,host.clientWidth||1,host.clientHeight||1)
+  renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled=true
-  renderer.shadowMap.type=quality.level===0 ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
+  renderer.shadowMap.type=graphics().level===0 ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
   renderer.outputColorSpace=THREE.SRGBColorSpace
@@ -148,6 +150,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
   let walkContact, contactUntil=0
   const walkDebug=import.meta.env.DEV ? createWalkDebug(world) : null
+  const frameMetrics=import.meta.env.DEV ? createFrameMetrics() : null
   if(walkDebug && new URLSearchParams(location.search).get('walkDebug')==='1')walkDebug.setEnabled(true)
   const walkCovers=kit.meshes.filter(mesh=>mesh.userData.walkCover)
   const flyCamera=new THREE.PerspectiveCamera()
@@ -220,7 +223,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   function resize(){
     width=Math.max(1,host.clientWidth); height=Math.max(1,host.clientHeight)
+    renderer.setPixelRatio(pixelRatio())
     renderer.setSize(width,height,false)
+    quality.reset()
     walking.resize(width,height)
     if(walkFlight || replay){
       flyCamera.aspect=walking.camera.aspect
@@ -241,15 +246,18 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const updateCamera=()=>{modeZoom=camera.zoom;report()}
   controls.addEventListener('change',updateCamera)
   controls.addEventListener('start',()=>{movement=null})
-  function reduceGraphics(){
+  function applyGraphics(){
     const profile=graphics()
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profile.pixelRatio))
-    renderer.shadowMap.type=quality.level===0 ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
+    renderer.setPixelRatio(pixelRatio())
+    renderer.setSize(width,height,false)
+    renderer.shadowMap.type=profile.level===0 ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
     sun.shadow.map?.dispose()
     sun.shadow.map=null
     sun.shadow.mapSize.setScalar(Math.min(siteRadius>380?4096:2048,profile.shadowSize))
     renderer.shadowMap.needsUpdate=true
     actors.setStudentPopulation(profile.students)
+    quality.reset()
+    frameMetrics?.reset()
     markDirty()
   }
   function syncWalkTarget(){
@@ -261,7 +269,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden || !ready){previous=t;return}
     if(walking.active){
-      if(replay && renderWalkReplay(t)){previous=t;return}
+      if(replay && renderWalkReplay(t)){quality.reset();previous=t;return}
       if(walkFlight){
         quality.reset()
         const flight=walkFlight
@@ -290,8 +298,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         previous=t
         return
       }
-      if(!dirty && t-previous<1000/30-1)return
-      const dt=THREE.MathUtils.clamp((t-previous)/1000,0,.24)
+      // Frames are delivered at the tier's target rate (30 or 60 fps). The 4 ms of
+      // slack lets 120/144 Hz displays reach the target instead of skipping to every
+      // third refresh.
+      const targetFps=graphics().fps
+      if(!dirty && t-previous<1000/targetFps-4)return
+      const interval=t-previous
+      const dt=THREE.MathUtils.clamp(interval/1000,0,.24)
+      const updateStart=frameMetrics ? performance.now() : 0
       walking.update(dt,actors.obstaclesNear(walking.pose),walkDebug?.enabled ? contact=>{
         walkContact=contact
         contactUntil=t+600
@@ -312,9 +326,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         walkDebug.update(walkPose,walking.debugNearby,walkContact)
       }
       previous=t;dirty=false
+      const shadowPass=renderer.shadowMap.needsUpdate
+      const submitStart=frameMetrics ? performance.now() : 0
       renderer.render(world,walking.camera)
+      frameMetrics?.record({interval,update:submitStart-updateStart,submit:performance.now()-submitStart,
+        calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,actors:actors.drawnCount,shadow:shadowPass})
       if(!shown)firstFrame()
-      if(!walking.paused && !reducedMotion.matches && quality.sample(t))reduceGraphics()
+      if(qualityMode==='auto' && !walking.paused && !reducedMotion.matches && quality.sample(t,targetFps))applyGraphics()
       return
     }
     if(!movement && !dirty && (buildingView || reducedMotion.matches || t-previous<1000/30))return
@@ -341,6 +359,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     followUp=setTimeout(()=>{
       signage=addCampusSigns(world,places)
       renderer.shadowMap.needsUpdate=true
+      quality.reset()
       dirty=true
       // Lets `npm run export:model` wait until the model is complete.
       if(import.meta.env?.DEV&&window.__atlasDebug)window.__atlasDebug.complete=true
@@ -608,7 +627,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const showMap=()=>{if(!ready){ready=true;dirty=true}}
   renderer.compileAsync(world,camera).then(showMap,showMap)
   // Development-only camera handle for comparing the model with reference photos.
-  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,metrics:()=>frameMetrics.summary(),quality:()=>({mode:qualityMode,...graphics()}),
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
@@ -619,6 +638,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       markDirty()
     },
     setWalkHour(hour){atmosphere.setHour(hour,walking.pose)},
+    /** 'auto', 'low', 'standard', 'high' or 'battery'. Returns the applied tier's name. */
+    setGraphicsQuality(mode){
+      qualityMode=mode
+      applyGraphics()
+      return graphics().name
+    },
+    get graphicsQuality(){return {mode:qualityMode,tier:graphics().name}},
     setWalkSound(enabled){return walkAudio.setEnabled(enabled)},
     setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points, view}={}){
@@ -727,7 +753,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       dirty=true
       if(key==='students'||key==='traffic'){actors.setLayer(key,enabled);return}
       if(key==='routes'){routeEnabled=enabled;if(route)route.visible=enabled;return}
-      kit.meshes.filter(m=>m.userData.layer===key).forEach(m=>{m.visible=enabled})
+      kit.meshes.filter(m=>m.userData.layer===key).forEach(m=>{m.visible=enabled;setWalkSolid(m,enabled)})
       walking.clearAccessibleEdges()
       renderer.shadowMap.needsUpdate=true
     },

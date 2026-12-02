@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
-import { walkDelta } from './walk-space.js'
+import { footRadius, walkDelta } from './walk-space.js'
 import { walkInteriorAt, walkingSpeed } from './walk-travel.js'
 import { angleDelta, easeWalkHeight, walkBob } from './walk-motion.js'
 import { bindWalkTouch } from './walk-touch.js'
@@ -10,6 +10,9 @@ const defaultZoom = 4.9
 const firstPersonZoom = 2.1
 const lookLimit = 1.15
 const eyeHeight = 1.58
+// Collision radii: a walker, and a rider whose handlebars and pedals reach wider.
+const walkerRadius = footRadius
+const riderRadius = .41
 const moveKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight',
@@ -325,7 +328,7 @@ export function createWalkingView({
     get active() { return !!position },
     get locked() { return locked() },
     get pose() {
-      return position ? { ...position, heading, radius: cycling && !interior ? .41 : .28 } : null
+      return position ? { ...position, heading, radius: cycling && !interior ? riderRadius : walkerRadius } : null
     },
     actorCanStand({ x, z, yaw, radius, halfLength }) {
       const dx = halfLength * Math.sin(yaw), dz = halfLength * Math.cos(yaw)
@@ -463,7 +466,7 @@ export function createWalkingView({
         const response = f || s || auto ? 24 : 34
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
-        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, onContact)
+        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, onContact, riding ? riderRadius : walkerRadius)
       }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)

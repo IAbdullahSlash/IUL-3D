@@ -35,8 +35,15 @@ function batchActors(scene, actors) {
   };
   const surface = new THREE.MeshStandardMaterial({ roughness: 0.87, metalness: 0.03 });
   const counts = { box: 0, round: 0, wheel: 0 };
-  for (const actor of actors) {
+  // Moving figures take the low instance indices so later updates upload only
+  // that range; parked figures follow and are written once.
+  for (const actor of [...actors.filter(a => !a.parked), ...actors.filter(a => a.parked)]) {
     for (const part of actor.parts) part.index = counts[part.shape]++;
+  }
+  const movingEnd = { box: 0, round: 0, wheel: 0 };
+  for (const actor of actors) {
+    if (actor.parked) continue;
+    for (const part of actor.parts) movingEnd[part.shape] = Math.max(movingEnd[part.shape], part.index + 1);
   }
   const batches = {};
   for (const shape of Object.keys(counts)) {
@@ -96,7 +103,15 @@ function batchActors(scene, actors) {
           batches[part.shape].setMatrixAt(part.index, world);
         }
       }
-      for (const batch of Object.values(batches)) batch.instanceMatrix.needsUpdate = true;
+      for (const [shape, batch] of Object.entries(batches)) {
+        const matrices = batch.instanceMatrix;
+        matrices.clearUpdateRanges();
+        if (!initial) {
+          if (!movingEnd[shape]) continue;
+          matrices.addUpdateRange(0, movingEnd[shape] * 16);
+        }
+        matrices.needsUpdate = true;
+      }
       initial = false;
     },
     dispose() {
@@ -139,8 +154,11 @@ function student(index) {
 }
 
 export function createWalkAvatar(scene) {
-  const player = { parts: student(6), locate() {} };
-  const rider = { parts: motorbike(1, true), locate() {} };
+  // Both figures carry a full pose from the start; batchActors reads x, z, yaw,
+  // swing and bob for every update.
+  const pose = () => ({ x: 0, z: 0, yaw: 0, swing: 0, bob: 0, locate() {} });
+  const player = { ...pose(), parts: student(6) };
+  const rider = { ...pose(), parts: motorbike(1, true) };
   const avatar = batchActors(scene, [player]);
   const bike = batchActors(scene, [rider]);
   for (const actor of [avatar, bike]) {
@@ -483,6 +501,10 @@ export function createActors(scene, { paths, places }) {
   return {
     buildingMeshes: traffic.group.children.filter(mesh => mesh.userData.owners),
     setStudentPopulation(fraction) { students.setPopulation(fraction); },
+    /** Figures currently drawn, for frame metrics. */
+    get drawnCount() {
+      return (students.group.visible ? students.count : 0) + (traffic.group.visible ? traffic.count : 0);
+    },
     obstaclesNear(pose) {
       if (!pose) return [];
       return [
