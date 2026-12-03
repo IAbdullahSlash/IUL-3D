@@ -9,9 +9,10 @@ test('every pair of campus destinations has a continuous route between its entra
       const pair = origin.id + ' to ' + destination.id
       const route = getRoute(origin.id, destination.id)
       assert.ok(route, pair)
-      for (const [actual, expected] of [[route.points[0], origin.entrance], [route.points.at(-1), destination.entrance]]) {
-        assert.ok(Math.hypot(actual[0]-expected[0], actual[1]-expected[1]) < 0.01, pair)
-      }
+      // Routes leave by an entrance that allows leaving and end at one that allows arriving.
+      const at = (point, entrances) => entrances.some(e => Math.hypot(point[0]-e.point[0], point[1]-e.point[1]) < 0.01)
+      assert.ok(at(route.points[0], origin.entrances.filter(e => e.depart)), pair + ' start')
+      assert.ok(at(route.points.at(-1), destination.entrances.filter(e => e.arrive)), pair + ' end')
       const distance = route.points.slice(1).reduce((total, p, i) => {
         return total + Math.hypot(p[0]-route.points[i][0], p[1]-route.points[i][1])
       }, 0)

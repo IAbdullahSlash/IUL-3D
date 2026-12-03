@@ -7,7 +7,7 @@ import './style.css'
 import { icon } from './icons.js'
 import { buildingProfiles, universityUnits } from './campus-directory.js'
 import { facadeViews } from './campus-signs.js'
-import { places, getRoute, getRouteFromPoint, hasStairEntrance, distanceToPaths } from './places.js'
+import { places, getRoute, hasStairEntrance, distanceToPaths, router } from './places.js'
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
@@ -790,39 +790,50 @@ function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = 
   scene.setRoute(route.points.length > 1 ? route.points : null)
   refreshWalkHud(scene.walking.pose, performance.now(), true)
 }
-// Why a route from the walker's position failed, as a code and a message to show.
-function positionRouteFailure(to, pose, stairsFree) {
-  if (scene?.activeWorld === 'block-b')
-    return { code: 'unsupported-world', message: 'Campus directions start outdoors. Leave Block B by the front doors, then choose a destination.' }
-  if (!pose) return { code: 'no-position', message: 'Start walking to get directions from here.' }
-  if (stairsFree && hasStairEntrance(to)) return { code: 'stair-entrance', message: routeFailure(true, to) }
-  const gap = distanceToPaths([pose.x, pose.z])
-  if (gap > 72) return { code: 'outside-service-area', message: `You are ${Math.round(gap)} m from the nearest campus path. Head toward a path or road, then try again.` }
-  if (stairsFree) return { code: 'no-step-free-path', message: 'No stairs-free way from here. Step onto a level path or turn off stairs-free routing.' }
-  return { code: 'no-reachable-connector', message: 'Something blocks the way from here to the nearest path. Step into the open and try again.' }
+// Messages for the router's failure codes, for a route from the walker's position.
+function positionRouteMessage(code, to, pose) {
+  switch (code) {
+    case 'unsupported-world': return 'Campus directions start outdoors. Leave Block B by the front doors, then choose a destination.'
+    case 'stair-entrance': return routeFailure(true, to)
+    case 'outside-service-area': return `You are ${Math.round(distanceToPaths([pose.x, pose.z]))} m from the nearest campus path. Head toward a path or road, then try again.`
+    case 'no-step-free-path': return 'No stairs-free way from here. Step onto a level path or turn off stairs-free routing.'
+    case 'no-reachable-connector': return 'Something blocks the way from here to the nearest path. Step into the open and try again.'
+    case 'no-position': return 'Start walking to get directions from here.'
+    default: return 'No walking route from here. Try another destination.'
+  }
 }
-function currentPositionRoute(to, pose, stairsFree = state.stairsFree) {
-  const destination = byId(to)
-  // Interior coordinates belong to another world; the campus graph cannot use them.
-  if (scene?.activeWorld === 'block-b') return null
-  if (!pose || !destination || (stairsFree && hasStairEntrance(to))) return null
+/** The router's answer for a route from `pose` to place `to`: a route or { ok: false, code }. */
+function positionRoute(to, pose, stairsFree = state.stairsFree) {
+  if (!pose) return { ok: false, code: 'no-position' }
   const point = [pose.x, pose.z]
-  const [x, z] = destination.entrance
   const canReach = (target, from) => stairsFree
     ? scene.walking.isStepFree(from ?? point, target, !from)
     : scene.walking.canReach(target, from)
-  if (Math.hypot(x - pose.x, z - pose.z) <= 2.5 && canReach(destination.entrance))
-    return { points: [point, destination.entrance], distance: Math.round(Math.hypot(x - pose.x, z - pose.z)) }
-  return getRouteFromPoint(point, to, canReach, undefined, stairsFreeOptions(stairsFree))
+  return router.route({
+    from: { point, worldId: scene.activeWorld ?? 'campus' },
+    to: { placeId: to },
+    options: { canReach, ...stairsFreeOptions(stairsFree) },
+  })
+}
+function currentPositionRoute(to, pose, stairsFree = state.stairsFree) {
+  const result = positionRoute(to, pose, stairsFree)
+  return result.ok ? result : null
 }
 function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
-  const route = currentPositionRoute(to, scene.walking.pose, stairsFree)
-  if (!route) {
-    showWalkMessage(positionRouteFailure(to, scene.walking.pose, stairsFree).message)
+  const pose = scene.walking.pose, route = positionRoute(to, pose, stairsFree)
+  if (!route.ok) {
+    showWalkMessage(positionRouteMessage(route.code, to, pose))
     return false
   }
   activeTour = tour
   if (walkRoutePicker.open) walkRoutePicker.close()
+  // A route from here replaces the planner's route: leaving walk mode must not
+  // bring back an older plan for somewhere else.
+  if (state.route) {
+    state.route = null
+    state.routeError = ''
+    if (state.page === 'route') sidebar()
+  }
   installWalkGuidance(route, to, undefined, stairsFree)
   $('#viewport').focus({ preventScroll: true })
   return true

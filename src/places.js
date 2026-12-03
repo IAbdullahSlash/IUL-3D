@@ -1,4 +1,7 @@
-import { blockBEntrance, rearRoofHeight } from './block-b-layout.js'
+import { blockBEntrance, blockBSideDoor, rearRoofHeight } from './block-b-layout.js'
+import { buildRoutingGraph } from './routing/graph.js'
+import { createRouter } from './routing/query.js'
+import { dist, projectOntoSegment } from './routing/geometry.js'
 import { blockDEntrance } from './block-d-layout.js'
 import { blockALayout, blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { canteenLayout } from './canteen-layout.js'
@@ -228,268 +231,57 @@ for (const item of places) {
   }
 }
 
-// Split paths at every shared point and junction so modeled walkways and
-// the routing graph always refer to the same geometry.
-const key = p => p.map(n => Math.round(n * 1000) / 1000).join(',');
-const dist = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
-const graph = new Map();
-const cross = (a,b) => a[0]*b[1] - a[1]*b[0];
-const minus = (a,b) => [a[0]-b[0],a[1]-b[1]];
-const segments = paths.flatMap(path => path.points.slice(1).map((b,i) => ({
-  a: path.points[i], b, path,
-})));
-const candidates = [...paths.flatMap(path => path.points), ...places.map(p => p.entrance)];
-for (let i=0; i<segments.length; i++) {
-  const first = segments[i], r = minus(first.b,first.a);
-  for (const second of segments.slice(i+1)) {
-    const s = minus(second.b,second.a), denominator = cross(r,s);
-    if (!denominator) continue;
-    const gap = minus(second.a,first.a);
-    const t = cross(gap,s)/denominator, u = cross(gap,r)/denominator;
-    if (t>=0 && t<=1 && u>=0 && u<=1) candidates.push([first.a[0]+r[0]*t, first.a[1]+r[1]*t]);
-  }
-}
-function link(a,b,name) {
-  const start = key(a), end = key(b);
-  if (!graph.has(start)) graph.set(start,[]);
-  graph.get(start).push({ to:end, distance:dist(a,b), name });
-}
-for (const segment of segments) {
-  const {a,b,path} = segment;
-  if (path.kind === 'external') continue;
-  const length = dist(a,b);
-  const splitPoints = [...new Map(candidates.filter(p => Math.abs(dist(a,p)+dist(p,b)-length)<1e-6).map(p => [key(p),p])).values()]
-    .sort((p,q) => dist(a,p)-dist(a,q));
-  for (let i=1; i<splitPoints.length; i++) {
-    link(splitPoints[i-1], splitPoints[i], path.name);
-    link(splitPoints[i], splitPoints[i-1], path.name);
-  }
-}
-
-const pointFor = node => node.split(',').map(Number);
-const routeEdges = [...graph].flatMap(([node, edges]) => edges
-  .filter(edge => node < edge.to)
-  .map(edge => ({ a: pointFor(node), b: pointFor(edge.to), node, ...edge })));
-
-export function projectOntoSegment(point, a, b) {
-  const dx = b[0] - a[0], dz = b[1] - a[1], lengthSq = dx * dx + dz * dz;
-  const t = lengthSq ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / lengthSq)) : 0;
-  return { point: [a[0] + t * dx, a[1] + t * dz], t };
-}
-
 // Known staircase entrances end at the apron in the route graph. They still
 // require stairs to reach the doorway even if the approach itself is flat.
 const stairEntrances = new Set(['library', 'auditorium', 'block-b', 'block-d', 'block-e', 'block-f',
   'block-n', 'examination-cell', 'admin-block', 'hospital', 'girls-hostel']);
 
+// Each place lists its entrances: the main one every route has used, and any
+// others with what they allow. `arrive` and `depart` say whether routes may end
+// or start there; `stairs` excludes it from stairs-free routes.
+for (const item of places) item.entrances = [{ id: 'main', point: item.entrance, arrive: true, depart: true, stairs: stairEntrances.has(item.id) }];
+// Routing-only links (not drawn): from a path to an entrance that has no approach lane.
+const connectors = [];
+{
+  // Block B side door: arrive only (it leads into the interior, not out), over its step.
+  const blockB = placeById.get('block-b');
+  const point = entranceFromOffset(blockB, [blockBSideDoor.x + 1.2, blockBSideDoor.z]);
+  blockB.entrances.push({ id: 'side', label: 'Side entrance', point, arrive: true, depart: false, stairs: true });
+  connectors.push({ name: 'Block B side entrance', points: [nearestPoint(point, paths.find(p => p.name === 'Library walk')), point] });
+}
+
+export const routingGraph = buildRoutingGraph({ paths, connectors, terminals: places.flatMap(p => p.entrances.map(e => e.point)) });
+export const router = createRouter(routingGraph, { places });
+export { projectOntoSegment };
+
 export function hasStairEntrance(id) {
   return stairEntrances.has(id);
 }
 
-/** Shortest distances from `starts` ([node, cost] pairs) to every node, or until `finish` settles. */
-function shortestTree(starts, finish, { stairsFree = false, stepFreeEdge } = {}) {
-  const unvisited = new Set(graph.keys()), distances = new Map(), previous = new Map();
-  for (const [node, cost] of starts) if (cost < (distances.get(node) ?? Infinity)) distances.set(node, cost);
-  while (unvisited.size) {
-    let nearest, best = Infinity;
-    for (const node of unvisited) {
-      const cost = distances.get(node) ?? Infinity;
-      if (cost < best) { nearest = node; best = cost; }
-    }
-    if (!nearest || nearest === finish) break;
-    unvisited.delete(nearest);
-    for (const edge of graph.get(nearest)) {
-      if (stairsFree && !stepFreeEdge?.(pointFor(nearest), pointFor(edge.to))) continue;
-      const cost = best + edge.distance;
-      if (cost < (distances.get(edge.to) ?? Infinity)) {
-        distances.set(edge.to,cost);
-        previous.set(edge.to,{ node:nearest, name:edge.name, distance:edge.distance });
-      }
-    }
-  }
-  return { distances, previous };
-}
-function pathTo({ previous }, finish) {
-  const nodes = [finish], legs = [];
-  let current = finish;
-  while (previous.has(current)) {
-    const step = previous.get(current);
-    nodes.unshift(step.node);
-    legs.unshift(step);
-    current = step.node;
-  }
-  return { nodes, legs };
-}
-
-function shortestRoute(starts, finish, { stairsFree = false, stepFreeEdge } = {}) {
-  const unvisited = new Set(graph.keys()), distances = new Map(starts), previous = new Map();
-  while (unvisited.size) {
-    let nearest, best = Infinity;
-    for (const node of unvisited) {
-      const cost = distances.get(node) ?? Infinity;
-      if (cost < best) { nearest = node; best = cost; }
-    }
-    if (!nearest || nearest === finish) break;
-    unvisited.delete(nearest);
-    for (const edge of graph.get(nearest)) {
-      if (stairsFree && !stepFreeEdge?.(pointFor(nearest), pointFor(edge.to))) continue;
-      const cost = best + edge.distance;
-      if (cost < (distances.get(edge.to) ?? Infinity)) {
-        distances.set(edge.to,cost);
-        previous.set(edge.to,{ node:nearest, name:edge.name, distance:edge.distance });
-      }
-    }
-  }
-  if (!distances.has(finish)) return null;
-  const nodes = [finish], legs = [];
-  let current = finish;
-  while (previous.has(current)) {
-    const step = previous.get(current);
-    nodes.unshift(step.node);
-    legs.unshift(step);
-    current = step.node;
-  }
-  return { nodes, legs, distance: distances.get(finish) };
-}
-
-/** The shortest pedestrian path between two modeled entrances. */
-export function getRoute(fromId, toId, options) {
-  const from = placeById.get(fromId), to = placeById.get(toId);
-  if (!from || !to || (options?.stairsFree && [fromId, toId].some(hasStairEntrance))) return null;
-  const start = key(from.entrance), finish = key(to.entrance);
-  if (start === finish) return {points:[from.entrance],distance:0,steps:[`You are at ${to.name}.`]};
-  const route = shortestRoute([[start, 0]], finish, options);
-  if (!route) return null;
-  const points = route.nodes.map(pointFor);
-  const instructions = [];
-  for (const leg of route.legs) {
-    if (instructions.at(-1)?.name === leg.name) instructions.at(-1).length += leg.distance;
-    else instructions.push({name:leg.name,length:leg.distance});
-  }
-  const steps = instructions.map(leg => `Follow ${leg.name} for ${Math.round(leg.length)} m.`);
-  steps.push(`Arrive at ${to.name}.`);
-  return {points, distance:Math.round(route.distance), steps};
-}
-
-// Arbitrary positions join the graph at their projection onto nearby edges. Each
-// join is a virtual node: the connector to it and the partial edges from it to the
-// edge's two nodes obey the same rules as whole edges (reachability, and the
-// stairs-free check when it is asked for). Joins up to JOIN_SLACK metres farther
-// than the nearest reachable one compete, and the shortest whole journey wins.
-// Off-path metres weigh OFF_PATH_WEIGHT times a path metre when choosing, so a
-// straight line across a lawn or forecourt only wins when it saves real distance;
-// the reported distance is unweighted.
-const JOIN_SLACK = 12, OFF_PATH_WEIGHT = 1.5;
-function joinsNear(point, maxDistance) {
-  return routeEdges.map(edge => {
-    const { point: on, t } = projectOntoSegment(point, edge.a, edge.b);
-    return { edge, on, t, gap: dist(point, on) };
-  }).filter(({ gap }) => gap <= maxDistance).sort((a, b) => a.gap - b.gap);
-}
-/** The reachable joins near `point` that may compete: within JOIN_SLACK of the nearest. */
-function reachableJoins(point, maxDistance, reach) {
-  const out = [];
-  let limit = Infinity;
-  for (const join of joinsNear(point, maxDistance)) {
-    if (join.gap > limit) break;
-    if (!reach(join)) continue;
-    if (limit === Infinity) limit = join.gap + JOIN_SLACK;
-    out.push(join);
-  }
-  return out;
-}
-const weighted = gap => gap * (OFF_PATH_WEIGHT - 1);
-/** Whether walking the stretch `from` → `to` along a path edge is allowed. */
-function partialAllowed(from, to, canReach, options) {
-  if (dist(from, to) < 0.08) return true;
-  if (options?.stairsFree) return !!options.stepFreeEdge?.(from, to);
-  // A short probe from the join toward the node checks the start of the stretch;
-  // the rest of the edge is path geometry the graph already vouches for.
-  const sample = Math.min(1, 2 / dist(from, to));
-  return canReach([from[0] + (to[0] - from[0]) * sample, from[1] + (to[1] - from[1]) * sample], from);
-}
-/** Graph entry costs from a join: [node, cost] for each end reachable along its edge. */
-function joinStarts({ edge, on, t, gap }, canReach, options) {
-  const starts = [];
-  if (partialAllowed(on, edge.a, canReach, options)) starts.push([edge.node, gap + edge.distance * t]);
-  if (partialAllowed(on, edge.b, canReach, options)) starts.push([edge.to, gap + edge.distance * (1 - t)]);
-  return starts;
-}
-const sameEdge = (p, q) => (p.node === q.node && p.to === q.to) || (p.node === q.to && p.to === q.node);
-const tidy = points => points.filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.04);
-
 /** Metres from `point` to the nearest pedestrian edge (for explaining a failed route). */
-export function distanceToPaths(point) {
-  let best = Infinity;
-  for (const edge of routeEdges) best = Math.min(best, dist(point, projectOntoSegment(point, edge.a, edge.b).point));
-  return best;
+export const distanceToPaths = point => router.distanceToPaths(point);
+
+// Compatibility wrappers: the earlier routing API on top of the router.
+
+/** The shortest pedestrian path between two places' entrances. */
+export function getRoute(fromId, toId, options) {
+  const result = router.route({ from: { placeId: fromId }, to: { placeId: toId }, options: options ?? {} });
+  if (!result.ok) return null;
+  if (result.arrived) return { points: result.points, distance: 0, steps: [`You are at ${placeById.get(toId).name}.`] };
+  return { points: result.points, distance: Math.round(result.distance), steps: result.steps, legs: result.legs, entranceId: result.entranceId };
 }
 
-/** Connect to a reachable point along a pedestrian edge, in either direction. */
+/** A route from a walkable point to a place, joining the nearest reachable paths. */
 export function getRouteFromPoint(origin, toId, canReach, maxDistance = 72, options) {
-  const to = placeById.get(toId);
-  if (!to || !origin.every(Number.isFinite) || (options?.stairsFree && hasStairEntrance(toId))) return null;
-  const finish = key(to.entrance);
-  let best = null;
-  for (const join of reachableJoins(origin, maxDistance, ({ on }) => canReach(on))) {
-    if (best && join.gap + weighted(join.gap) >= best.score) break;
-    const starts = joinStarts(join, canReach, options);
-    if (!starts.length) continue;
-    const tree = shortestTree(starts, finish, options);
-    const total = tree.distances.get(finish);
-    if (total === undefined) continue;
-    const score = total + weighted(join.gap);
-    if (best && score >= best.score) continue;
-    best = { total, score, points: [origin, join.on, ...pathTo(tree, finish).nodes.map(pointFor)] };
-  }
-  if (!best) return null;
-  return { points: tidy(best.points), distance: Math.round(best.total) };
+  const result = router.route({ from: { point: origin }, to: { placeId: toId }, options: { ...options, canReach, maxDistance } });
+  return result.ok ? { points: result.points, distance: Math.round(result.distance), steps: result.steps, entranceId: result.entranceId } : null;
 }
 
 /**
  * A route from `origin` to an arbitrary walkable `target` point (a person, a
- * bench) over the pedestrian graph: both ends join their reachable edges, the
- * target end may arrive from either node of its edge, and the shortest whole
- * journey over all those joins is returned.
+ * bench) over the pedestrian graph.
  */
 export function getRouteToPoint(origin, target, canReach, maxDistance = 72, options) {
-  if (![...origin, ...target].every(Number.isFinite)) return null;
-  const direct = dist(origin, target);
-  if (direct < 3 && canReach(target, origin) && (!options?.stairsFree || options.stepFreeEdge?.(origin, target)))
-    return { points: [origin, target], distance: Math.round(direct) };
-  // Arrivals: where the target can be reached from its edge, and from which node.
-  const finishes = [];
-  for (const join of reachableJoins(target, maxDistance, ({ on }) => canReach(target, on))) {
-    const { edge, on, t, gap } = join;
-    const ends = [];
-    if (partialAllowed(edge.a, on, canReach, options)) ends.push([edge.node, edge.distance * t + gap]);
-    if (partialAllowed(edge.b, on, canReach, options)) ends.push([edge.to, edge.distance * (1 - t) + gap]);
-    if (ends.length) finishes.push({ ...join, ends });
-  }
-  if (!finishes.length) return null;
-  const nearestFinish = Math.min(...finishes.map(f => f.gap * OFF_PATH_WEIGHT));
-  let best = null;
-  const consider = (total, gaps, points) => {
-    const score = total + weighted(gaps);
-    if (!best || score < best.score) best = { total, score, points };
-  };
-  for (const join of reachableJoins(origin, maxDistance, ({ on }) => canReach(on))) {
-    if (best && join.gap * OFF_PATH_WEIGHT + nearestFinish >= best.score) break;
-    // Both ends on one edge: walk straight along it.
-    for (const finish of finishes) {
-      if (!sameEdge(join.edge, finish.edge) || !partialAllowed(join.on, finish.on, canReach, options)) continue;
-      consider(join.gap + dist(join.on, finish.on) + finish.gap, join.gap + finish.gap, [origin, join.on, finish.on, target]);
-    }
-    const starts = joinStarts(join, canReach, options);
-    if (!starts.length) continue;
-    const tree = shortestTree(starts, null, options);
-    for (const finish of finishes) for (const [node, rest] of finish.ends) {
-      const reached = tree.distances.get(node);
-      if (reached === undefined) continue;
-      if (best && reached + rest + weighted(join.gap + finish.gap) >= best.score) continue;
-      consider(reached + rest, join.gap + finish.gap, [origin, join.on, ...pathTo(tree, node).nodes.map(pointFor), finish.on, target]);
-    }
-  }
-  if (!best) return null;
-  return { points: tidy(best.points), distance: Math.round(best.total) };
+  const result = router.route({ from: { point: origin }, to: { point: target }, options: { ...options, canReach, maxDistance } });
+  return result.ok ? { points: result.points, distance: Math.round(result.distance), steps: result.steps } : null;
 }

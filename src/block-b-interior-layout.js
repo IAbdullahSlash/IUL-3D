@@ -1,4 +1,5 @@
-import { entryDoors, frontEdge, frontWing } from './block-b-layout.js'
+import { blockBSideDoor, entryDoors, frontEdge, frontWing } from './block-b-layout.js'
+export { blockBSideDoor }
 import { placeById } from './places.js'
 
 /**
@@ -341,7 +342,6 @@ export function getBlockBPortals() {
  * the front doors. Block B local metres: the door is centred at z = sideDoor.z on
  * the x = sideDoor.x face.
  */
-export const blockBSideDoor = { x: 66, z: 9.4, width: 2.4, height: 2.7 }
 
 export function getBlockBSidePortal() {
   const blockB = placeById.get('block-b')

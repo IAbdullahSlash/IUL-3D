@@ -2,6 +2,26 @@
 
 Checkup on 2026-12-04 by Claude and Codex (`gpt-6-astra`, read-only review). Findings below were reproduced in Node against the real collision space; UI findings are traced through the code's state flows.
 
+## Progress
+
+- **Phase 1 (done, b42162d):**
+  - Canteen riser fix.
+  - One arrival radius.
+  - Stairs-free checks on every connector.
+  - Best reachable join.
+  - Indoor routing guard.
+  - Safe start from Block B.
+  - Live NPC origin.
+  - Typed "from here" failures.
+- **Phase 2 (done):** `src/routing/` holds the routing service.
+  - `graph.js` builds the graph: 0.25 m T-junction snapping, crossing tolerance, duplicate-edge detection, a spatial grid and routing-only connectors.
+  - `validate.js` checks the graph: pieces, duplicates, degenerate edges, missing entrances, and near-misses of 0.25–2 m.
+  - `query.js` answers every request with one search over virtual start and end links. It uses a binary heap, carries the world id, keeps distances unrounded, gives typed failure codes and writes steps for every route.
+  - Places list several entrances with arrive, depart and stairs flags. Block B's side door is arrive-only.
+  - `places.js` keeps `getRoute`, `getRouteFromPoint` and `getRouteToPoint` as wrappers.
+  - A route from your position replaces the planner route instead of letting it come back.
+  - The navigation-session module (matching, cues, re-routing) is Phase 4 work.
+
 ## What already works
 
 - The path graph is connected: `getRoute` returns a route for all 756 ordered place pairs, and Dijkstra matches an independent Floyd–Warshall check.
