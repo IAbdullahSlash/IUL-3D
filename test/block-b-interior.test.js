@@ -14,10 +14,12 @@ import {
   RECEPTION_AREA,
   SECONDARY_ROOMS,
   TIERED_CLASSROOM,
+  blockBSideDoor,
   getBlockBPortals,
+  getBlockBSidePortal,
 } from '../src/block-b-interior-layout.js'
 import { buildBlockBInteriorData, createBlockBInteriorSpace } from '../src/block-b-interior.js'
-import { blockBZoneLabel, isPointInOrientedRect } from '../src/interior-world.js'
+import { blockBZoneLabel, createBlockBInteriorWorld, isPointInOrientedRect } from '../src/interior-world.js'
 import { createWorldTransition } from '../src/world-transition.js'
 
 const data = buildBlockBInteriorData()
@@ -349,4 +351,27 @@ test('supplemental university room directory preserves verified codes and provis
     assert.ok(codes.has(code), `Directory includes ${code}`)
   }
   assert.ok(SECONDARY_ROOMS.B139.title.includes('CSE Lab 1'))
+})
+
+test('walking along the Library walk into the Block B side door enters the interior', () => {
+  const side = getBlockBSidePortal()
+  const b = placeById.get('block-b'), c = Math.cos(b.rotation), s = Math.sin(b.rotation)
+  const at = (lx, lz) => [b.x + c * lx + s * lz, b.z - s * lx + c * lz]
+  // From the walk two metres out from the door, straight toward it.
+  const [sx, sz] = at(blockBSideDoor.x + 2.2, blockBSideDoor.z)
+  const start = exteriorSpace.spawn([sx, sz], 0)
+  assert.ok(start, 'the walk in front of the side door is standable')
+  const [dx, dz] = at(blockBSideDoor.x - 0.2, blockBSideDoor.z)
+  const pos = tryAdvanceStraight(exteriorSpace, start, dx - start.x, dz - start.z, 80)
+  const world = createBlockBInteriorWorld()
+  assert.equal(world.checkExteriorEntry(pos)?.id, 'side', `stopped at ${pos.x.toFixed(2)}, ${pos.z.toFixed(2)}`)
+  // Passing along the walk a pace out from the door does not enter.
+  const [px, pz] = at(blockBSideDoor.x + 1.6, blockBSideDoor.z)
+  assert.equal(world.checkExteriorEntry({ x: px, y: start.y, z: pz }), null)
+  const spawn = interiorSpace.restore(side.interior.spawn)
+  assert.ok(spawn && spawn.grounded, 'the side entry spawn is clear inside')
+  for (const portal of getBlockBPortals()) {
+    const box = portal.interior.exitTrigger
+    assert.ok(!(spawn.x >= box.x0 && spawn.x <= box.x1 && spawn.z >= box.z0 && spawn.z <= box.z1), 'the side spawn is clear of the exits')
+  }
 })

@@ -1,4 +1,6 @@
 import { campusPaths } from './campus-site.js'
+import { placeById } from './places.js'
+import { blockBSideDoor } from './block-b-interior-layout.js'
 
 // Small campus features documented in 2026 Instagram reels. World metres unless
 // noted. Positions combine OSM, Esri imagery and what each reel shows around them.
@@ -13,16 +15,34 @@ export const foodLeCafe = {
   x: -79.65, z: 80.7, yaw: -0.514, length: 11.5, width: 7.9, wall: 3.3, plinth: 0.4,
 }
 
-// Yuba Coffee and a blue snack kiosk stand on red paving beside a lawn, with the
-// Administration Block's board across it (CjXpU8DJIbH, Cj5LCq9JFoK). The model sets
-// them at the Campus Lawn's north-east corner by the avenue.
+// A blue snack kiosk stands on red paving beside a lawn, with the Administration
+// Block's board across it (CjXpU8DJIbH, Cj5LCq9JFoK). The model sets it at the
+// Campus Lawn's north-east corner by the avenue.
 export const lawnKiosks = {
-  pad: { x: -112.1, z: 23.4, yaw: 2.672, length: 8.6, width: 4.6 },
+  pad: { x: -110.9, z: 24.0, yaw: 2.672, length: 4.4, width: 4.6 },
   stalls: [
-    { kind: 'yuba', x: -113.7, z: 22.6, yaw: 2.672 },
     { kind: 'snacks', x: -110.5, z: 24.2, yaw: 2.672 },
   ],
 }
+
+// Yuba Coffee (YNCC, a Coffee Day counter) wraps the south-east corner of Academic
+// Block B's east wing, at the side entrance toward Blocks C to F where the Library
+// walk passes (site owner, December 2026; phone video WA0020). A glass counter over
+// orange and white bands sits on a raised plinth with a turf edge, under a deep flat
+// canopy with an orange fascia; a red cooler stands at its west end. The walk west
+// from it runs along the wing with the lawn before Block B's front wing on the left.
+// Block B local metres (+x toward the library, +z toward the lawn): the kiosk's
+// back is against the wing's south face and its east side is flush with the wing.
+export const yubaCafe = (() => {
+  const b = placeById.get('block-b')
+  const lx = 63, lz = 18.05, c = Math.cos(b.rotation), s = Math.sin(b.rotation)
+  return {
+    x: b.x + c * lx + s * lz, z: b.z - s * lx + c * lz, yaw: b.rotation,
+    width: 4.8, depth: 3.1, plinth: 0.3, canopy: 3.05,
+    // Kiosk-local extent of the walk west along the wing, stopping at the front wing's return.
+    walk: { u0: -31.5, u1: 2.7, v0: 2.35, v1: 4.9 },
+  }
+})()
 
 // A white gantry lettered UNIVERSITY SPORTS ACADEMY, with athlete posters on its
 // posts, spans the way onto University Ground (Ct0r4lcppt9). Ground-local metres:
@@ -122,6 +142,12 @@ function segmentDistance(x, z, a, b) {
   return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz)
 }
 
+function yubaWalkZone(x, z, r) {
+  const { x: cx, z: cz, yaw, walk } = yubaCafe, c = Math.cos(yaw), s = Math.sin(yaw), dx = x - cx, dz = z - cz
+  const u = c * dx - s * dz, v = s * dx + c * dz
+  return u > walk.u0 - 1 - r && u < walk.u1 + r && v > -yubaCafe.depth / 2 - r && v < walk.v1 + 2.5 + r
+}
+
 /** Places where generated trees, benches and lamps would collide with these features. */
 export function amenityZones(places) {
   const ground = places.find((p) => p.id === 'ground')
@@ -136,6 +162,8 @@ export function amenityZones(places) {
     (screenEnds && segmentDistance(x, z, ...screenEnds) < 1.2 + r) ||
     barriers.some((b) => Math.hypot(x - b.x, z - b.z) < 1.8 + r) ||
     insideRect(x, z, lawnKiosks.pad, 1.2 + r) ||
+    insideRect(x, z, { ...yubaCafe, length: yubaCafe.width + 2, width: yubaCafe.depth + 2 }, 1.2 + r) ||
+    yubaWalkZone(x, z, r) ||
     Math.hypot(x - directorySign.x, z - directorySign.z) < 2.6 + r ||
     (gantry && Math.hypot(x - gantry[0], z - gantry[1]) < sportsGantry.span / 2 + 1.4 + r) ||
     segmentDistance(x, z, busBay.start, busBay.end) < busBay.width / 2 + 1.6 + r
@@ -303,27 +331,88 @@ function buildLawnKiosks(k) {
   k.layer('furniture')
   for (const stall of lawnKiosks.stalls) {
     const f = frame(k, stall.x, stall.z, stall.yaw)
-    const yuba = stall.kind === 'yuba'
-    const body = yuba ? '#f2efe6' : '#2f6bb1'
-    f.box(0, 1.25, 0, 2.5, 2.3, 1.9, body)
-    if (yuba) {
-      // December 2026 phone video (WA0020): orange and white bands below a wide
-      // glass counter, a deep flat canopy with an orange fascia, a red Coffee Day
-      // badge and a red drinks cooler beside the kiosk.
-      for (const y of [0.22, 0.48, 0.74]) f.box(0, y, 0.96, 2.52, 0.13, 0.03, '#f08a24')
-      f.box(0, 2.62, 0.75, 3.4, 0.1, 3.3, '#f4f1ea')
-      f.box(0, 2.5, 2.42, 3.4, 0.34, 0.06, '#f08a24')
-      f.box(0, 2.3, 2.42, 3.4, 0.07, 0.07, '#f4f1ea')
-      for (const side of [-1, 1]) f.box(side * 1.62, 1.3, 2.32, 0.07, 2.5, 0.07, '#3c3f40')
-      f.box(1.75, 0.95, 0.35, 0.7, 1.9, 0.65, '#cf2a2a')
-      f.box(1.75, 1.15, 0.69, 0.55, 1.3, 0.02, '#7aa5ad')
-    }
+    f.box(0, 1.25, 0, 2.5, 2.3, 1.9, '#2f6bb1')
     // Serving window and counter on the front, facing the avenue.
     f.box(0, 1.5, 0.97, 2.1, 1.0, 0.03, '#7aa5ad')
-    f.box(0, 0.98, 1.12, 2.4, 0.07, 0.36, yuba ? '#e7781f' : '#1f4f8c')
-    f.box(0, 2.55, 0.25, 2.9, 0.12, 2.8, yuba ? '#efe8d9' : '#2b62a6')
-    f.box(0, 2.25, 1.62, 2.9, 0.07, 0.5, yuba ? '#f0a12a' : '#2b62a6', 0, 0.35)
+    f.box(0, 0.98, 1.12, 2.4, 0.07, 0.36, '#1f4f8c')
+    f.box(0, 2.55, 0.25, 2.9, 0.12, 2.8, '#2b62a6')
+    f.box(0, 2.25, 1.62, 2.9, 0.07, 0.5, '#2b62a6', 0, 0.35)
   }
+}
+
+// Kiosk-local: +u east along the wing, +v out from the wing toward the lawn.
+function buildYubaCafe(k) {
+  const { x, z, yaw, width: w, depth: d, plinth: p, canopy: ch } = yubaCafe
+  const f = frame(k, x, z, yaw)
+  const orange = '#f08a24', cream = '#f4f1ea', glass = '#2c3a40', black = '#1d1f20'
+  k.layer('buildings')
+  // Raised plinth with a turf edge on the two open sides.
+  f.box(-0.3, p / 2, 0.4, w + 0.6, p, d + 0.8, '#7b3d30')
+  f.box(-0.3, p + 0.01, d / 2 + 0.72, w + 0.6, 0.03, 0.16, '#58a34a')
+  f.box(-w / 2 - 0.52, p + 0.01, 0.4, 0.16, 0.03, d + 0.8, '#58a34a')
+  f.box(0, p + 1.45, 0, w, 2.9, d, cream)
+  // Orange and white bands below and above the glass, on the front and east side.
+  for (const [y, c] of [[0.2, orange], [0.42, cream], [0.64, orange], [2.2, orange], [2.42, cream], [2.64, orange]]) {
+    f.box(0, p + y, d / 2 + 0.01, w + 0.02, 0.2, 0.02, c)
+    f.box(w / 2 + 0.01, p + y, 0, 0.02, 0.2, d + 0.02, c)
+  }
+  f.box(0, p + 1.42, d / 2 + 0.02, w - 0.3, 1.3, 0.03, glass)
+  f.box(w / 2 + 0.02, p + 1.42, 0.1, 0.03, 1.3, d - 0.5, glass)
+  f.box(0, p + 0.78, d / 2 + 0.08, w, 0.06, 0.16, black)
+  f.box(w / 2 + 0.08, p + 0.78, 0, 0.16, 0.06, d, black)
+  for (const u of [-w / 2 + 0.15, -0.6, w / 2 - 0.05]) f.box(u, p + 1.42, d / 2 + 0.04, 0.06, 1.3, 0.04, black)
+  // Deep flat canopy over both open sides with an orange fascia and a white stripe.
+  f.box(0.45, ch + 0.08, 0.5, w + 0.9, 0.16, d + 1.0, '#3b3d3e')
+  f.box(0.45, ch + 0.42, d / 2 + 1.0, w + 0.9, 0.55, 0.06, orange)
+  f.box(w / 2 + 0.9, ch + 0.42, 0.5, 0.06, 0.55, d + 1.0, orange)
+  f.box(0.45, ch + 0.42, d / 2 + 1.04, w + 0.9, 0.09, 0.02, cream)
+  f.box(w / 2 + 0.94, ch + 0.42, 0.5, 0.02, 0.09, d + 1.0, cream)
+  // Paved walk west along the wing (pavers on a kerbed strip), banded trees and
+  // yellow bins on its lawn side, as the video continues past the kiosk.
+  const { walk } = yubaCafe, wv = (walk.v0 + walk.v1) / 2, wl = walk.u1 - walk.u0, wu = (walk.u0 + walk.u1) / 2
+  k.layer('terrain')
+  // In front of the kiosk the walk is the apron; past its west end it runs up to the wing.
+  const westEnd = -w / 2 - 0.6, back = -d / 2
+  f.box(wu, 0.06, wv, wl, 0.12, walk.v1 - walk.v0, '#9d8d84')
+  f.box((walk.u0 + westEnd) / 2, 0.06, (back + walk.v0) / 2, westEnd - walk.u0, 0.12, walk.v0 - back, '#9d8d84')
+  for (let u = walk.u0 + 0.6; u < walk.u1; u += 1.2) {
+    const v0 = u < westEnd ? back : walk.v0
+    f.box(u, 0.125, (v0 + walk.v1) / 2, 0.04, 0.01, walk.v1 - v0 - 0.2, '#8a7a72')
+  }
+  f.box(wu, 0.1, walk.v1 + 0.08, wl, 0.2, 0.16, '#d9d6cc')
+  k.layer('furniture')
+  for (let i = 0, u = walk.u0 + 2.5; u < walk.u1 - 4; u += 5.5, i++) {
+    const [tx, tz] = f.at(u, walk.v1 + 0.9)
+    k.cylinder(tx, 2.6, tz, 0.34, 5.2, 0.34, '#6b5a46')
+    for (const [y, c] of [[0.3, '#efe9dc'], [0.7, '#c43a32'], [1.1, '#efe9dc']]) k.cylinder(tx, y, tz, 0.4, 0.4, 0.4, c)
+    k.part('crown', tx, 5.6, tz, 3.4, 2.6, 3.0, i % 2 ? '#4f7a3e' : '#5e8a47')
+    if (i % 2 === 0) {
+      f.box(u + 1.2, 0.45, walk.v1 + 0.9, 0.55, 0.8, 0.5, '#e8c21c')
+      f.box(u + 1.2, 0.88, walk.v1 + 0.9, 0.6, 0.08, 0.56, '#d9b114')
+    }
+  }
+  // Red drinks cooler at the west end, under the canopy.
+  f.box(-w / 2 - 0.25, p + 0.95, d / 2 - 0.3, 0.6, 1.9, 0.6, '#cf2a2a')
+  f.box(-w / 2 - 0.25, p + 1.1, d / 2 + 0.01, 0.48, 1.3, 0.02, '#7aa5ad')
+}
+
+// Block B side entrance on the east wing's face toward the Library walk: a framed
+// glazed double door under a slim canopy, with a step. The door is an entry into
+// the Block B interior (block-b-interior-layout.js).
+function buildBlockBSideDoor(k) {
+  const b = placeById.get('block-b'), c = Math.cos(b.rotation), s = Math.sin(b.rotation)
+  const { x: lx, z: lz, width: w, height: h } = blockBSideDoor
+  // u out from the face, v along it.
+  const f = frame(k, b.x + c * lx + s * lz, b.z - s * lx + c * lz, b.rotation)
+  k.layer('buildings')
+  f.box(0.08, h / 2 + 0.1, 0, 0.16, h + 0.4, w + 0.5, '#2a2f31')
+  f.box(0.17, h / 2 + 0.05, 0, 0.03, h - 0.1, w - 0.1, '#33464d')
+  f.box(0.19, h / 2 + 0.05, 0, 0.03, h - 0.1, 0.06, '#1c2022')
+  for (const side of [-1, 1]) f.box(0.2, 1.1, side * 0.22, 0.05, 0.4, 0.04, '#c9ccc8')
+  f.box(0.55, h + 0.45, 0, 1.1, 0.12, w + 1.2, '#e9e7df')
+  f.box(1.1, h + 0.45, 0, 0.04, 0.2, w + 1.2, '#2f68b5')
+  k.layer('terrain')
+  f.box(0.45, 0.08, 0, 0.9, 0.16, w + 0.8, '#bdb7ab')
 }
 
 function buildSportsGantry(k, ground) {
@@ -368,6 +457,8 @@ function buildDirectorySign(k) {
 export function buildAmenities(k, places) {
   buildFoodLeCafe(k)
   buildLawnKiosks(k)
+  buildYubaCafe(k)
+  buildBlockBSideDoor(k)
   const ground = places.find((p) => p.id === 'ground')
   if (ground) buildSportsGantry(k, ground)
   buildDirectorySign(k)

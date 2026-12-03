@@ -334,6 +334,41 @@ export function getBlockBPortals() {
   })
 }
 
+/**
+ * Side entrance on the east face of Block B's east wing, by Yuba Coffee and the
+ * Library walk (site owner, December 2026). Walking into it enters World B at the
+ * east end of the Reception Area, beside the Right Path; the way back out is by
+ * the front doors. Block B local metres: the door is centred at z = sideDoor.z on
+ * the x = sideDoor.x face.
+ */
+export const blockBSideDoor = { x: 66, z: 9.4, width: 2.4, height: 2.7 }
+
+export function getBlockBSidePortal() {
+  const blockB = placeById.get('block-b')
+  const c = Math.cos(blockB.rotation), s = Math.sin(blockB.rotation)
+  const { x, z, width } = blockBSideDoor
+  // Trigger just outside the door leaves, as deep as a step.
+  const lx = x + 0.45
+  return {
+    id: 'side',
+    label: 'Side Entrance',
+    exterior: {
+      triggerCenter: [blockB.x + c * lx + s * z, blockB.z - s * lx + c * z],
+      // Half extents along the oriented rect's own u (Block B x) and v (Block B z).
+      triggerHalfWidth: 0.45,
+      triggerHalfDepth: width / 2 - 0.2,
+      triggerMinY: -0.1,
+      triggerMaxY: 2.8,
+      rotation: blockB.rotation,
+    },
+    interior: {
+      spawn: { x: RECEPTION_AREA.x1 - 2.2, y: INTERIOR_DIMS.groundY, z: 21.2 },
+      // Facing west into the Reception Area (heading as in the front portals).
+      heading: -Math.PI / 2,
+    },
+  }
+}
+
 export const INTERIOR_WALK_OUTLINE = [
   [-36, -24],
   [36, -24],

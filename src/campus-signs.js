@@ -13,7 +13,7 @@ import { examinationCell, libraryLayout } from './library-layout.js'
 import { sportsBoard, trussHall } from './site-details.js'
 import { blockAFacade } from './teaching-blocks.js'
 import { foodCourt } from './onsite-spots.js'
-import { cafeNoticeBoard, directorySign, foodLeCafe, lawnKiosks, sportsGantry, stopFrameYaw, trafficControls } from './campus-amenities.js'
+import { cafeNoticeBoard, directorySign, foodLeCafe, sportsGantry, stopFrameYaw, trafficControls, yubaCafe } from './campus-amenities.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
@@ -272,18 +272,28 @@ export function addCampusSigns(world, places) {
       for (const face of [-1, 1])
         worldBoard('garden', 'STOP', at(stop.x, stop.z, yaw, 0, face * 0.03), stop.top + 0.68, 0.42, 0.16, '#c7262c', null, face > 0 ? yaw : yaw + Math.PI)
     }
-    const yuba = lawnKiosks.stalls.find((stall) => stall.kind === 'yuba')
-    worldBoard('garden', 'YUBA COFFEE', at(yuba.x, yuba.z, yuba.yaw, 0, 1.0), 2.93, 2.4, 0.5, '#5a2d12', '#f39a1e', yuba.yaw)
-    worldBoard('garden', 'coffee day', at(yuba.x, yuba.z, yuba.yaw, -0.9, 2.46), 2.5, 0.5, 0.3, '#ffffff', '#c8202f', yuba.yaw)
+    {
+      // Yuba Coffee fascia boards (video WA0020): Coffee Day and the university
+      // panel over the front, YUBA COFFEE along the side facing the Library walk.
+      const { x, z, yaw, width: w, depth: d, canopy: ch } = yubaCafe
+      const front = d / 2 + 1.08, side = w / 2 + 0.98
+      worldBoard('block-b', 'coffee day', at(x, z, yaw, -1.2, front), ch + 0.44, 1.2, 0.42, '#ffffff', '#c8202f', yaw)
+      worldBoard('block-b', 'INTEGRAL UNIVERSITY', at(x, z, yaw, 0.6, front), ch + 0.44, 1.7, 0.3, '#2b2f6b', '#f4f1ea', yaw)
+      worldBoard('block-b', 'YNCC', at(x, z, yaw, 2.2, front), ch + 0.44, 0.62, 0.42, '#ffffff', '#3a2a22', yaw)
+      worldBoard('block-b', 'YUBA COFFEE', at(x, z, yaw, side, 0.5), ch + 0.44, 2.8, 0.42, '#6b3313', null, yaw + Math.PI / 2)
+    }
     const { u, v, span, height } = sportsGantry
     board('ground', 'UNIVERSITY SPORTS ACADEMY', u - 0.27, height + 0.45, v, span * 0.92, 0.5, '#1f2f63', '#f6f6f1', -Math.PI / 2)
     board('ground', 'INTEGRAL UNIVERSITY', u + 0.27, height + 0.45, v, span * 0.7, 0.5, '#1f2f63', '#f6f6f1', Math.PI / 2)
     {
-      // Swad Nation board over the second unit of the Ground Food Court (video WA0021).
+      // Swad Nation and Fooster boards over their units of the Ground Food Court (video WA0021).
       const fc = foodCourt, { u0, unit, front, roof } = fc.shops
       const su = u0 + (fc.swad + 0.5) * unit
       worldBoard('ground', 'SWAD NATION', at(fc.x, fc.z, fc.yaw, su, front - 0.09), roof + 1.38, 2.6, 0.5, '#fff1b8', null, fc.yaw)
       worldBoard('ground', 'Shop No. 2, Ground Food Court, Integral University', at(fc.x, fc.z, fc.yaw, su, front - 0.09), roof + 0.32, 2.8, 0.13, '#ffe08a', null, fc.yaw)
+      const fu = u0 + (fc.fooster + 0.5) * unit
+      worldBoard('ground', 'FOOSTER', at(fc.x, fc.z, fc.yaw, fu, front - 0.09), roof + 0.86, 2.5, 0.52, '#f0a12a', null, fc.yaw)
+      worldBoard('ground', 'CAFE', at(fc.x, fc.z, fc.yaw, fu, front - 0.09), roof + 0.47, 1.2, 0.18, '#ffffff', null, fc.yaw)
     }
     const { x, z, yaw, rows } = directorySign
     worldBoard('gate', 'INTEGRAL UNIVERSITY', at(x, z, yaw, 0, 0.03), 3.66, 1.2, 0.2, '#ffffff', '#2b2b78', yaw)

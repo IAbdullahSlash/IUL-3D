@@ -5,8 +5,7 @@ import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import { hostelLawn } from './hostel-layouts.js'
 import {randomSequence} from './model-kit.js'
-import { benchPose, showcaseBenches } from './campus-walk-data.js'
-import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, gazebo, inTrussHall, sportsBoard, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, brickPavers, checkerAvenue, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
+import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, inTrussHall, sportsBoard, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, brickPavers, checkerAvenue, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
 function pointLineDist(x,z,a,b) {
@@ -109,14 +108,21 @@ function shadeTree(k,x,z,size,tones,r){
   }
   k.part('crown',tx,ty+reach*1.02,tz,h*.3,h*.15,h*.28,light,r[9]*5)
 }
+// Green slatted benches on dark steel frames, as along the Campus Lawn walk in the
+// December 2026 on-site videos (WA0019, WA0020).
 function bench(k,x,z,yaw=0){
   k.layer('furniture')
   k.anchor?.('seat',x,.6,z,yaw+Math.PI)
-  const xoff=Math.sin(yaw)*.24,zoff=Math.cos(yaw)*.24
-  k.box(x,.52,z,1.9,.16,.55,'#9b7958',yaw)
-  k.box(x+xoff,.91,z+zoff,1.9,.48,.13,'#ac8865',yaw)
-  for(const s of [-1,1])k.box(x+s*Math.cos(yaw)*.65,.22,z-s*Math.sin(yaw)*.65,.18,.44,.42,'#687267',yaw)
+  const c=Math.cos(yaw),s=Math.sin(yaw),at=(a,b)=>[x+c*a+s*b,z-s*a+c*b]
+  for(const b of [-.17,0,.17]){const [px,pz]=at(0,b);k.box(px,.5,pz,1.8,.05,.14,'#2f7a46',yaw)}
+  for(const y of [.78,.98]){const [px,pz]=at(0,.27);k.box(px,y,pz,1.8,.12,.04,'#2f7a46',yaw)}
+  for(const a of [-.72,.72]){
+    const [px,pz]=at(a,0);k.box(px,.24,pz,.06,.48,.5,'#2c3330',yaw)
+    const [bx,bz]=at(a,.28);k.box(bx,.72,bz,.05,.5,.05,'#2c3330',yaw)
+  }
 }
+// Lawn-local u (fractions of the lawn's width) of the avenue-side bench row.
+export const lawnBenchRow=[-.33,-.24,-.15,.15,.24,.33]
 function lamp(k,x,z){
   k.layer('furniture')
   k.cylinder(x,2.68,z,.19,5.36,.19,'#687365')
@@ -145,10 +151,6 @@ function lawnLocal([u,v]){
   const {center:[cx,cz],yaw:a}=hostelLawn
   return [cx+Math.cos(a)*u+Math.sin(a)*v,cz-Math.sin(a)*u+Math.cos(a)*v]
 }
-// A reel walk past Block E shows canopy gazebos in a row on the lawn between a
-// long wing and the paver walk. The count and spacing are interpreted.
-const blockEGazebos={yaw:-.49,spots:[[-6.8,134],[7.7,140.3],[22.3,146.6]]}
-const nearGazebo=(x,z,r)=>blockEGazebos.spots.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<3.2+r)
 function inHostelLawn(x,z,r){
   const {center:[cx,cz],yaw:a,size:[w,d]}=hostelLawn,dx=x-cx,dz=z-cz
   const u=dx*Math.cos(a)-dz*Math.sin(a),v=dx*Math.sin(a)+dz*Math.cos(a)
@@ -198,8 +200,10 @@ function garden(k,p,rnd){
       const px=x+sign*(w*.12+i*w*.067)
       k.part('bush',px,.93,z-d*.43,2.35,1.55,1.65,'#577747')
     }
-    bench(k,x+sign*w*.35,z+d*.47,Math.PI)
   }
+  // A row of benches faces the lawn from the avenue-side walk, between the banded
+  // palms and clear of the central crossing (videos WA0019, WA0020).
+  for(const u of lawnBenchRow)bench(k,x+u*w,z-d*.38,Math.PI)
   k.owner(null)
 }
 function parking(k,p) {
@@ -418,7 +422,7 @@ export function landscape(k,scene,places,paths) {
       if(len>17&&!parkWalk)for(let t=11;t<len-4;t+=22){
         const xx=a[0]+dx*t-dz*(W/2+.94),zz=a[1]+dz*t+dx*(W/2+.94)
         if(crossesPath(xx,zz)||places.some(pl=>nearPlace(xx,zz,pl,0)))continue
-        if(road)twinLamp(k,xx,zz,Math.atan2(dx,dz));else if(rand()<.25)bench(k,xx,zz,Math.atan2(dz,-dx))
+        if(road)twinLamp(k,xx,zz,Math.atan2(dx,dz))
       }
     }
   }
@@ -467,7 +471,7 @@ export function landscape(k,scene,places,paths) {
     const [u,v]=localPoint(x,z,adminPlace)
     return u>adminPlace.w/2-1&&u<adminPlace.w/2+26+r&&Math.abs(v)<adminPlace.d/2+r
   }
-  const fitTrees = (x,z,r)=>inCampus(x,z)&&!hallAt(x,z,r)&&!nearBoard(x,z,r)&&!inHostelLawn(x,z,r)&&!nearGazebo(x,z,r)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
+  const fitTrees = (x,z,r)=>inCampus(x,z)&&!hallAt(x,z,r)&&!nearBoard(x,z,r)&&!inHostelLawn(x,z,r)&&!gateClear(x,z,r)&&!onForecourt(x,z,r)&&!beforeAdmin(x,z,r)&&pointLineDist(x,z,...bayLine)>hospitalSideParking.width/2+r&&!frontage.fence.some((a,i)=>i&&pointLineDist(x,z,frontage.fence[i-1],a)<r+.6)&&!namedFootprints.some(poly=>insidePolygon(x,z,poly))&&!places.some(p=>nearPlace(x,z,p,r))&&!allSeg.some(s=>pointLineDist(x,z,s.a,s.b)<s.half+r)
       &&!ctxBuildings.polygons.some(poly=>insidePolygon(x,z,poly)||poly.some((a,i)=>pointLineDist(x,z,a,poly[(i+1)%poly.length])<r))
   // Regular shade-tree avenues and irregular groves give paths distinct character.
   for(const s of modeled){
@@ -500,8 +504,6 @@ export function landscape(k,scene,places,paths) {
     plantedTree(k,x,z,4.1+rand()*7.4,rand);planted.push([x,z])
   }
   hostelPalmLawn(k,rand)
-  for(const [gx,gz] of blockEGazebos.spots)gazebo(k,gx,gz,blockEGazebos.yaw)
-  for(const spot of showcaseBenches)bench(k,...benchPose(spot))
   for (const p of places){
     k.transformPlace?.(p)
     if(p.kind==='ground'||p.id==='ground')field(k,p)

@@ -9,6 +9,7 @@ import {
   SECONDARY_ROOMS,
   TIERED_CLASSROOM,
   getBlockBPortals,
+  getBlockBSidePortal,
 } from './block-b-interior-layout.js'
 import { buildBlockBInteriorScene } from './block-b-interior.js'
 
@@ -50,6 +51,8 @@ export function blockBZoneLabel(pose) {
 
 export function createBlockBInteriorWorld() {
   const portals = getBlockBPortals()
+  // Entry-only doors: they lead in, and the front doors lead back out.
+  const entries = [...portals, getBlockBSidePortal()]
   let built = null
   let active = false
 
@@ -60,7 +63,7 @@ export function createBlockBInteriorWorld() {
 
   function checkExteriorEntry(pose) {
     if (!pose) return null
-    for (const portal of portals) {
+    for (const portal of entries) {
       const ext = portal.exterior
       if (pose.y < ext.triggerMinY || pose.y > ext.triggerMaxY) continue
       if (isPointInOrientedRect(pose.x, pose.z, ext.triggerCenter, ext.triggerHalfWidth, ext.triggerHalfDepth, ext.rotation)) {

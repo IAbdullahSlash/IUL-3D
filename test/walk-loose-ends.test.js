@@ -7,8 +7,8 @@ import { modelParts } from '../src/model-kit.js'
 import { placeById, places } from '../src/places.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
 import { seatFromAnchor, standingExit } from '../src/walk-seats.js'
-import { benchPose, landmarkZones, showcaseBenches } from '../src/campus-walk-data.js'
-import { approachFrame } from '../src/campus-npcs.js'
+import { landmarkZones } from '../src/campus-walk-data.js'
+import { lawnBenchRow } from '../src/landscape.js'
 import { selectLandmarkZone } from '../src/walk-landmarks.js'
 
 const scene = new Scene()
@@ -21,10 +21,6 @@ const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) 
 const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
 grounds.dispose()
 const seats = parts.anchors.filter((anchor) => anchor.kind === 'seat').map((anchor, i) => seatFromAnchor(anchor, i))
-const showcase = showcaseBenches.map((spot) => {
-  const [x, z] = benchPose(spot)
-  return { spot, seat: seats.find((seat) => Math.hypot(seat.x - x, seat.z - z) < .3) }
-})
 
 // Hedges and shrubs are drawn but are not walk solids, so check them directly.
 const plantings = []
@@ -41,19 +37,17 @@ function benchInPlanting(x, z, yaw) {
   return false
 }
 
-test('the campus has six to twelve benches; each showcase bench is clear, reachable and faces its walk', () => {
-  assert.ok(showcase.every(({ seat }) => seat), 'every authored bench registers a seat')
-  assert.ok(seats.length >= 6 && seats.length <= 12, `${seats.length} sittable benches`)
-  for (const { spot, seat } of showcase) {
+test('the campus benches are the Campus Lawn row: clear, reachable and facing the lawn', () => {
+  const lawn = placeById.get('garden')
+  assert.equal(seats.length, lawnBenchRow.length, `${seats.length} sittable benches`)
+  for (const seat of seats) {
     const ground = space.spawn(seat.approach, .3)
     assert.ok(ground, `bench ${seat.id} can be approached`)
     assert.ok(Math.hypot(ground.x - seat.approach[0], ground.z - seat.approach[1]) < .35, `bench ${seat.id} approach is where it should be`)
     assert.ok(standingExit(seat, ground.y, space.supportAt), `bench ${seat.id} has an exit`)
     assert.equal(benchInPlanting(seat.x, seat.z, seat.facing), false, `bench ${seat.id} is clear of hedges`)
-    // A reversed bench would put the sitter's back to the approach walk.
-    const { ex, ez, dx, dz } = approachFrame(spot.place)
-    const offPath = ([x, z]) => Math.abs((x - ex) * dz - (z - ez) * dx)
-    assert.ok(offPath(seat.approach) < offPath([seat.x, seat.z]), `bench ${seat.id} faces its walk`)
+    // Each sitter looks into the lawn, away from the avenue-side walk behind.
+    assert.ok(Math.hypot(seat.approach[0] - lawn.x, seat.approach[1] - lawn.z) < Math.hypot(seat.x - lawn.x, seat.z - lawn.z), `bench ${seat.id} faces the lawn`)
   }
 })
 

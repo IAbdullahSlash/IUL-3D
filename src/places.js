@@ -140,8 +140,12 @@ export const paths = [
   lane("Ground perimeter", "walk", 4, [[140.5, 14.0], [170.3, 29.1], [197.2, 42.7], [292.7, 90.8], [243.2, 192.2], [213.6, 253.5], [56.0, 173.5], [85.7, 112.4]]),
   lane("Hospital approach", "drive", 5, [[149.1, -2.0], [194.4, 21.2], [195.5, 29.1], [197.2, 42.7]]),
   lane('West walk','walk',3.2,[[-204.2,-38.8],[-156,-13],[-169,14],[-185,50],[-190,59],[-187.8,63.8]]),
-  // The walk runs between the library and Block B's east wing.
-  lane('Library walk','walk',3.4,[[-65.9,37.6],[-47,12],[-41,6],[-31,-7],[-11,-48],[-8.4,-57.9]]),
+  // The walk runs between the library and Block B's east wing. Between the
+  // buildings it runs straight and broad (site owner, December 2026): wall to wall
+  // past Yuba Coffee and the library, then centred with even margins between
+  // Block B and Block N.
+  lane('Library walk','walk',3.4,[[-65.9,37.6],[-47,12],[-39.7,6.7],[-34.2,-1.5],[-29.3,-11.4],[-22.4,-20.2],[-9,-47],[-8.4,-57.9]],
+    [3.4,4.4,5.6,5.6,5.6,6,3.4]),
   lane('Medical footpath','walk',3,[[138.8,17.2],[140.5,14],[144.2,7.1]]),
   // Overture and OpenStreetMap centerlines into the residential quarter. The
   // Overture loop north of the Girls Hostel crosses the building in imagery and is omitted.

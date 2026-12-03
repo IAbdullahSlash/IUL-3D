@@ -1,4 +1,6 @@
 import { campusPaths } from './campus-site.js'
+import { gazebo } from './site-details.js'
+import { placeById } from './places.js'
 import { blockALayout } from './teaching-layouts.js'
 
 // Campus spots from the December 2026 on-site photographs and phone videos
@@ -38,28 +40,35 @@ const toWorld = ({ x, z, yaw }, u, v) =>
   [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v]
 
 // ---------------------------------------------------------------------------
-// Ground Food Court (video WA0021): a row of small shops under green awnings with
-// their backs to the barbed-wire boundary wall, a red SWAD NATION board ("Shop No. 2,
-// Ground Food Court, Integral University"), steel and red counters, roll-down
-// shutters on the closed units, green and blue bins, canopy gazebos with red plastic
-// chairs on the paver plaza, and a no-parking sign at the walk. The Gate 3 arch is
-// visible along the road behind the gazebos. It takes the OSM shop building (way
-// 1095686057) and the blue roof strip in Esri imagery beside the ground's east
-// corner. u runs south along the Ground perimeter from that corner; v < 0 is east.
+// Ground Food Court (video WA0021, 16 s; placed by the site owner on the model,
+// December 2026): one row of small shops under green awnings outside the north-west
+// end of the steel truss hall on University Ground, the "metal cover" whose blue
+// INTEGRAL UNIVERSITY letters show at the end of the lane in the video. The shops
+// stand on the south-west side of the ground's perimeter walk, facing it across a
+// paver strip, with Y-posts and barbed wire over their backs. Canopy gazebos with
+// red plastic chairs stand between the hall and the row, a white utility room
+// closes the far end and a no-parking sign stands at the walk. A red SWAD NATION
+// board reads "Shop No. 2, Ground Food Court, Integral University"; steel and red
+// counters, roll-down shutters on the closed units, green and blue bins, banded trees.
+// u runs north-west along the walk from its corner past the hall; v < 0 is south-west.
 export const foodCourt = (() => {
-  const f = alongPath('Ground perimeter', 3)
+  const f = alongPath('Ground perimeter', 5)
   return {
     ...f,
-    plaza: { u0: -16, u1: 21, v0: -2.6, v1: -8.6 },
-    shops: { u0: -1, unit: 3.3, count: 6, front: -5.0, depth: 3.2, roof: 2.9 },
-    // Index of the Swad Nation unit and which units are shuttered.
-    swad: 1, shut: [3, 5],
-    wall: { u0: -22, u1: 27, v: -8.85, height: 2.5 },
-    gazebos: [[-12.5, -5.6], [-7.2, -5.6]],
-    tables: [[-2.6, -3.7], [0.6, -3.7]],
-    bins: [[2.3, -4.5, '#2f9a49'], [5.6, -4.4, '#2f5fc4'], [-3.9, -4.6, '#2f9a49']],
-    trees: [[4.2, -4.6], [11.2, -4.7], [-10, -8.2]],
-    sign: [22.5, -2.4],
+    plaza: { u0: 137.6, u1: 164.5, v0: -2.2, v1: -8.0 },
+    shops: { u0: 138.6, unit: 3.3, count: 6, front: -8.0, depth: 2.6, roof: 2.9 },
+    // Units counted from the hall end: Swad Nation, Fooster beside it, and the
+    // shuttered unit.
+    swad: 2, fooster: 3, shut: [4],
+    utility: { u0: 158.4, u1: 161.8 },
+    wall: { u0: 138.4, u1: 162.0, v: -10.85, height: 2.5 },
+    // The three seating gazebos from beside Block E (site owner, December 2026),
+    // now in front of Swad Nation and Fooster.
+    gazebos: [[143.4, -4.4], [148.4, -4.4], [153.4, -4.4]],
+    tables: [[140.0, -5.8], [157.0, -5.8]],
+    bins: [[141.9, -6.9, '#2f9a49'], [155.6, -6.9, '#2f5fc4'], [159.4, -6.9, '#2f9a49']],
+    trees: [[138.4, -6.6]],
+    sign: [163.4, -2.6],
   }
 })()
 
@@ -74,13 +83,6 @@ function plasticTable(f, u, v) {
   for (const e of [-0.42, 0.42]) f.box(u + e, 0.36, v, 0.06, 0.68, 0.66, '#b82327')
   for (const [du, dv, t] of [[0, 0.72, 0], [0, -0.72, Math.PI], [0.72, 0, -Math.PI / 2], [-0.72, 0, Math.PI / 2]])
     plasticChair(f, u + du, v + dv, t)
-}
-function canopyGazebo(f, u, v) {
-  for (const [du, dv] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]])
-    f.box(u + du, 1.2, v + dv, 0.07, 2.4, 0.07, '#3a3d3f')
-  f.box(u, 2.42, v, 3.0, 0.08, 3.0, '#3a3d3f')
-  f.part('cone', u, 3.0, v, 4.0, 1.15, 4.0, '#36454f', Math.PI / 8)
-  f.box(u, 2.36, v, 3.1, 0.22, 3.1, '#2e3a42')
 }
 function paintedTree(f, u, v, h = 7) {
   f.cylinder(u, h * 0.32, v, 0.42, h * 0.64, 0.42, '#6b5a46')
@@ -133,15 +135,22 @@ function buildFoodCourt(k) {
     }
   }
   f.box(shops.u0 + shops.count * shops.unit, shops.roof / 2, shops.front - shops.depth / 2, 0.18, shops.roof, shops.depth, '#e4e1d7')
+  // White utility room with a blue band at the gate end of the row.
+  const ut = fc.utility, um = (ut.u0 + ut.u1) / 2, uw = ut.u1 - ut.u0, ud = shops.depth + 0.4, uv = back + ud / 2
+  f.box(um, 1.5, uv, uw, 3.0, ud, '#efeee8')
+  f.box(um, 3.05, uv, uw + 0.1, 0.25, ud + 0.1, '#2f6fc0')
+  f.box(um, 1.05, back + ud + 0.02, 0.95, 2.1, 0.04, '#6d6a62')
   // Swad Nation menu board above its awning (lettering in campus-signs.js).
   const su = shops.u0 + (fc.swad + 0.5) * shops.unit
   f.box(su, shops.roof + 0.95, shops.front - 0.15, 3.0, 1.5, 0.08, '#c8232a')
   for (const s of [-1, 1]) f.box(su + s * 1.2, shops.roof + 0.4, shops.front - 0.3, 0.06, 1.0, 0.06, '#4d4f4f')
+  // Fooster cafe board on the next unit (lettering in campus-signs.js).
+  const fu = shops.u0 + (fc.fooster + 0.5) * shops.unit
+  f.box(fu, shops.roof + 0.75, shops.front - 0.15, 2.9, 1.1, 0.08, '#2b2b2b')
+  f.box(fu, shops.roof + 0.24, shops.front - 0.13, 2.9, 0.08, 0.06, '#f0a12a')
+  for (const s of [-1, 1]) f.box(fu + s * 1.2, shops.roof + 0.35, shops.front - 0.3, 0.06, 0.8, 0.06, '#4d4f4f')
   k.layer('furniture')
-  for (const [u, v] of fc.gazebos) {
-    canopyGazebo(f, u, v)
-    plasticTable(f, u, v)
-  }
+  for (const [u, v] of fc.gazebos) gazebo(k, ...f.at(u, v), fc.yaw)
   for (const [u, v] of fc.tables) plasticTable(f, u, v)
   for (const [u, v, color] of fc.bins) {
     f.box(u, 0.42, v, 0.5, 0.84, 0.5, color)
@@ -241,17 +250,19 @@ function buildGateOneParking(k) {
 }
 
 // ---------------------------------------------------------------------------
-// Campus Lawn fountain (video WA0019): a white three-tier fountain in a round
-// pale-blue basin near the lawn's corner by the avenue, with palms and benches
-// along the walk behind it. The model's lawn is axis-aligned (landscape.js).
-export const lawnFountain = { u: 0.2, v: -0.24, basin: 2.5 }
+// Fountain (videos WA0019, WA0020): a white three-tier fountain in a round
+// pale-blue basin. The site owner places it on the lawn before Block B, between
+// the front wing and the walk from Yuba Coffee (December 2026); it stood on the
+// Campus Lawn before. Block B local metres.
+export const lawnFountain = { lx: 44, lz: 31, basin: 2.5 }
 
-export function lawnFountainAt(lawn) {
-  return [lawn.x + lawn.w * lawnFountain.u, lawn.z + lawn.d * lawnFountain.v]
+export function lawnFountainAt() {
+  const b = placeById.get('block-b'), c = Math.cos(b.rotation), s = Math.sin(b.rotation)
+  return [b.x + c * lawnFountain.lx + s * lawnFountain.lz, b.z - s * lawnFountain.lx + c * lawnFountain.lz]
 }
 
-function buildLawnFountain(k, lawn) {
-  const [x, z] = lawnFountainAt(lawn), r = lawnFountain.basin
+function buildLawnFountain(k) {
+  const [x, z] = lawnFountainAt(), r = lawnFountain.basin
   k.layer('furniture')
   k.part('round', x, 0.3, z, r * 2 + 0.5, 0.36, r * 2 + 0.5, '#5aa6c9')
   k.part('round', x, 0.43, z, r * 2 - 0.3, 0.12, r * 2 - 0.3, '#8fcde0')
@@ -327,14 +338,13 @@ export function onsiteZones(places) {
     const lu = c * dx - s * dz, lv = s * dx + c * dz
     return lu > Math.min(u0, u1) - r && lu < Math.max(u0, u1) + r && lv > Math.min(v0, v1) - r && lv < Math.max(v0, v1) + r
   }
-  const lawn = places.find((p) => p.id === 'garden')
-  const fountain = lawn && lawnFountainAt(lawn)
+  const fountain = lawnFountainAt()
   const admin = places.find((p) => p.id === 'admin-block')
   const fc = foodCourt, gp = gateOneParking
   return (x, z, r = 0) =>
-    inFrame(fc, x, z, [fc.wall.u0, fc.wall.u1], [fc.plaza.v0, fc.wall.v - 0.5], 1 + r) ||
+    inFrame(fc, x, z, [fc.plaza.u0, fc.plaza.u1], [fc.plaza.v0, fc.wall.v - 0.5], 1 + r) ||
     inFrame(gp, x, z, [gp.island.u0, gp.lot.u1], [gp.island.v0 + 0.3, gp.lot.v1], 1 + r) ||
-    (fountain && Math.hypot(x - fountain[0], z - fountain[1]) < lawnFountain.basin + 1.6 + r) ||
+    Math.hypot(x - fountain[0], z - fountain[1]) < lawnFountain.basin + 1.6 + r ||
     (admin && inFrame({ x: admin.x, z: admin.z, yaw: admin.rotation }, x, z, [-26, adminCourt.x1], [adminCourt.z0 - 4, adminCourt.z1], r))
 }
 
@@ -342,8 +352,7 @@ export function onsiteZones(places) {
 export function buildOnsiteSpots(k, places) {
   buildFoodCourt(k)
   buildGateOneParking(k)
-  const lawn = places.find((p) => p.id === 'garden')
-  if (lawn) buildLawnFountain(k, lawn)
+  buildLawnFountain(k)
   const admin = places.find((p) => p.id === 'admin-block')
   if (admin) buildAdminCourt(k, admin)
 }
