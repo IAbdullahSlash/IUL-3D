@@ -5,6 +5,7 @@ import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
 import { frontageLine, parkingBayLine } from './site-details.js';
 import { actorFootprint, steerPastWalker } from './walk-traffic.js';
 import { busBay } from './campus-amenities.js';
+import { adminCourtSlots, gateOneParkingSlots } from './onsite-spots.js';
 
 const GROUND = 0.24;
 // Walk-mode footprints: a radius plus the straight half-length along the heading.
@@ -461,6 +462,18 @@ export function createActors(scene, { paths, places }) {
     hospitalParking.forEach(({ x, z, yaw }, i) => {
       if (i % 6 !== 4) parkAtBuilding(hospital, [x, z], yaw, vehicle('car', i + 5), CAR_SIZE);
     });
+  }
+  // On-site photographs (December 2026): cars and a motorbike row in the Gate 1
+  // parking, and cars along both sides of the Administration court.
+  {
+    const { cars, bikes } = gateOneParkingSlots();
+    cars.forEach(({ position: [x, z], yaw }, i) =>
+      vehicles.push(Object.assign(stopped(vehicle('car', i + 7), x, z, yaw), CAR_SIZE)));
+    bikes.forEach(({ position: [x, z], yaw }, i) =>
+      vehicles.push(Object.assign(stopped(motorbike(i + 3), x, z, yaw), { radius: .33, halfLength: .75 })));
+    const admin = places.find(place => place.id === 'admin-block');
+    if (admin) adminCourtSlots(admin).forEach(({ position: [x, z], yaw }, i) =>
+      vehicles.push(Object.assign(stopped(vehicle('car', i + 11), x, z, yaw), CAR_SIZE)));
   }
   // Yellow university buses wait beside Gate 3 (see campus-amenities.js).
   busBay.slots.forEach(({ position: [x, z], yaw }, i) =>

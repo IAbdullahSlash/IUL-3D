@@ -1,6 +1,8 @@
-// Model dimensions in metres. Block A follows the axis of its mapped ring.
+// Model dimensions in metres. Block A follows the axis of its mapped ring. Its
+// mapped 7.6 m roof is raised to the three storeys and parapet in the December
+// 2026 on-site photograph of the Scholarship Cell (references/onsite).
 export const blockALayout = {
-  center: [-221, 10.35], size: [14, 54.1, 7.6], yaw: -0.7658,
+  center: [-221, 10.35], size: [14, 54.1, 11.4], yaw: -0.7658,
 }
 
 // Block E's +Z side faces the ground. Its opposite elevation faces Block D.

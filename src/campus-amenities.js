@@ -306,7 +306,18 @@ function buildLawnKiosks(k) {
     const yuba = stall.kind === 'yuba'
     const body = yuba ? '#f2efe6' : '#2f6bb1'
     f.box(0, 1.25, 0, 2.5, 2.3, 1.9, body)
-    if (yuba) for (const y of [0.35, 0.62]) f.box(0, y, 0.96, 2.52, 0.1, 0.02, '#f08a24')
+    if (yuba) {
+      // December 2026 phone video (WA0020): orange and white bands below a wide
+      // glass counter, a deep flat canopy with an orange fascia, a red Coffee Day
+      // badge and a red drinks cooler beside the kiosk.
+      for (const y of [0.22, 0.48, 0.74]) f.box(0, y, 0.96, 2.52, 0.13, 0.03, '#f08a24')
+      f.box(0, 2.62, 0.75, 3.4, 0.1, 3.3, '#f4f1ea')
+      f.box(0, 2.5, 2.42, 3.4, 0.34, 0.06, '#f08a24')
+      f.box(0, 2.3, 2.42, 3.4, 0.07, 0.07, '#f4f1ea')
+      for (const side of [-1, 1]) f.box(side * 1.62, 1.3, 2.32, 0.07, 2.5, 0.07, '#3c3f40')
+      f.box(1.75, 0.95, 0.35, 0.7, 1.9, 0.65, '#cf2a2a')
+      f.box(1.75, 1.15, 0.69, 0.55, 1.3, 0.02, '#7aa5ad')
+    }
     // Serving window and counter on the front, facing the avenue.
     f.box(0, 1.5, 0.97, 2.1, 1.0, 0.03, '#7aa5ad')
     f.box(0, 0.98, 1.12, 2.4, 0.07, 0.36, yuba ? '#e7781f' : '#1f4f8c')

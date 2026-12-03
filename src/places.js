@@ -27,7 +27,7 @@ const libraryPlacement = { x: -15, z: 24, rotation: -0.466 };
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The narrow western academic wing beside the Administration Block. Access from the main avenue is through the entrance in the adjacent Administration Block.",
+    "The narrow three-storey wing beside the Administration Block, with blue pointed-arch bays. It houses the Scholarship Cell, whose door faces the paved court shared with the Administration Block. Access from the main avenue is through the entrance in the adjacent Administration Block.",
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
@@ -64,7 +64,7 @@ export const places = [
     "The campus tour shows a separate entrance at the foot of the library’s west stair tower. Its sign lists the Examination Cell on the sixth floor. Directions end at the entrance."),
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
-    "The single-storey canteen between the lawn and Academic Block D has green-tinted glazing over a white dado under a curved blue metal roof. Use the north gate at the end of the avenue footpath. Glass doors and red steps also face Block D."),
+    "The single-storey canteen between the lawn and Academic Block D, run as The Lucknow Canteen, has green-tinted glazing over a white dado under a curved blue metal roof. Enter by the north doors under the teal sign at the end of the avenue footpath. Inside, steel tables with green chairs face the serving counters. Glass doors and red steps also face Block D."),
   place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
     [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
     "White walls and a curved canopy face the Campus Lawn. The building houses university administration and the campus masjid. Walk inside from the avenue door shared with Block A."),

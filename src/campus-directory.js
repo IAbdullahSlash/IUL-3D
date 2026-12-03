@@ -34,7 +34,7 @@ const overturePlaces = reference('Overture Maps places · 2026-11-18', 'https://
 
 export const buildingProfiles = {
   'block-a': profile(
-    ['A Block', 'Academic Block A'],
+    ['A Block', 'Academic Block A', 'Scholarship Cell'],
     [],
     [
       reference('Block A map pin', campusPins),
@@ -198,7 +198,7 @@ export const buildingProfiles = {
     [reference('Campus navigation map', campusPins)],
   ),
   cafeteria: profile(
-    ['Central Canteen', 'Campus Canteen', 'Cafeteria'],
+    ['Central Canteen', 'Campus Canteen', 'Cafeteria', 'The Lucknow Canteen', 'TLC'],
     [],
     [photograph],
   ),

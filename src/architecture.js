@@ -176,13 +176,12 @@ function canteen(k,p) {
     box(ex+.45+i*.45,h/2,ez,.5,h,3.6,stepColor)
     box(ex+.66+i*.45,h-.015,ez,.08,.03,3.62,'#f2f1ea')
   }
-  for(const sd of [-1,1]){
-    k.cylinder(x+ex+.9,.35,z+ez+sd*2.6,.75,.7,.75,'#c0392b')
-    k.part('cone',x+ex+.9,1.55,z+ez+sd*2.6,.95,2.2,.95,'#35663f')
-  }
+  for(const sd of [-1,1])pottedFicus(k,x+ex+.9,z+ez+sd*2.6)
   // Red interlocking pavers along the entrance side.
   box(ex+3.2,.13,0,4.2,.04,d+2,'#b05a4a')
   for(let i=0;i<Math.round(d/1.2);i++)box(ex+3.2,.155,-d/2+i*1.2,4.2,.01,.06,'#994b3e')
+  lucknowCanteenFront(k,p,box)
+  canteenInterior(k,p,box)
   // A lamp post north of the canteen carries navy CANTEEN and WORKSHOP finger
   // signs above yellow and red banners, as in a 2026 reel. Its spot is interpreted.
   const [fx,fz]=canteenLayout.fingerPost
@@ -195,6 +194,112 @@ function canteen(k,p) {
   box(fx-.75,3.6,fz,1.5,.36,.06,'#26386e')
   box(fx,2.35,fz+.3,.04,1.5,.55,'#e8b92e')
   box(fx,2.35,fz-.3,.04,1.5,.55,'#c9363a')
+}
+
+
+// Terracotta pot with a clipped ficus standard, as at both canteen doors in the
+// December 2026 on-site photographs (references/onsite/photos/01).
+function pottedFicus(k,x,z,h=2.2){
+  k.cylinder(x,.32,z,.72,.64,.72,'#c24a2e')
+  k.cylinder(x,.66,z,.8,.08,.8,'#a83f27')
+  k.cylinder(x,.68+h*.3,z,.07,h*.6,.07,'#6d5a44')
+  k.part('crown',x,.68+h*.68,z,.95,.8,.95,'#4f7f3f')
+  k.part('crown',x+.18,.68+h*.88,z-.1,.7,.6,.7,'#5d8f49')
+}
+
+// North gable of the canteen as photographed in December 2026: a teal fascia board
+// lettered THE LUCKNOW CANTEEN with a round TLC badge (lettering in campus-signs.js),
+// two steps with red Coca-Cola risers to the open doors, a pink cake poster on the
+// glazing, potted ficus either side and an anti-ragging notice board on a post.
+function lucknowCanteenFront(k,p,box){
+  const {x,z,w,d}=p, L=canteenLayout, nz=-d/2
+  box(0,(3.3+L.eaves)/2,nz-.2,w-.6,L.eaves-3.3+.1,.16,'#1d9a94')
+  box(0,3.32,nz-.29,w-.6,.05,.04,'#13756f')
+  k.part('cylinder',x+(-w/2+1.25),3.72,z+nz-.33,1.15,.08,1.15,'#f6f6f2',0,Math.PI/2)
+  k.part('cylinder',x+(-w/2+1.25),3.72,z+nz-.31,1.28,.06,1.28,'#2c2c2c',0,Math.PI/2)
+  // Steps: the plinth edge is the upper tread; a lower tread sits in front.
+  const sw=4.4, edge=nz-1.5
+  box(0,.055,edge-.26,sw,.11,.52,'#9c2f2a')
+  for(const [y,zz] of [[.11,edge-.005],[.055,edge-.525]])box(0,y,zz,sw,y===.11?.22:.11,.03,'#d1302c')
+  box(0,.225,edge+.3,sw,.01,.6,'#a8352f')
+  for(const sd of [-1,1])pottedFicus(k,x+sd*3.3,z+nz-.95)
+  for(const [u,v,h] of [[5.4,-1.2,1.8],[6.4,-.9,1.5],[6.9,-1.9,1.6],[7.8,-1.3,1.4]])pottedFicus(k,x+u,z+nz+v-1.2,h)
+  // Cake poster and small notices on the glazing.
+  box(-4.6,1.95,nz-.17,1.7,1.9,.02,'#efd2d6')
+  box(-4.6,2.55,nz-.18,1.5,.45,.01,'#c23a4a')
+  box(-7.2,1.6,nz-.17,.6,.85,.02,'#2c3e63')
+  box(2.9,1.55,nz-.17,.4,.55,.02,'#f4f1e6')
+  // Anti-ragging notice board on two posts east of the door.
+  for(const sd of [-1,1])box(8.2+sd*.55,1.0,nz-3.2,.07,2.0,.07,'#3b3b3b')
+  box(8.2,1.55,nz-3.2,1.3,1.4,.05,'#f6f5ef')
+  box(8.2,2.15,nz-3.23,1.2,.18,.01,'#1d3a64')
+}
+
+// Canteen hall (on-site photographs 02 and 05, December 2026): white floor tiles,
+// a grid ceiling with fans, steel tables with green lattice chairs, serving counters
+// with pink tile fronts along the west wall under a band of red, green, yellow and
+// teal food posters, a menu board and a red drinks panel on the south wall, and a
+// wooden shelf island by the counter. Aisles stay clear from both doors.
+function canteenInterior(k,p,box){
+  const {w,d}=p, floor=.22+.034
+  const hw=w/2, hd=d/2, inner=.2
+  box(0,floor+.006,0,w-.5,.012,d-.5,'#eceae4')
+  for(let u=-hw+1.2;u<hw-.3;u+=1.2)box(u,floor+.014,0,.03,.004,d-.6,'#cfccc4')
+  for(let v=-hd+1.2;v<hd-.3;v+=1.2)box(0,floor+.014,v,w-.6,.004,.03,'#cfccc4')
+  // False ceiling with tile seams, light panels and fans.
+  const ceil=3.45
+  box(0,ceil,0,w-.3,.06,d-.3,'#f1f0eb')
+  for(let v=-hd+2.4;v<hd-1;v+=2.4)box(0,ceil-.035,v,w-.4,.012,.04,'#d7d6cf')
+  for(const u of [-4.5,0,4.5])box(u,ceil-.035,0,.04,.012,d-.4,'#d7d6cf')
+  for(const [u,v] of [[-4.5,-14],[4.5,-14],[-4.5,0],[4.5,0],[-4.5,14],[4.5,14]]){
+    box(u,ceil-.04,v,.6,.02,.6,'#f8f8f2')
+  }
+  for(const v of [-12,2,14])k.light?.(p.x,ceil-.1,p.z+v,'building')
+  for(const [u,v] of [[-2.2,-16],[2.6,-16],[-2.2,-9],[2.6,-9],[-2.2,-1],[2.6,-1],[-2.2,7],[2.6,7],[-2.2,15],[2.6,15]]){
+    box(u,ceil-.35,v,.06,.6,.06,'#7b7b78')
+    box(u,ceil-.66,v,.22,.1,.22,'#7b7b78')
+    for(let i=0;i<3;i++)box(u,ceil-.66,v,1.15,.02,.14,'#6f716e',i*Math.PI*2/3)
+  }
+  // Serving counters along the west wall, with pink tiles behind and below.
+  const cx=-hw+inner+.45
+  box(cx,.5+floor/2,8.25,.9,.95,21.5,'#c98a78')
+  box(cx+.02,floor+.97,8.25,.98,.05,21.6,'#2f3133')
+  box(-hw+inner+.02,1.1,8.25,.04,1.7,21.6,'#c79483')
+  for(const v of [-1.2,3.6,8.4,13.2,18])box(-hw+inner+.03,2.0,v,.03,.7,1.9,'#fafaf6')
+  box(cx,1.6,1.2,.1,1.2,.9,'#2f3133')
+  // Food poster band around the hall above the glazing.
+  const posters=['#d8322f','#2f9a49','#f0c22a','#2bb3c0','#d8322f','#e6608a','#2f9a49','#f0c22a']
+  for(let i=0;i*1.25<d-1.5;i++){
+    const v=-hd+1.1+i*1.25
+    box(-hw+inner+.04,2.95,v,.03,.85,1.12,posters[i%posters.length])
+    box(hw-inner-.04,2.95,v,.03,.85,1.12,posters[(i+3)%posters.length])
+  }
+  for(let i=0;i*1.25<w-1.5;i++)box(-hw+1.1+i*1.25,2.95,-hd+inner+.04,1.12,.85,.03,posters[(i+5)%posters.length])
+  // South wall: menu board, a yellow banner and a red drinks panel.
+  box(-2.4,2.95,hd-inner-.04,6.4,.85,.03,'#f2c52b')
+  box(-2.4,2.0,hd-inner-.05,6.6,1.0,.04,'#f7f6f0')
+  for(let i=0;i<12;i++)box(-5.3+i*.53,2.0,hd-inner-.08,.42,.75,.01,['#f2a7a0','#f6d48c','#a9d7c4','#a7c6e8'][i%4])
+  box(3.6,1.5,hd-inner-.1,2.4,2.2,.16,'#d22f2b')
+  box(3.6,1.5,hd-inner-.2,1.5,1.0,.02,'#f6f3ee')
+  box(-7.4,1.4,hd-inner-.1,1.6,2.2,.16,'#2e3f7a')
+  // Shelf island by the counter's north end and a cashier's stool.
+  box(-6.5,.75+floor/2,-10,.6,1.5,1.5,'#c9a77c')
+  for(const y of [.55,1.05])box(-6.5,y+floor,-10,.62,.03,1.52,'#e8e2d4')
+  box(-6.5,floor+1.52,-10,.66,.04,1.56,'#f0efe9')
+  // Steel tables, each with four green lattice chairs.
+  const cols=[-4.6,-2.0,2.4,5.4], rows=[-17.6,-15,-12.4,-1.6,1,3.6,6.2,8.8,11.4,14,16.6]
+  const green='#5fd14a'
+  for(const u of cols)for(const v of rows){
+    box(u,floor+.74,v,1.2,.04,.8,'#a9adae')
+    box(u,floor+.74,v,1.14,.02,.74,'#6b6f73')
+    for(const s of [-1,1])box(u+s*.5,floor+.36,v,.05,.72,.7,'#9da1a2')
+    for(const s of [-1,1])for(const t of [-.28,.28]){
+      const cv=v+s*.72
+      for(const e of [-.19,.19])box(u+t+e,floor+.22,cv,.04,.44,.42,green)
+      box(u+t,floor+.47,cv,.44,.05,.44,green)
+      box(u+t,floor+.78,cv+s*.2,.42,.58,.05,green)
+    }
+  }
 }
 
 export function academicBuilding(k,p,index) {
