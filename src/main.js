@@ -10,7 +10,7 @@ import { facadeViews } from './campus-signs.js'
 import { places, getRoute, hasStairEntrance, distanceToPaths, router, routingGraph } from './places.js'
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
-import { createNavigationSession } from './navigation-session.js'
+import { buildNavigation, createNavigationSession, itinerary } from './navigation-session.js'
 import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
@@ -465,7 +465,7 @@ function planner() {
   ${fallback ? '' : `<button class="secondary" data-action="walk-route" ${disabled}>${icon('footprints', 16)} Walk this route</button>`}
   ${state.from === state.to ? '<p class="route-note">Choose two different places.</p>' : ''}
   ${state.routeError ? `<p class="route-note" role="status">${esc(state.routeError)}</p>` : ''}
-  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>${r.stairsFree ? 'Stairs-free route in the campus model' : 'Approximate route through campus'}</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><button class="secondary" data-action="clear-route">Clear route</button></section>` : ''}</div>`
+  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>${r.stairsFree ? 'Stairs-free route in the campus model' : 'Approximate route through campus'}</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><div class="itinerary-actions"><button class="secondary" data-action="fit-route">${icon('maximize', 15)} Fit route</button><button class="secondary" data-action="clear-route">Clear route</button></div></section>` : ''}</div>`
 }
 function sidebar() {
   $('#sidebar').innerHTML =
@@ -721,7 +721,23 @@ function startWalking(options, label = 'Gate 1') {
   $('#viewport').setAttribute('aria-label', 'Walk mode. Use W, A, S, D to move and arrow keys to move or turn.')
   $('#viewport').focus({ preventScroll: true })
   $('#announcer').textContent = `Walk mode. ${label}`
+  warmStepFreeEdges()
   return true
+}
+// Stairs-free routing checks each path edge against the campus once and caches
+// the answer. Doing that for every edge in small idle batches after walking starts
+// keeps the first stairs-free route from stalling a frame.
+let stepFreeWarmed = false
+function warmStepFreeEdges() {
+  if (stepFreeWarmed || !scene?.walking) return
+  stepFreeWarmed = true
+  const edges = [...routingGraph.edges]
+  const idle = window.requestIdleCallback ?? (fn => setTimeout(() => fn({ timeRemaining: () => 8 }), 50))
+  const batch = deadline => {
+    while (edges.length && deadline.timeRemaining() > 2) { const edge = edges.pop(); scene.walking.stepFreeEdge(edge.a, edge.b) }
+    if (edges.length) idle(batch)
+  }
+  idle(batch)
 }
 function startWalkFromMap() {
   if (state.route?.points.length > 1)
@@ -762,7 +778,7 @@ function startWalkingRoute(from, to) {
   if (!startWalking({ placeId: from, points: route.points }, `To ${byId(to).shortName}`)) return
   state.from = from
   state.to = to
-  state.route = { ...route, stairsFree: state.stairsFree }
+  state.route = { ...route, steps: routeSteps(route, to), stairsFree: state.stairsFree }
   state.routeError = ''
   installWalkGuidance(route, to)
   if (state.page === 'route') {
@@ -786,6 +802,11 @@ function clearWalkGuidance(restoreMap) {
 const isJunction = point => {
   const id = routingGraph.nodeAt(point)
   return !!id && routingGraph.adjacency.get(id).length >= 3
+}
+// Written directions for a planned route, turn by turn.
+function routeSteps(route, to) {
+  const place = byId(to), entrance = place?.entrances?.find(e => e.id === route.entranceId)
+  return itinerary(buildNavigation(route, { isJunction }), place.name, entrance?.id === 'main' ? null : entrance?.label)
 }
 function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = state.stairsFree) {
   const session = createNavigationSession(route, { placeId: to, name: byId(to).shortName }, {
@@ -840,7 +861,7 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
   if (walkRoutePicker.open) walkRoutePicker.close()
   // A route from here replaces the planner's route: leaving walk mode must not
   // bring back an older plan for somewhere else.
-  if (state.route) {
+  if (state.route || state.routeError) {
     state.route = null
     state.routeError = ''
     if (state.page === 'route') sidebar()
@@ -865,7 +886,10 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
     if ($('#walk-origin').textContent !== originText) $('#walk-origin').textContent = originText
     // Campus directions pause indoors and pick up again outside.
     $('#walk-guidance-panel').hidden = !walkNav
-    if (walkNav) {
+    if (walkNav && !walkNav.arrived) {
+      walkNav.session.update(pose, time, { indoors: true })
+      walkNav.wasIndoors = true
+      if (walkNav.arrow) { walkNav.arrow = null; scene.setWalkTurn(null) }
       $('#walk-instruction').textContent = 'Directions paused indoors'
       $('#walk-remaining').textContent = `They resume outside · To ${byId(walkNav.to).shortName}`
     }
@@ -876,7 +900,26 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   if (!walkNav) return
   $('#walk-guidance-panel').hidden = false
   const nav = walkNav
-  if (nav.arrived) return
+  const name = byId(nav.to).shortName
+  let complete = nav.arrived && activeTour?.index === firstDayTour.length - 1
+  const reached = `You’ve reached ${nav.to === 'library' ? 'the ' : ''}${name}`
+  if (nav.arrived) {
+    // Arrived: keep showing it (also after walking back out of a building).
+    $('#walk-instruction').textContent = complete ? 'Tour complete' : reached
+    $('#walk-remaining').textContent = complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''
+    return
+  }
+  // Back outside after an interior: plan again from the door the walker came out of.
+  if (nav.wasIndoors) {
+    nav.wasIndoors = false
+    const fresh = currentPositionRoute(nav.to, pose, nav.stairsFree)
+    if (fresh) {
+      nav.session.replace(fresh)
+      nav.route = fresh
+      nav.renderedProgress = 0
+      scene.setRoute(fresh.points.length > 1 ? fresh.points : null)
+    }
+  }
   const view = nav.session.update(pose, time, { plan: () => currentPositionRoute(nav.to, pose, nav.stairsFree) })
   if (view.onRoute && pose.grounded && (view.gap ?? 0) <= 2.3) nav.safe = pose
   if (view.rerouted) {
@@ -890,10 +933,8 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
     nav.arrived = true
     // An automatic walk along this route ends where guidance announces arrival.
     if (nav.autoWalk && scene.walking.autoWalking) scene.walking.stopAutoWalk()
+    complete = activeTour?.index === firstDayTour.length - 1
   }
-  const name = byId(nav.to).shortName
-  const complete = nav.arrived && activeTour?.index === firstDayTour.length - 1
-  const reached = `You’ve reached ${nav.to === 'library' ? 'the ' : ''}${name}`
   if (nav.arrived || Math.abs(view.progress - (nav.renderedProgress ?? 0)) >= .15) {
     nav.renderedProgress = view.progress
     scene.setWalkRouteProgress(view.progress, nav.arrived)
@@ -1014,12 +1055,14 @@ function endWalkPreview(go) {
     if (!go) return
     if (target.kind === 'npc') {
       // Read the walker's position at each check: chasing an NPC replans as both move.
+      // The stairs-free choice is fixed for this chase, as its route options are.
+      const stairsFree = state.stairsFree
       const canReach = (point, from) => {
-        if (!state.stairsFree) return scene.walking.canReach(point, from)
+        if (!stairsFree) return scene.walking.canReach(point, from)
         const pose = scene.walking.pose
         return !!pose && scene.walking.isStepFree(from ?? [pose.x, pose.z], point, !from)
       }
-      if (!scene.walkToNpc(target.id, canReach, () => openWalkTalk(target.id), stairsFreeOptions())) showWalkMessage(`No ${state.stairsFree ? 'stairs-free ' : ''}walking route to ${target.name} from here.`)
+      if (!scene.walkToNpc(target.id, canReach, () => openWalkTalk(target.id), stairsFreeOptions(stairsFree))) showWalkMessage(`No ${stairsFree ? 'stairs-free ' : ''}walking route to ${target.name} from here.`)
       else showWalkMessage(`Walking to ${target.name}. Move to take over.`)
     } else if (routeFromHere(target.id)) {
       if (scene.walking.followPath(walkNav.route.points)) walkNav.autoWalk = true
@@ -1605,6 +1648,9 @@ document.addEventListener('click', (ev) => {
       sidebar()
       makeLabels()
       break
+    case 'fit-route':
+      if (state.route?.points.length) scene?.frameRoute?.(state.route.points)
+      break
     case 'clear-route':
       clearRoute()
       sidebar()
@@ -1612,7 +1658,7 @@ document.addEventListener('click', (ev) => {
       break
     case 'show-route':
       const route = getRoute(state.from, state.to, stairsFreeOptions())
-      state.route = route && { ...route, stairsFree: state.stairsFree }
+      state.route = route && { ...route, steps: route.points.length > 1 ? routeSteps(route, state.to) : route.steps, stairsFree: state.stairsFree }
       state.routeError = route ? '' : routeFailure(state.stairsFree, state.to)
       if (!route) scene?.setRoute(null)
       if (state.route && window.matchMedia('(max-width:700px)').matches)
@@ -1642,7 +1688,8 @@ $('#walk-viewpoint-form').addEventListener('submit', ev => {
   }
 })
 document.addEventListener('change', (ev) => {
-  if (ev.target.id === 'walk-stairs-free' || ev.target.id === 'planner-stairs-free') state.stairsFree = ev.target.checked
+  // The walk picker's box is a draft until Start directions; the planner's applies now.
+  if (ev.target.id === 'planner-stairs-free') state.stairsFree = ev.target.checked
   if (ev.target.id === 'planner-stairs-free') {
     clearRoute()
     sidebar()

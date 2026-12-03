@@ -12,6 +12,7 @@ import {setWalkSolid,walkSpaceFromScene} from './walk-space.js'
 import {createWalkingView} from './walking.js'
 import {createWalkSignposts} from './walk-signposts.js'
 import {walkedFraction} from './walk-guidance.js'
+import {routePieces} from './route-pieces.js'
 import {createWalkAtmosphere} from './walk-atmosphere.js'
 import {createWalkAudio} from './walk-audio.js'
 import {createWalkQuality,initialWalkQuality,qualityProfile,renderPixelRatio} from './walk-quality.js'
@@ -114,6 +115,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   controls.minPolarAngle=.003
   controls.maxPolarAngle=Math.PI*.445
   controls.minZoom=.58;controls.maxZoom=24
+  // Camera zoom the route line was last sized for (0: size it again).
+  let routeZoom=0
   controls.rotateSpeed=.52;controls.zoomSpeed=.86;controls.panSpeed=.87
   const hemi=new THREE.HemisphereLight(0xf3f7ff,0xbdc9c1,1.64)
   const sun=new THREE.DirectionalLight(0xfffcf8,2.30)
@@ -366,6 +369,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   function resize(){
     width=Math.max(1,host.clientWidth); height=Math.max(1,host.clientHeight)
+    // Metres per pixel change with the viewport: resize the route line again.
+    routeZoom=0
     renderer.setPixelRatio(pixelRatio())
     renderer.setSize(width,height,false)
     quality.reset()
@@ -665,41 +670,43 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     world.remove(route);route.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
     route=null
   }
-  // The route as short pieces (each can sit on the ground beneath it in walk mode),
-  // a dark casing under a bright line, and distinct start and end markers. On the
-  // map the line keeps a minimum width on screen at any zoom.
-  const ROUTE_PIECE=4, ROUTE_WIDTH=1.65, ROUTE_MIN_PX=6, CASING_MIN_PX=10
-  let routeZoom=0
+  // The route as pieces with a dark casing under a bright line, and distinct start
+  // and end markers. On the map the line keeps a minimum width on screen at any
+  // zoom. In walk mode it is rebuilt to follow the ground: a piece ends wherever the
+  // surface under it changes height, and sits just above the highest point under it.
+  const ROUTE_PIECE=12, ROUTE_WIDTH=1.65, ROUTE_MIN_PX=6, CASING_MIN_PX=10, HEIGHT_STEP=.04
   function setRoute(points){
     dirty=true
     clearRoute()
     routeZoom=0
     if(!points?.length)return
+    buildRoute(points,walking.active ? point=>walking.groundHeight(point) : null)
+    route.visible=routeEnabled;world.add(route)
+    groundRoute(walking.active)
+  }
+  function buildRoute(points,heightAt){
     route=new THREE.Group();route.name='Walking route'
     route.userData.excludeFromExport=true
+    route.userData.points=points
+    route.userData.grounded=!!heightAt
     const tint=new THREE.MeshBasicMaterial({color:'#00a184',depthTest:false})
     const casing=new THREE.MeshBasicMaterial({color:'#063b33',depthTest:false})
     const white=new THREE.MeshBasicMaterial({color:'#ffffff',depthTest:false})
     const finish=new THREE.MeshBasicMaterial({color:'#e2553a',depthTest:false})
     let station=0
-    const piece=(px,pz,x,z,length,material,width,order,kind)=>{
+    const piece=(px,pz,x,z,length,top,material,width,order,kind)=>{
       const mesh=new THREE.Mesh(new THREE.BoxGeometry(width,.14,length),material)
       mesh.position.set((x+px)/2,.50,(z+pz)/2);mesh.rotation.y=Math.atan2(x-px,z-pz)
-      mesh.userData.segment={px,pz,x,z,length,station}
+      mesh.userData.segment={px,pz,x,z,length,station,top}
       mesh.userData.kind=kind
       mesh.renderOrder=order;route.add(mesh)
     }
-    for(let i=1;i<points.length;i++){
-      const [ax,az]=points[i-1],[bx,bz]=points[i],length=Math.hypot(bx-ax,bz-az)
-      if(length<.04)continue
-      const count=Math.max(1,Math.ceil(length/ROUTE_PIECE))
-      for(let j=0;j<count;j++){
-        const px=ax+(bx-ax)*j/count,pz=az+(bz-az)*j/count,x=ax+(bx-ax)*(j+1)/count,z=az+(bz-az)*(j+1)/count,l=length/count
-        piece(px,pz,x,z,l,casing,ROUTE_WIDTH*1.7,4,'casing')
-        piece(px,pz,x,z,l,tint,ROUTE_WIDTH,5,'line')
-        station+=l
-      }
+    for(const {a,b,length,station:at,top} of routePieces(points,heightAt,{maxPiece:ROUTE_PIECE,heightStep:HEIGHT_STEP})){
+      station=at
+      piece(a[0],a[1],b[0],b[1],length,top,casing,ROUTE_WIDTH*1.7,4,'casing')
+      piece(a[0],a[1],b[0],b[1],length,top,tint,ROUTE_WIDTH,5,'line')
     }
+    const ground=p=>heightAt?.(p)??.24
     // Rounded joints so corners stay solid, then the start and end markers.
     let joint=0
     for(let i=0;i<points.length;i++){
@@ -714,11 +721,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         dot.userData.station=joint
         dot.userData.kind=kind
         dot.userData.radius=radius
+        dot.userData.top=heightAt ? ground([x,z]) : null
         route.add(dot)
       }
     }
-    route.visible=routeEnabled;world.add(route)
-    groundRoute(walking.active)
   }
   /** Keeps the overview line at least a few pixels wide however far out the map is zoomed. */
   function sizeRouteForZoom(){
@@ -746,21 +752,26 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const lx=Math.min(...hx),rx=Math.max(...hx),ly=Math.min(...hy),ry=Math.max(...hy)
     const flat=(ry+ly)*-.5/Math.sin(pitch),horizontal=(rx+lx)/2
     const target=new THREE.Vector3(horizontal*Math.cos(yaw)+flat*Math.sin(yaw),0,flat*Math.cos(yaw)-horizontal*Math.sin(yaw))
-    const zoom=THREE.MathUtils.clamp(Math.min((camera.right-camera.left)/((rx-lx)*1.3+36),(camera.top-camera.bottom)/((ry-ly)*1.45+36)),1,6)
+    const zoom=THREE.MathUtils.clamp(Math.min((camera.right-camera.left)/((rx-lx)*1.3+36),(camera.top-camera.bottom)/((ry-ly)*1.45+36)),controls.minZoom,6)
     requestPose(target,yaw,pitch,zoom,overviewNear)
   }
   function groundRoute(active){
     if(!route)return
     routeZoom=0
+    // Entering or leaving walk mode rebuilds the pieces for the ground (or the map).
+    if(active!==route.userData.grounded){
+      const points=route.userData.points,visible=route.visible
+      world.remove(route);route.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
+      buildRoute(points,active ? point=>walking.groundHeight(point) : null)
+      route.visible=visible;world.add(route)
+    }
     for(const part of route.children){
       part.material.depthTest=active
       const line=part.userData.segment
       if(active){
-        // Sit each piece on the walking surface under its middle, just clear of it.
-        const [mx,mz]=line ? [(line.px+line.x)/2,(line.pz+line.z)/2] : [part.position.x,part.position.z]
-        const ground=walking.groundHeight([mx,mz])??.24
+        const top=(line ? line.top : part.userData.top)??.24
         const outline=part.userData.kind==='casing'||part.userData.kind==='joint-casing'
-        part.position.y=ground+(outline ? .045 : .06)
+        part.position.y=top+(outline ? .045 : .06)
         if(line)part.scale.set(.32,.24,1)
         else part.scale.set(.36,.24,.36)
       }else{
@@ -1055,7 +1066,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         // Leave the interior only once the outdoor start is known to be clear, so a
         // failed start keeps the walker, the view and collisions in Block B.
         const campus=walking.campusSpace
-        if(!(view ? campus.restore(view) : campus.spawn(start.point,radius)))return false
+        if(!(view ? walking.canStartView(view) : campus.spawn(start.point,radius)))return false
         walking.useCampusSpace()
         blockBInterior.deactivate()
         activeWorld='campus'

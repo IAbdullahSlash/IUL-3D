@@ -4,7 +4,8 @@ import { Scene } from 'three'
 import { siteOutline } from '../src/campus-site.js'
 import { assembleCampus } from '../src/campus-model.js'
 import { modelParts } from '../src/model-kit.js'
-import { getRoute, getRouteFromPoint, getRouteToPoint, placeById } from '../src/places.js'
+import { getRoute, getRouteFromPoint, getRouteToPoint, placeById, routingGraph } from '../src/places.js'
+import { validateRoutingGraph } from '../src/routing/validate.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
 import { createPathFollower, findApproachPoint, planWalkPath } from '../src/walk-navigation.js'
 import { seatFromAnchor, seatHeading, seatsNear, sitPose } from '../src/walk-seats.js'
@@ -45,6 +46,12 @@ function walk(points, stopShort = .35) {
   }
   return { walker, done: follower.done }
 }
+
+test('every automatic path join is walkable, not through a wall', () => {
+  assert.ok(routingGraph.snaps.length > 0)
+  const report = validateRoutingGraph(routingGraph, { canTraverse: (a, b) => canReach(b, a) })
+  assert.deepEqual(report.blockedSnaps, [])
+})
 
 test('the follower walks a campus route from Gate 1 to the Central Library', () => {
   const route = getRoute('gate', 'library')

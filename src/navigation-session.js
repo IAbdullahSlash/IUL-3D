@@ -20,6 +20,10 @@ const BEND_WINDOW = 8
 const CLUSTER = 6
 /** Smallest turn worth a cue: at a junction, and on a plain bend. */
 const JUNCTION_TURN = Math.PI / 9, BEND_TURN = Math.PI / 5
+/** A turn this sharp at one vertex is never merged with its neighbours. */
+const SHARP = Math.PI * 2 / 9
+/** A second turn within this many metres is announced with the first. */
+const THEN_WITHIN = 14
 /** Distances (m) before a maneuver at which the cue changes. */
 export const PREPARE_AT = 30, NOW_AT = 9
 /** Past the corner by this much, a maneuver is done. */
@@ -73,7 +77,8 @@ export function buildNavigation(route, { isJunction = () => false } = {}) {
   const names = []
   if (route.legs) {
     let s = 0
-    for (const leg of route.legs) { names.push({ start: s, end: s + leg.distance, name: leg.name }); s += leg.distance }
+    // Routing-only connectors (to a side door) are not paths to name in a cue.
+    for (const leg of route.legs) { names.push({ start: s, end: s + leg.distance, name: leg.kind === 'connector' ? null : leg.name, width: leg.width }); s += leg.distance }
   }
   // The named path at a station. An unnamed stretch (the short walk onto a path)
   // takes the name of the path it leads to.
@@ -82,6 +87,11 @@ export function buildNavigation(route, { isJunction = () => false } = {}) {
     const from = i < 0 ? Math.max(0, names.length - 1) : i
     for (let j = from; j < names.length; j++) if (names[j]?.name) return names[j].name
     return null
+  }
+  /** How far from the line still counts as on the route here: half the path's width plus room. */
+  const corridorAt = station => {
+    const width = names.find(n => station >= n.start - 1e-6 && station < n.end)?.width
+    return Math.min(7.5, Math.max(4, (width ?? 3) / 2 + 3))
   }
   // Turn at each vertex: the heading change over a short window either side, so a
   // jagged vertex reads as the bend it belongs to.
@@ -96,13 +106,17 @@ export function buildNavigation(route, { isJunction = () => false } = {}) {
     const angle = Math.abs(windowed) > Math.abs(raw) ? windowed : raw
     candidates.push({ station, point: at, angle: raw, strength: angle, junction: isJunction(at), heading: segments[i].heading })
   }
-  // Vertices closer than CLUSTER form one bend: its turn is the sum of their turns,
-  // so a gradual curve of small steps reads as one turn, and a zigzag cancels out.
+  // A sharp turn is always its own maneuver, so two close junction turns (a dogleg)
+  // stay two cues. Gentle steps in the same direction closer than CLUSTER form one
+  // bend whose turn is their sum, so a gradual curve reads as one turn.
   const clusters = []
   for (const c of candidates) {
+    const sharp = Math.abs(c.angle) >= SHARP
     const last = clusters.at(-1)
-    if (last && c.station - last.members.at(-1).station < CLUSTER) last.members.push(c)
-    else clusters.push({ members: [c] })
+    const joins = last && !sharp && !last.sharp && c.station - last.members.at(-1).station < CLUSTER &&
+      Math.sign(c.angle) === Math.sign(last.members.reduce((sum, m) => sum + m.angle, 0) || c.angle)
+    if (joins) last.members.push(c)
+    else clusters.push({ members: [c], sharp })
   }
   const maneuvers = clusters.map(({ members }) => {
     const angle = members.length === 1 ? members[0].strength : members.reduce((sum, m) => sum + m.angle, 0)
@@ -117,31 +131,67 @@ export function buildNavigation(route, { isJunction = () => false } = {}) {
     m.onto = nameAt(m.station + 0.5)
     m.from = nameAt(Math.max(0, m.station - 0.5))
   }
-  return { segments, maneuvers: kept, total, finish: points.at(-1), nameAt, start: points[0] }
+  kept.forEach((m, i) => { const next = kept[i + 1]; if (next && next.station - m.station <= THEN_WITHIN) m.then = next })
+  return { segments, maneuvers: kept, total, finish: points.at(-1), nameAt, corridorAt, start: points[0] }
 }
 
-/** Where `point` lies on the route, near the last match unless `global`. */
-export function matchOnRoute(nav, point, last, { dt = 0.125, global = false } = {}) {
+/**
+ * Where `point` lies on the route. Near the last match (within a plausible-speed
+ * window) unless `global`; `jump` is how far beyond that window the best match lies
+ * (0 when it is within reach). `motion` ([dx, dz] since the last update) favours
+ * segments running the way the walker is moving, where paths cross.
+ */
+export function matchOnRoute(nav, point, last, { dt = 0.125, global = false, motion = null } = {}) {
   const reach = global ? Infinity : MAX_SPEED * Math.max(dt, 0.05) + 6
+  const moving = motion && Math.hypot(...motion) > 0.3 ? Math.hypot(...motion) : 0
   let best = null
   for (const seg of nav.segments) {
     const { point: on, t } = projectOntoSegment(point, seg.a, seg.b)
     const station = seg.start + t * seg.length, gap = distance(point, on)
-    // Score the projected station itself: far from the last match costs extra.
     const jump = last === null ? 0 : Math.max(0, Math.abs(station - last) - reach)
-    const score = gap + jump * 2
-    if (!best || score < best.score) best = { score, gap, station, segment: seg, on }
+    let score = gap + jump * 2
+    if (moving) {
+      // Along or against the segment both count as moving with it.
+      const along = Math.abs((motion[0] * (seg.b[0] - seg.a[0]) + motion[1] * (seg.b[1] - seg.a[1])) / (moving * (seg.length || 1)))
+      score += 1.5 * (1 - along)
+    }
+    if (!best || score < best.score) best = { score, gap, station, segment: seg, on, jump }
   }
-  if (!best) return { gap: distance(point, nav.finish), station: 0, on: nav.finish }
+  if (!best) return { gap: distance(point, nav.finish), station: 0, on: nav.finish, jump: 0 }
   return best
+}
+
+/**
+ * Written directions for a route's navigation: a stretch along each path between
+ * turns, each turn with the path it leads onto, then arrival. Unlike merging legs
+ * by path name, this keeps every turn the walker has to make.
+ */
+export function itinerary(nav, destinationName, entranceLabel = null) {
+  const steps = []
+  const stops = [0, ...nav.maneuvers.map(m => m.station), nav.total]
+  for (let i = 1; i < stops.length; i++) {
+    const length = stops[i] - stops[i - 1]
+    if (length >= 0.5) {
+      const road = nav.nameAt(stops[i - 1] + Math.min(0.5, length / 2))
+      // A few unnamed metres to the door are part of arriving.
+      if (road || length >= 4) steps.push(road ? `Follow ${road} for ${Math.round(length)} m.` : `Walk ${Math.round(length)} m.`)
+    }
+    const m = i <= nav.maneuvers.length ? nav.maneuvers[i - 1] : null
+    if (m) steps.push(`${maneuverText({ ...m, then: null }, 0, 'now')}.`)
+  }
+  const by = entranceLabel ? ` by the ${entranceLabel.toLowerCase()}` : ''
+  steps.push(`Arrive at ${destinationName}${by}.`)
+  return steps
 }
 
 /** A cue's wording for a maneuver `ahead` metres away. */
 export function maneuverText(m, ahead, phase) {
   const target = m.onto && m.onto !== m.from ? (m.onto.endsWith(' approach') ? ` towards ${m.onto.slice(0, -9)}` : ` onto ${m.onto}`) : ''
   if (m.label === 'Turn around') return phase === 'now' ? 'Turn around' : `Turn around in ${Math.round(ahead)} m`
-  if (phase === 'now') return `${m.label}${target}`
-  return `In ${Math.round(ahead)} m, ${m.label.toLowerCase()}${target}`
+  // A dogleg: say both turns together.
+  const then = m.then ? `, then ${m.then.label.toLowerCase()}` : ''
+  if (phase === 'now') return `${m.label}${then ? then : target}`
+  return `In ${Math.round(ahead)} m, ${m.label.toLowerCase()}${then ? then : target}`
 }
 
 /**
@@ -151,10 +201,11 @@ export function maneuverText(m, ahead, phase) {
 export function createNavigationSession(route, destination, options = {}) {
   let nav = buildNavigation(route, options)
   let current = route
-  let state = 'navigating', station = null, lastTime = null, maneuverIndex = 0
+  let state = 'navigating', station = null, lastTime = null, maneuverIndex = 0, lastPoint = null
   let offSince = null, retryAt = 0, failures = 0, lastAnnouncement = null, version = 1
-  const corridor = options.corridor ?? 4.5
-  const leaveAt = corridor + 1.5
+  // On the route within the corridor (from the path's width unless given); off it
+  // beyond the corridor plus 1.5 m, so the decision does not flicker at the edge.
+  const corridorAt = s => options.corridor ?? nav.corridorAt(s ?? 0)
 
   function install(next) {
     current = next
@@ -162,6 +213,7 @@ export function createNavigationSession(route, destination, options = {}) {
     station = null
     maneuverIndex = 0
     offSince = null
+    lastPoint = null
     version++
   }
 
@@ -176,13 +228,19 @@ export function createNavigationSession(route, destination, options = {}) {
     const point = [pose.x, pose.z]
     const dt = lastTime === null ? 0.125 : Math.min(2, (time - lastTime) / 1000)
     lastTime = time
-    let match = matchOnRoute(nav, point, station, { dt, global: station === null || state === 'off-route' })
-    if (match.gap <= corridor || (state === 'navigating' && match.gap <= leaveAt)) station = match.station
+    const motion = lastPoint ? [point[0] - lastPoint[0], point[1] - lastPoint[1]] : null
+    lastPoint = point
+    let match = matchOnRoute(nav, point, station, { dt, global: station === null || state === 'off-route', motion })
+    // A match beyond plausible travel is not taken: it reads as leaving the route,
+    // and the global match while off the route recovers it.
+    const away = match.gap + match.jump
+    const corridor = corridorAt(match.station), leaveAt = corridor + 1.5
+    if (away <= corridor || (state === 'navigating' && away <= leaveAt)) station = match.station
     // Leaving the route: beyond the corridor for most of a second.
-    if (match.gap > leaveAt) {
+    if (away > leaveAt) {
       offSince ??= time
       if (time - offSince > 900) state = 'off-route'
-    } else if (match.gap <= corridor) {
+    } else if (away <= corridor) {
       offSince = null
       if (state === 'off-route') state = 'navigating'
     }
@@ -200,8 +258,10 @@ export function createNavigationSession(route, destination, options = {}) {
       failures++
       retryAt = time + Math.min(8000, 1800 * 2 ** (failures - 1))
     }
-    // Maneuvers stay until the walker is past the corner on the outgoing leg.
-    while (maneuverIndex < nav.maneuvers.length && (station ?? 0) >= nav.maneuvers[maneuverIndex].station + DONE_AFTER) maneuverIndex++
+    // The next maneuver is the first the walker is not yet past (by DONE_AFTER on its
+    // outgoing leg), so walking back past a corner brings its cue back.
+    maneuverIndex = nav.maneuvers.findIndex(m => (station ?? 0) < m.station + DONE_AFTER)
+    if (maneuverIndex < 0) maneuverIndex = nav.maneuvers.length
     const remaining = Math.max(0, nav.total - (station ?? 0))
     if (remaining <= ARRIVAL_RADIUS && distance(point, nav.finish) <= ARRIVAL_RADIUS && (options.canArrive?.(point, nav.finish) ?? true)) state = 'arrived'
     return view(pose, { match })
@@ -234,7 +294,7 @@ export function createNavigationSession(route, destination, options = {}) {
       progress: s, route: current, gap: match?.gap ?? null,
       maneuver: next && phase && phase !== 'continue' ? next : null,
       ahead,
-      onRoute: state === 'navigating' && (match?.gap ?? 0) <= corridor,
+      onRoute: state === 'navigating' && (match?.gap ?? 0) + (match?.jump ?? 0) <= corridorAt(s),
     }
   }
 

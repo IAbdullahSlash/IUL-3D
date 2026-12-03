@@ -790,6 +790,17 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
     setView(value){view=value==='plan'?'plan':'3d';heading=view==='plan'?0:initialHeading;changed()},
     setLayer(key,enabled){layers[key]=enabled;changed()},
     setRoute(points){route=points;changed()},
+    // Fits the route in view at the current heading, as the 3D map does.
+    frameRoute(points){
+      if(!points?.length)return
+      camera()
+      const spread=pts=>{const xs=pts.map(([x,z])=>cos*x+sin*z),ys=pts.map(([x,z])=>(-sin*x+cos*z)*squash);return [Math.max(1,Math.max(...xs)-Math.min(...xs)),Math.max(1,Math.max(...ys)-Math.min(...ys))]}
+      const [w,h]=spread(corners),[rw,rh]=spread(points)
+      const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+      target=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...zs)+Math.max(...zs))/2]
+      magnification=clamp(Math.min(w/(rw*1.3+40),h/(rh*1.3+40)),.48,6)
+      selected=null;changed()
+    },
     project(id){const p=places.find(p=>p.id===id);if(!p)return {x:0,y:0,visible:false};const [x,y]=projectWorld(p.x,p.z,p.h||0);return{x,y,visible:x>=0&&x<width&&y>=0&&y<height}},
     dispose(){alive=false;cancelAnimationFrame(raf);reducedMotion.removeEventListener('change',changed);observer.disconnect();canvas.remove()}
   }

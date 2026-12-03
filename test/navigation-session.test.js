@@ -48,7 +48,7 @@ test('cues read continue, then prepare, then turn now, naming the path turned on
   const session = createNavigationSession(route, { name: 'Library' })
   let t = 0
   const at = p => session.update(pose(p), (t += 125))
-  at([0, -5])
+  for (let z = -1; z > -40; z -= 1) at([0, z])
   const far = at([0, -40])
   assert.equal(far.phase, 'continue')
   assert.equal(far.instruction, 'Continue along Main avenue · 60 m')
@@ -88,7 +88,7 @@ test('leaving the route replans after a moment and keeps the old route if replan
 test('arrival needs the walker at the entrance, not just far along the route', () => {
   const session = createNavigationSession({ points: [[0, 0], [0, -20]] }, { name: 'Gym' }, { canArrive: () => true })
   let t = 0
-  session.update(pose([0, -2]), (t += 125))
+  for (let z = -1; z >= -17; z -= 1) session.update(pose([0, z]), (t += 125))
   assert.notEqual(session.update(pose([6, -19]), (t += 125)).state, 'arrived')
   assert.equal(session.update(pose([0, -18.5]), (t += 125)).state, 'arrived')
 })

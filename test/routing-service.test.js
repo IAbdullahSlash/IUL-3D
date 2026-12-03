@@ -15,7 +15,9 @@ test('the campus routing graph is one piece with every entrance on it and no unj
   assert.equal(report.degenerate.length, 0)
   assert.deepEqual(report.nearMisses, [], 'path ends that stop 0.25–2 m short of another path')
   // The Medical footpath is drawn over two stretches of the Main avenue; the graph keeps one edge each.
-  assert.deepEqual([...new Set(report.duplicates.map(d => d.names.join(' / ')))], ['Main avenue / Medical footpath'])
+  const checked = validateRoutingGraph(routingGraph, { terminals, allowedDuplicates: ['Main avenue / Medical footpath'] })
+  assert.equal(checked.ok, true, JSON.stringify({ duplicates: checked.duplicates, nearMisses: checked.nearMisses }))
+  assert.equal(checked.allowedDuplicates, 2)
 })
 
 test('named routes are the true shortest over every allowed pair of entrances', () => {
@@ -91,23 +93,38 @@ test('the graph builder joins crossings and near T-junctions and drops duplicate
   assert.ok(r.ok && Math.abs(r.distance - (8 + 15)) < 0.5, `${r.distance}`)
 })
 
-// Detours longer than 2.5× the straight line (and over 60 m) need a reason. Each
-// entry is an approved exception; a new detour fails until it is fixed or listed.
-const approvedDetours = {
+// Detours longer than 2.5× the straight line (and over 60 m) need a reason. A
+// verified exception has a physical cause. An unresolved one waits on a map
+// decision: it has a distance ceiling it must not grow past and a review date, after
+// which this test fails until someone decides (docs/route-fix-plan.md).
+const verifiedDetours = {
   'block-a|gate-2': 'Gate 2 opens onto Kursi Road outside the campus wall; inside, the way goes round.',
   'block-b|gate-2': 'Gate 2 opens onto Kursi Road outside the campus wall.',
   'gate|gate-2': 'The two gates are joined only by Kursi Road, outside the wall.',
   'block-f|block-n': 'Block F and the OPD stand between them.',
   'block-f|opd': 'Block F stands between them (checked against the model).',
   'library|opd': 'Block F and the OPD stand between them (checked against the model).',
-  'admin-block|block-a': 'Unconfirmed: whether the avenue door is shared (docs/route-fix-plan.md).',
-  'boys-hostel-north|girls-hostel': 'Unconfirmed: hostel quarter roads mapped in OpenStreetMap.',
-  'boys-hostel-north|boys-hostel-south': 'Unconfirmed: hostel quarter roads mapped in OpenStreetMap.',
-  'boys-hall-4|girls-hostel': 'Unresolved: the link between Hall 4 and the South Complex.',
-  'boys-hall-4|boys-hostel-south': 'Unresolved: the link between Hall 4 and the South Complex.',
-  'boys-hall-4|boys-hostel-north': 'Unconfirmed: hostel quarter roads mapped in OpenStreetMap.',
-  'boys-hall-4|gate-3': 'Unresolved: the link between Hall 4 and the South Complex.',
 }
+const reviewBy = '2027-03-01'
+const unresolvedDetours = {
+  'admin-block|block-a': { ceiling: 95, reason: 'Whether the avenue door is shared is unconfirmed.' },
+  'boys-hostel-north|girls-hostel': { ceiling: 575, reason: 'Hostel quarter roads in OpenStreetMap are unconfirmed.' },
+  'boys-hostel-north|boys-hostel-south': { ceiling: 305, reason: 'Hostel quarter roads in OpenStreetMap are unconfirmed.' },
+  'boys-hall-4|girls-hostel': { ceiling: 900, reason: 'The Hall 4 to South Complex link is unresolved.' },
+  'boys-hall-4|boys-hostel-south': { ceiling: 630, reason: 'The Hall 4 to South Complex link is unresolved.' },
+  'boys-hall-4|boys-hostel-north': { ceiling: 485, reason: 'Hostel quarter roads in OpenStreetMap are unconfirmed.' },
+  'boys-hall-4|gate-3': { ceiling: 560, reason: 'The Hall 4 to South Complex link is unresolved.' },
+}
+const approvedDetours = { ...verifiedDetours, ...unresolvedDetours }
+
+test('unresolved detours stay under their ceilings and are reviewed by their date', () => {
+  assert.ok(new Date().toISOString().slice(0, 10) <= reviewBy, `unresolved detours were due for review by ${reviewBy}`)
+  for (const [pair, { ceiling }] of Object.entries(unresolvedDetours)) {
+    const [a, b] = pair.split('|')
+    const worst = Math.max(router.route({ from: { placeId: a }, to: { placeId: b } }).distance, router.route({ from: { placeId: b }, to: { placeId: a } }).distance)
+    assert.ok(worst <= ceiling, `${pair}: ${Math.round(worst)} m is over its ${ceiling} m ceiling`)
+  }
+})
 
 test('every long detour is fixed or has an approved reason, and the drive crossings keep routes short', () => {
   const unexplained = [], stale = new Set(Object.keys(approvedDetours))

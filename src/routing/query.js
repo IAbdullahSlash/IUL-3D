@@ -22,6 +22,10 @@ export const JOIN_SLACK = 12
 export const OFF_PATH_WEIGHT = 1.5
 /** A destination entrance this close and reachable is walked to directly. */
 const DIRECT_HOP = 2.5
+/** Waypoint distances tried to walk round an obstacle onto a path. */
+const DETOUR_RADII = [3, 6, 10]
+const validPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+let requests = 0
 
 class Heap {
   constructor() { this.items = [] }
@@ -62,7 +66,8 @@ export function createRouter(graph, { places }) {
 
   /** Whether walking the stretch from → to along a path edge is allowed. */
   function partialAllowed(from, to, options) {
-    if (dist(from, to) < 0.08) return true
+    // Only a genuinely zero-length stretch skips the checks.
+    if (dist(from, to) < 1e-6) return true
     if (options.stairsFree) return !!options.stepFreeEdge?.(from, to)
     if (!options.canReach) return true
     // A short probe from the join toward the node checks the start of the stretch;
@@ -71,23 +76,49 @@ export function createRouter(graph, { places }) {
     return options.canReach([from[0] + (to[0] - from[0]) * sample, from[1] + (to[1] - from[1]) * sample], from)
   }
 
-  /** The reachable edge joins near `point` that may compete (within JOIN_SLACK of the nearest). */
-  function joinsFor(point, reach, maxDistance) {
+  /**
+   * The reachable edge joins near `point` that may compete: within `slack` of the
+   * nearest reachable one. When no straight connector reaches any path, a short
+   * detour through one open waypoint (up to DETOUR_RADII away) is tried instead.
+   */
+  function joinsFor(point, reach, reachVia, maxDistance, slack) {
     const near = graph.edgesNear(point, maxDistance)
     if (!near.length) return { joins: [], code: 'outside-service-area' }
-    const joins = []
-    let limit = Infinity
-    for (const join of near) {
-      if (join.gap > limit) break
-      if (!reach(join)) continue
-      if (limit === Infinity) limit = join.gap + JOIN_SLACK
-      joins.push(join)
+    const pick = (candidates, check) => {
+      const joins = []
+      let limit = Infinity
+      for (const join of candidates) {
+        if (join.gap > limit) break
+        if (!check(join)) continue
+        if (limit === Infinity) limit = join.gap + slack
+        joins.push(join)
+      }
+      return joins
     }
-    return { joins, code: joins.length ? null : 'no-reachable-connector' }
+    const joins = pick(near, reach)
+    if (joins.length || !reachVia) return { joins, code: joins.length ? null : 'no-reachable-connector' }
+    // Round an obstacle: a waypoint the point reaches, then a straight connector from it.
+    for (const radius of DETOUR_RADII) {
+      const found = []
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6, waypoint = [point[0] + Math.cos(a) * radius, point[1] + Math.sin(a) * radius]
+        if (!reachVia.toWaypoint(waypoint)) continue
+        for (const join of graph.edgesNear(waypoint, maxDistance).slice(0, 3)) {
+          if (!reachVia.fromWaypoint(waypoint, join.on)) continue
+          found.push({ ...join, gap: radius + join.gap, waypoint })
+          break
+        }
+      }
+      if (found.length) return { joins: found.sort((p, q) => p.gap - q.gap).slice(0, 4), code: null, detour: true }
+    }
+    return { joins: [], code: 'no-reachable-connector' }
   }
 
   // An end of the request as links into the graph: [{ node, score, distance, via }].
-  function resolve(end, role, options) {
+  function resolve(end, role, options, slack = JOIN_SLACK) {
+    if (!end || typeof end !== 'object') return { error: fail('invalid-point') }
+    // Every end belongs to a world; the campus graph serves only the campus.
+    if ((end.worldId ?? CAMPUS) !== CAMPUS) return { error: fail('unsupported-world') }
     if (end.placeId) {
       const place = placeById.get(end.placeId)
       if (!place) return { error: fail('unknown-place') }
@@ -97,16 +128,27 @@ export function createRouter(graph, { places }) {
       return { place, links: entrances.map(entrance => ({ node: graph.nodeAt(entrance.point), score: 0, distance: 0, via: { entrance } })).filter(l => l.node) }
     }
     const point = end.point
-    if (!point || !point.every(Number.isFinite)) return { error: fail('invalid-point') }
-    if ((end.worldId ?? CAMPUS) !== CAMPUS) return { error: fail('unsupported-world') }
+    if (!validPoint(point)) return { error: fail('invalid-point') }
     const canReach = options.canReach ?? (() => true)
-    const reach = role === 'start' ? ({ on }) => canReach(on) : ({ on }) => canReach(point, on)
-    const { joins, code } = joinsFor(point, reach, options.maxDistance ?? MAX_JOIN)
+    // The connector between the point and its join must be reachable, and for a
+    // stairs-free route also step-free (checked separately from reachability).
+    const stepFree = (a, b) => !options.stairsFree || dist(a, b) < 1e-6 || !!options.stepFreeEdge?.(a, b)
+    const reach = role === 'start'
+      ? ({ on }) => canReach(on, point) && stepFree(point, on)
+      : ({ on }) => canReach(point, on) && stepFree(on, point)
+    // Via a detour waypoint: point → waypoint, then waypoint → join (or reversed).
+    const reachVia = options.canReach && {
+      toWaypoint: w => role === 'start' ? canReach(w, point) && stepFree(point, w) : canReach(point, w) && stepFree(w, point),
+      fromWaypoint: (w, on) => role === 'start' ? canReach(on, w) && stepFree(w, on) : canReach(w, on) && stepFree(on, w),
+    }
+    const { joins, code } = joinsFor(point, reach, reachVia, options.maxDistance ?? MAX_JOIN, slack)
     if (!joins.length) return { error: fail(code) }
     const links = []
     for (const join of joins) {
       const { edge, on, t, gap } = join
       for (const [node, endPoint, fraction] of [[edge.node, edge.a, t], [edge.to, edge.b, 1 - t]]) {
+        // On a one-way edge, a start may only head to its far end, a finish come from its near end.
+        if (edge.oneway && node !== (role === 'start' ? edge.oneway.to : edge.oneway.from)) continue
         const allowed = role === 'start' ? partialAllowed(on, endPoint, options) : partialAllowed(endPoint, on, options)
         if (!allowed) continue
         const partial = edge.distance * fraction
@@ -182,10 +224,23 @@ export function createRouter(graph, { places }) {
   }
 
   /** The best route for a request: { from, to, options }. */
-  function route({ from, to, options = {} }) {
-    const start = resolve(from, 'start', options)
+  function route(request) {
+    const requestId = ++requests
+    const first = routeWith(request, JOIN_SLACK)
+    // Preferring paths limits which joins compete; when that finds no route, try
+    // every reachable join before giving up.
+    const pointEnds = request?.from?.point || request?.to?.point
+    const result = !first.ok && pointEnds && ['no-route', 'no-step-free-path'].includes(first.code)
+      ? { ...routeWith(request, Infinity), widened: true }
+      : first
+    return { ...result, requestId, graphVersion: graph.version,
+      ...(result.ok ? { preference: { offPathWeight: OFF_PATH_WEIGHT, joinSlack: result.widened ? null : JOIN_SLACK } } : {}) }
+  }
+
+  function routeWith({ from, to, options = {} } = {}, slack) {
+    const start = resolve(from, 'start', options, slack)
     if (start.error) return start.error
-    const finish = resolve(to, 'finish', options)
+    const finish = resolve(to, 'finish', options, slack)
     if (finish.error) return finish.error
     const destination = finish.place
       ? { placeId: finish.place.id, name: finish.place.name }
@@ -220,7 +275,9 @@ export function createRouter(graph, { places }) {
     if (found) best = { score: found.score, found }
     // Both ends join the same edge: walk straight along it.
     if (start.joins && finish.joins) for (const a of start.joins) for (const b of finish.joins) {
-      if (a.edge !== b.edge || !partialAllowed(a.on, b.on, options)) continue
+      if (a.edge !== b.edge || a.waypoint || b.waypoint || !partialAllowed(a.on, b.on, options)) continue
+      // Along a one-way edge only forwards: the finish must lie beyond the start.
+      if (a.edge.oneway && (a.edge.oneway.from === a.edge.node ? b.t < a.t : b.t > a.t)) continue
       const score = (a.gap + b.gap) * OFF_PATH_WEIGHT + dist(a.on, b.on)
       if (!best || score < best.score) best = { score, direct: { a, b } }
     }
@@ -237,15 +294,15 @@ export function createRouter(graph, { places }) {
     const head = [], tail = [], headLegs = [], tailLegs = []
     if (first.via.join) {
       const { join } = first.via
-      head.push(start.point, join.on)
-      headLegs.push({ name: null, distance: join.gap }, { name: join.edge.name, distance: first.distance - join.gap })
+      head.push(start.point, ...(join.waypoint ? [join.waypoint] : []), join.on)
+      headLegs.push({ name: null, distance: join.gap }, { name: join.edge.name, distance: first.distance - join.gap, width: join.edge.width })
     }
     if (last.via.join) {
       const { join } = last.via
-      tail.push(join.on, finish.point)
-      tailLegs.push({ name: join.edge.name, distance: last.distance - join.gap }, { name: null, distance: join.gap })
+      tail.push(join.on, ...(join.waypoint ? [join.waypoint] : []), finish.point)
+      tailLegs.push({ name: join.edge.name, distance: last.distance - join.gap, width: join.edge.width }, { name: null, distance: join.gap })
     }
-    const legs = [...headLegs, ...edges.map(edge => ({ name: edge.name, distance: edge.distance, kind: edge.kind })), ...tailLegs]
+    const legs = [...headLegs, ...edges.map(edge => ({ name: edge.name, distance: edge.distance, kind: edge.kind, width: edge.width })), ...tailLegs]
     return result([...head, ...pointsOf, ...tail], legs, last.via.entrance ? { entranceId: last.via.entrance.id } : {})
   }
 

@@ -815,6 +815,13 @@ h1 {
 .itinerary li {
   padding: 6px 0 5px 3px;
 }
+.itinerary-actions {
+  display: flex;
+  gap: 8px;
+}
+.itinerary-actions .secondary {
+  flex: 1;
+}
 .empty {
   display: grid;
   justify-items: center;

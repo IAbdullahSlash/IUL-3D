@@ -45,6 +45,8 @@ export function createPathFollower(points, { stopShort = .35 } = {}) {
   return {
     get done() { return done },
     get points() { return points },
+    /** Length of the route in metres. */
+    get total() { return starts.at(-1) },
     /**
      * Where to steer from `position` ({ x, z }): an aim point, a speed factor (0–1),
      * the distance still to walk and the progress made along the route (metres).

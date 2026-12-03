@@ -301,7 +301,6 @@ export function createWalkingView({
     resetInput()
     clearTransientState()
     space = nextSpace ?? (defaultSpace ??= createSpace())
-    accessibleEdges.clear()
     const candidate = spawn?.y !== undefined
       ? (space.restore(spawn) ?? space.spawn([spawn.x, spawn.z], 3))
       : space.spawn([spawn.x, spawn.z], 3)
@@ -463,11 +462,17 @@ export function createWalkingView({
       return getSpace().isStepFree(a, b, usePlayerHeight ? position?.y : undefined)
     },
     groundHeight(point) { return space?.spawn(point, 0)?.y },
+    // Route stretches are campus geometry, so they are checked against the campus
+    // collision space even while the walker is inside an interior.
     stepFreeEdge(a, b) {
-      getSpace()
+      const campus = (defaultSpace ??= createSpace())
       const key = [a.join(','), b.join(',')].sort().join('/')
-      if (!accessibleEdges.has(key)) accessibleEdges.set(key, space.isStepFree(a, b) && space.isStepFree(b, a))
+      if (!accessibleEdges.has(key)) accessibleEdges.set(key, campus.isStepFree(a, b) && campus.isStepFree(b, a))
       return accessibleEdges.get(key)
+    },
+    /** Whether `view` is a valid outdoor start: well-formed and standable on the campus. */
+    canStartView(view) {
+      return validWalkView(view) && !!(defaultSpace ??= createSpace()).restore(view)
     },
     clearAccessibleEdges() { accessibleEdges.clear() },
     canReach([x, z], from) {
@@ -519,7 +524,6 @@ export function createWalkingView({
     /** Makes the campus the walker's collision world again (after an interior). */
     useCampusSpace() {
       space = (defaultSpace ??= createSpace())
-      accessibleEdges.clear()
       worldInterior = null
     },
     start(point, yaw, searchRadius) {
@@ -624,9 +628,12 @@ export function createWalkingView({
         // is fine; 2.5 s without 5 cm of progress gives up.
         if (steer.progress > auto.best + .05) { auto.best = steer.progress; auto.stalled = 0 }
         else auto.stalled += dt
-        // Held up inside the arrival radius is arrival, as guidance announces it.
+        // Held up inside the arrival radius counts as arrival only when the route is
+        // nearly walked too (not a hairpin's far side) and the end is at this level.
         const end = auto.follower.points.at(-1)
-        const nearEnd = Math.hypot(end[0] - position.x, end[1] - position.z) <= ARRIVAL_RADIUS
+        const nearEnd = Math.hypot(end[0] - position.x, end[1] - position.z) <= ARRIVAL_RADIUS &&
+          auto.follower.total - Math.max(auto.best, steer.progress) <= ARRIVAL_RADIUS + .5 &&
+          Math.abs((auto.target.y ?? position.y) - position.y) <= .5
         if (auto.follower.done || (auto.stalled > .8 && nearEnd)) {
           const { onArrive } = auto
           cancelAuto()

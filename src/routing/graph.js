@@ -14,7 +14,7 @@ const cross = (a, b) => a[0] * b[1] - a[1] * b[0]
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]]
 
 /**
- * @param {{ paths: {name, kind, width, points, segmentWidths?}[],
+ * @param {{ paths: {name, kind, width, points, segmentWidths?, oneway?}[],
  *           connectors?: {name, points}[], terminals?: [x, z][] }} data
  */
 export function buildRoutingGraph({ paths, connectors = [], terminals = [] }) {
@@ -69,9 +69,11 @@ export function buildRoutingGraph({ paths, connectors = [], terminals = [] }) {
     const edge = { id: edgeByPair.size, node: from < to ? from : to, to: from < to ? to : from, distance, name: path.name, kind: path.kind, width, source: path.source }
     edge.a = pointOf(edge.node)
     edge.b = pointOf(edge.to)
+    // A one-way path is walked only in the order of its points.
+    if (path.oneway) edge.oneway = { from, to }
     edgeByPair.set(pair, edge)
     adjacency.get(from).push({ to, distance, name: path.name, edge })
-    adjacency.get(to).push({ to: from, distance, name: path.name, edge })
+    if (!path.oneway) adjacency.get(to).push({ to: from, distance, name: path.name, edge })
   }
   segments.forEach((segment, index) => {
     const { a, b } = segment, length = dist(a, b)
@@ -120,5 +122,9 @@ export function buildRoutingGraph({ paths, connectors = [], terminals = [] }) {
       }
     return out.sort((p, q) => p.gap - q.gap)
   }
-  return { nodes, adjacency, edges, duplicates, snaps, edgesNear, nodeAt: p => (nodes.has(keyOf(p)) ? keyOf(p) : null) }
+  // A short fingerprint of the graph, carried by routes so stale ones can be told apart.
+  let hash = 2166136261
+  for (const edge of edges) for (const ch of `${edge.node}|${edge.to}|${edge.oneway ? 1 : 0};`) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619)
+  const version = (hash >>> 0).toString(16)
+  return { nodes, adjacency, edges, duplicates, snaps, edgesNear, version, nodeAt: p => (nodes.has(keyOf(p)) ? keyOf(p) : null) }
 }
