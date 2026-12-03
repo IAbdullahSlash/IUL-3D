@@ -66,6 +66,13 @@ test('the follower walks every route from Gate 1 to its destination entrance', (
   assert.deepEqual(stalled, [])
 })
 
+test('the follower crosses the planted strip between the drives at both paved crossings', () => {
+  for (const [a, b] of [['medical', 'opd'], ['opd', 'medical'], ['block-n', 'laundry'], ['laundry', 'block-n'], ['block-n', 'gym']]) {
+    const route = getRoute(a, b)
+    assert.ok(walk(route.points).done, `${a} to ${b}`)
+  }
+})
+
 test('routes from a point pick the best journey among nearby joins and cost the same both ways', () => {
   // Joins that compete lie within a few metres of the nearest reachable one; long
   // shortcuts between buildings wait for authored connectors (docs/route-fix-plan.md).

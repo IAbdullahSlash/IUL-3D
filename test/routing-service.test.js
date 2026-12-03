@@ -90,3 +90,47 @@ test('the graph builder joins crossings and near T-junctions and drops duplicate
   const r = createRouter(graph, { places: [] }).route({ from: { point: [5, 8] }, to: { point: [20, 0] } })
   assert.ok(r.ok && Math.abs(r.distance - (8 + 15)) < 0.5, `${r.distance}`)
 })
+
+// Detours longer than 2.5× the straight line (and over 60 m) need a reason. Each
+// entry is an approved exception; a new detour fails until it is fixed or listed.
+const approvedDetours = {
+  'block-a|gate-2': 'Gate 2 opens onto Kursi Road outside the campus wall; inside, the way goes round.',
+  'block-b|gate-2': 'Gate 2 opens onto Kursi Road outside the campus wall.',
+  'gate|gate-2': 'The two gates are joined only by Kursi Road, outside the wall.',
+  'block-f|block-n': 'Block F and the OPD stand between them.',
+  'block-f|opd': 'Block F stands between them (checked against the model).',
+  'library|opd': 'Block F and the OPD stand between them (checked against the model).',
+  'admin-block|block-a': 'Unconfirmed: whether the avenue door is shared (docs/route-fix-plan.md).',
+  'boys-hostel-north|girls-hostel': 'Unconfirmed: hostel quarter roads mapped in OpenStreetMap.',
+  'boys-hostel-north|boys-hostel-south': 'Unconfirmed: hostel quarter roads mapped in OpenStreetMap.',
+  'boys-hall-4|girls-hostel': 'Unresolved: the link between Hall 4 and the South Complex.',
+  'boys-hall-4|boys-hostel-south': 'Unresolved: the link between Hall 4 and the South Complex.',
+  'boys-hall-4|boys-hostel-north': 'Unconfirmed: hostel quarter roads mapped in OpenStreetMap.',
+  'boys-hall-4|gate-3': 'Unresolved: the link between Hall 4 and the South Complex.',
+}
+
+test('every long detour is fixed or has an approved reason, and the drive crossings keep routes short', () => {
+  const unexplained = [], stale = new Set(Object.keys(approvedDetours))
+  for (const a of places) for (const b of places) {
+    if (a.id >= b.id) continue
+    const there = router.route({ from: { placeId: a.id }, to: { placeId: b.id } }).distance
+    const back = router.route({ from: { placeId: b.id }, to: { placeId: a.id } }).distance
+    const straight = Math.hypot(a.entrance[0] - b.entrance[0], a.entrance[1] - b.entrance[1])
+    const worst = Math.max(there, back), pair = `${a.id}|${b.id}`
+    if (worst > 60 && worst / Math.max(straight, 1) > 2.5) {
+      stale.delete(pair)
+      if (!approvedDetours[pair]) unexplained.push(`${pair} ${Math.round(worst)} m vs ${Math.round(straight)} m`)
+    }
+  }
+  assert.deepEqual(unexplained, [])
+  assert.deepEqual([...stale], [], 'approved exceptions that no longer detour should be removed')
+  const budget = (a, b, metres) => {
+    for (const [from, to] of [[a, b], [b, a]]) {
+      const d = router.route({ from: { placeId: from }, to: { placeId: to } }).distance
+      assert.ok(d <= metres, `${from} to ${to}: ${Math.round(d)} m > ${metres} m`)
+    }
+  }
+  budget('medical', 'opd', 30)
+  budget('block-n', 'laundry', 40)
+  budget('block-n', 'gym', 50)
+})

@@ -150,6 +150,10 @@ export const paths = [
   lane('Library walk','walk',3.4,[[-65.9,37.6],[-47,12],[-39.7,6.7],[-34.2,-1.5],[-29.3,-11.4],[-22.4,-20.2],[-9,-47],[-8.4,-57.9]],
     [3.4,4.4,5.6,5.6,5.6,6,3.4]),
   lane('Medical footpath','walk',3,[[138.8,17.2],[140.5,14],[144.2,7.1]]),
+  // Paved crossings over the planted strip between North drive and Medical drive
+  // (site owner, December 2026): by the OPD and Medical Block approaches, and by
+  // the Block N and Laundry approaches. Each joins the two approach junctions.
+  lane('Medical crossing','walk',3,[[84.002,-10.734],[87.669,-21.841]]),
   // Overture and OpenStreetMap centerlines into the residential quarter. The
   // Overture loop north of the Girls Hostel crosses the building in imagery and is omitted.
   lane('Hostel road','drive',6,[[179.9,-67.8],[195,-59],[242,-37],[303,-7],[332.3,5.6],[341.7,9.2],[369.4,-35.6],[412,-83.3],[442,-121.337],[460.9,-145.3]]),
@@ -204,6 +208,8 @@ function nearestPoint(target, path) {
   }
   return best;
 }
+// The Block N crossing starts on North drive itself (exactly, so it splits the drive).
+paths.push(lane('Block N crossing','walk',3,[nearestPoint([28.2,-39.19], paths.find(p => p.name === 'North drive')),[33.708,-49.467]]));
 const entranceBuildings = { auditorium: 'library', 'examination-cell': 'library', 'block-a': 'admin-block' };
 const approachBends = {
   'block-a': [[entranceOffsets['block-a'][0], entranceOffsets['block-a'][1] - 4.8]],

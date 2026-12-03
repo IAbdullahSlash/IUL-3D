@@ -21,6 +21,17 @@ Checkup on 2026-12-04 by Claude and Codex (`gpt-6-astra`, read-only review). Fin
   - `places.js` keeps `getRoute`, `getRouteFromPoint` and `getRouteToPoint` as wrappers.
   - A route from your position replaces the planner route instead of letting it come back.
   - The navigation-session module (matching, cues, re-routing) is Phase 4 work.
+- **Phase 3 (done, partly waiting on the site owner):**
+  - The site owner confirmed two paved crossings over the planted strip between North drive and Medical drive: Medical/OPD, and Block N/Laundry/Gym.
+    - Medical ↔ OPD drops from 147 m to 23 m.
+    - Block N ↔ Laundry drops from 108 m to 29 m.
+    - Block N ↔ Gym drops from 92 m to 47 m.
+  - Both crossings are drawn paths, so the model opens the kerbs and hedges and paves the strip.
+  - Not confirmed, so not added:
+    - The hostel quarter roads in OpenStreetMap (ways 1267317001–3 and 1267315664, saved in `references/osm/phase3`).
+    - The shared Administration/Block A avenue door.
+  - Unresolved: Hall 4 ↔ the South Complex.
+  - CI now checks graph validity. It also checks every pair's detour: anything over 2.5× the straight line and over 60 m must be fixed or appear in `approvedDetours` in `test/routing-service.test.js` with a reason.
 
 ## What already works
 
