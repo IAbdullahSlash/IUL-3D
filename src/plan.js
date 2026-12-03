@@ -633,9 +633,6 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       })
       if(p.kind==='external')line(p.points,.05,'#e7e5d4',Math.max(.4,unit*.17),[3.2*unit,4*unit])
     }
-    if(layers.routes && route?.length>1){
-      line(route,.11,'#f6fcdf',Math.max(5,3.2*unit));line(route,.12,'#168264',Math.max(2.6,1.7*unit),[4*unit,2.6*unit])
-    }
     hitAreas=[]
     const solids=layers.buildings?places.filter(p=>!grass(p) && p.kind!=='spot'):[]
     for(const p of solids){
@@ -664,6 +661,13 @@ export function createCampusPlan(host, {onSelect = () => {}, onCameraChange = ()
       }else if(obj.ring){
         prism(obj.ring,0,obj.h,'#d4cdbb',['#b8ac97','#c2b7a3'])
       }else tree(obj)
+    }
+    // The route draws over buildings and trees so nothing hides it.
+    if(layers.routes && route?.length>1){
+      line(route,.11,'#063b33',Math.max(6,3.6*unit));line(route,.11,'#f6fcdf',Math.max(4.5,3.0*unit))
+      line(route,.12,'#168264',Math.max(2.6,1.7*unit))
+      const [sx,sz]=route[0],[ex,ez]=route.at(-1)
+      disc(sx,sz,.13,Math.max(2.2,5/Math.max(unit,.01)),'#ffffff');disc(ex,ez,.13,Math.max(2.2,5/Math.max(unit,.01)),'#e2553a')
     }
     if(selected){
       const p=places.find(p=>p.id===selected)

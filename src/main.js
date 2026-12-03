@@ -204,6 +204,7 @@ $('#app').innerHTML = `<header class="topbar">
     <div class="route-field"><label for="walk-to">Destination</label><select id="walk-to"><option value="">Choose a destination</option>${selectOptions('')}</select></div>
     <label class="walk-option"><input id="walk-stairs-free" type="checkbox"> Stairs-free route</label>
     <p id="walk-route-status" role="status"></p>
+    <button class="primary" data-action="start-walk-route" disabled>${icon('route', 16)} Start directions</button>
     <button class="secondary" data-action="walk-tour">${icon('footprints', 16)} First day on campus tour</button>
     <p class="walk-modal-note">Central Library, Central Canteen, then Block D</p>
   </div>
@@ -733,6 +734,7 @@ function chooseWalkRoute() {
   $('#walk-to').value = ''
   $('#walk-stairs-free').checked = state.stairsFree
   $('#walk-route-status').textContent = ''
+  $('[data-action="start-walk-route"]').disabled = true
   walkRoutePicker.showModal()
   $('#walk-to').focus()
 }
@@ -861,11 +863,16 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
     drawBlockBInteriorMinimap($('#walk-minimap'), pose, minimapExpanded)
     const originText = activeZoneLabel ? `Block B · ${activeZoneLabel}` : 'Academic Block B'
     if ($('#walk-origin').textContent !== originText) $('#walk-origin').textContent = originText
-    $('#walk-guidance-panel').hidden = true
+    // Campus directions pause indoors and pick up again outside.
+    $('#walk-guidance-panel').hidden = !walkNav
+    if (walkNav) {
+      $('#walk-instruction').textContent = 'Directions paused indoors'
+      $('#walk-remaining').textContent = `They resume outside · To ${byId(walkNav.to).shortName}`
+    }
     return
   }
   updateWalkPlace(pose, time)
-  drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded)
+  drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded, walkNav?.session.progress ?? 0)
   if (!walkNav) return
   $('#walk-guidance-panel').hidden = false
   const nav = walkNav
@@ -1443,11 +1450,22 @@ document.addEventListener('click', (ev) => {
       if (walkNav?.arrived && index < firstDayTour.length) routeFromHere(firstDayTour[index], { index }, walkNav.stairsFree)
       break
     }
-    case 'clear-walk-guidance':
+    case 'start-walk-route': {
+      const from = $('#walk-from').value, to = $('#walk-to').value
+      if (!to) break
+      state.stairsFree = $('#walk-stairs-free').checked
+      startWalkingRoute(from, to)
+      break
+    }
+    case 'clear-walk-guidance': {
+      // Ending directions keeps a route planned on the Directions page; say so.
+      const planned = !!state.route
       clearWalkGuidance(false)
+      showWalkMessage(planned ? 'Directions ended. Your planned route stays on the Directions page.' : 'Directions ended.')
       $('#viewport').focus({ preventScroll: true })
       refreshWalkHud(scene.walking.pose, performance.now(), true)
       break
+    }
     case 'walk-recover-start':
     case 'walk-recover': {
       if (walkPauseDialog.open) walkPauseDialog.close()
@@ -1600,8 +1618,8 @@ document.addEventListener('click', (ev) => {
       if (state.route && window.matchMedia('(max-width:700px)').matches)
         closeDrawer()
       if (state.route) {
-        scene?.overview()
         scene?.setRoute(state.route.points)
+        scene?.frameRoute(state.route.points)
         $('#announcer').textContent = 'Walking route displayed'
       }
       sidebar()
@@ -1634,9 +1652,10 @@ document.addEventListener('change', (ev) => {
   }
   if (ev.target.id === 'walk-jump-destination') $('[data-action="jump-walk"]').disabled = !ev.target.value
   if (walkRoutePicker.open && walkRoutePicker.contains(ev.target)) {
+    // Choosing fields only prepares the route; Start directions begins it.
     const from = $('#walk-from').value, to = $('#walk-to').value
     $('#walk-route-status').textContent = ''
-    if (from && to) startWalkingRoute(from, to)
+    $('[data-action="start-walk-route"]').disabled = !to || from === to
     return
   }
   if (['from', 'to'].includes(ev.target.id)) {

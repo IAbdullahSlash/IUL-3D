@@ -132,3 +132,12 @@ test('Gate 1 to Block F opens by following the avenue, not with a distant turn',
   const nav = buildNavigation({ points: [[0, 0], [0, -3], [0, -50]], legs: [{ name: null, distance: 3 }, { name: 'Main avenue', distance: 47 }] })
   assert.equal(nav.nameAt(1), 'Main avenue')
 })
+
+test('the minimap draws only the part of the route still ahead brightly', async () => {
+  const { routeAhead } = await import('../src/walk-minimap.js')
+  const route = [[0, 0], [10, 0], [10, 10]]
+  assert.deepEqual(routeAhead(route, 0), route)
+  assert.deepEqual(routeAhead(route, 4), [[4, 0], [10, 0], [10, 10]])
+  assert.deepEqual(routeAhead(route, 15), [[10, 5], [10, 10]])
+  assert.deepEqual(routeAhead(route, 99), [[10, 10]])
+})

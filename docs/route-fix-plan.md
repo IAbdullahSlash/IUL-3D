@@ -41,6 +41,16 @@ Checkup on 2026-12-04 by Claude and Codex (`gpt-6-astra`, read-only review). Fin
   - **Arrival:** it uses the shared arrival rule plus a reachability check.
   - `walk-guidance.js` now holds only `walkedFraction`.
 
+- **Phase 5 (done):**
+  - **Show walking route:** the camera zooms to fit the route instead of the whole campus.
+  - **Map line:** short pieces with a dark outline, a minimum width of 6 px (outline 10 px) at any zoom, rounded joints, a white start marker and a red end marker.
+  - **Walk mode:** each piece sits on the walking surface under it, with depth testing on, so raised paving no longer hides it.
+  - **2D plan:** the route draws over buildings and trees, with an outline and end markers.
+  - **Minimap:** it uses `segmentWidths` and fades the part already walked.
+  - **Walk picker:** a Start directions button; choosing a field no longer starts a route.
+  - **End directions:** it says whether a planned route stays on the Directions page.
+  - **Inside Block B:** the panel shows "Directions paused indoors" until you are outside again.
+
 ## What already works
 
 - The path graph is connected: `getRoute` returns a route for all 756 ordered place pairs, and Dijkstra matches an independent Floyd–Warshall check.

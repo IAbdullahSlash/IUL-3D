@@ -109,7 +109,22 @@ export function drawBlockBInteriorMinimap(canvas, pose, expanded) {
   ctx.fillText(level1 ? 'L1 · B' : 'GF · B', 12, 10)
 }
 
-export function drawWalkMinimap(canvas, pose, route, expanded) {
+/** The part of `route` after `station` metres along it (the part still to walk). */
+export function routeAhead(route, station) {
+  if (!route?.length || station <= 0) return route
+  let walked = 0
+  for (let i = 1; i < route.length; i++) {
+    const [ax, az] = route[i - 1], [bx, bz] = route[i], length = Math.hypot(bx - ax, bz - az)
+    if (walked + length >= station) {
+      const t = length ? (station - walked) / length : 0
+      return [[ax + (bx - ax) * t, az + (bz - az) * t], ...route.slice(i)]
+    }
+    walked += length
+  }
+  return [route.at(-1)]
+}
+
+export function drawWalkMinimap(canvas, pose, route, expanded, progress = 0) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const size = canvas.width, center = size / 2
@@ -138,15 +153,23 @@ export function drawWalkMinimap(canvas, pose, route, expanded) {
     ctx.fill()
   }
   for (const path of campusPaths) {
-    trace(path.points)
     ctx.strokeStyle = path.kind === 'walk' ? '#a9b5a4' : '#c3ccbe'
-    ctx.lineWidth = Math.max(2, path.width * scale * .42)
-    ctx.stroke()
+    // Stretches with their own width (a broad avenue, a wall-to-wall walk) draw at it.
+    for (let i = 1; i < path.points.length; i++) {
+      trace([path.points[i - 1], path.points[i]])
+      ctx.lineWidth = Math.max(2, (path.segmentWidths?.[i - 1] ?? path.width) * scale * .42)
+      ctx.stroke()
+    }
   }
   if (route?.length) {
+    // The walked part fades; the part still ahead is bright.
     trace(route)
-    ctx.strokeStyle = '#f6d474'
+    ctx.strokeStyle = 'rgba(246, 212, 116, .3)'
     ctx.lineWidth = expanded ? 5 : 8
+    ctx.stroke()
+    const ahead = routeAhead(route, progress)
+    trace(ahead.length > 1 ? ahead : route.slice(-1))
+    ctx.strokeStyle = '#f6d474'
     ctx.stroke()
     ctx.beginPath()
     ctx.arc(...xy(route.at(-1)), 8, 0, Math.PI * 2)
