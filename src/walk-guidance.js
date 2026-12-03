@@ -1,4 +1,5 @@
 import { projectOntoSegment } from './places.js'
+import { ARRIVAL_RADIUS } from './walk-navigation.js'
 
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
 
@@ -40,7 +41,7 @@ export function locateOnRoute(route, point, progress = 0) {
 
 export function guidanceCue(route, location, point) {
   const remaining = Math.max(0, route.total - location.station)
-  const arrived = remaining <= 2.5 && distance(point, route.finish) <= 2.5
+  const arrived = remaining <= ARRIVAL_RADIUS && distance(point, route.finish) <= ARRIVAL_RADIUS
   const turn = route.turns.find(turn => turn.station > location.station + 0.65)
   return { remaining, arrived, turn }
 }

@@ -27,7 +27,14 @@ export function findApproachPoint(target, from, snap, distance = 2) {
   return null
 }
 
-const lookAhead = 1.6, cornerSlack = .3, arrival = 2.5
+/**
+ * The one arrival rule for walk mode: within this many metres of a route's end,
+ * guidance announces arrival and a walk that is held up there has arrived rather
+ * than been blocked (walk-guidance.js, walking.js).
+ */
+export const ARRIVAL_RADIUS = 2.5
+
+const lookAhead = 1.6, cornerSlack = .3, arrival = ARRIVAL_RADIUS
 
 export function createPathFollower(points, { stopShort = .35 } = {}) {
   let index = 1, done = points.length < 2

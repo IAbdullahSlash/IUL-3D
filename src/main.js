@@ -7,7 +7,7 @@ import './style.css'
 import { icon } from './icons.js'
 import { buildingProfiles, universityUnits } from './campus-directory.js'
 import { facadeViews } from './campus-signs.js'
-import { places, getRoute, getRouteFromPoint, hasStairEntrance } from './places.js'
+import { places, getRoute, getRouteFromPoint, hasStairEntrance, distanceToPaths } from './places.js'
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
@@ -790,8 +790,21 @@ function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = 
   scene.setRoute(route.points.length > 1 ? route.points : null)
   refreshWalkHud(scene.walking.pose, performance.now(), true)
 }
+// Why a route from the walker's position failed, as a code and a message to show.
+function positionRouteFailure(to, pose, stairsFree) {
+  if (scene?.activeWorld === 'block-b')
+    return { code: 'unsupported-world', message: 'Campus directions start outdoors. Leave Block B by the front doors, then choose a destination.' }
+  if (!pose) return { code: 'no-position', message: 'Start walking to get directions from here.' }
+  if (stairsFree && hasStairEntrance(to)) return { code: 'stair-entrance', message: routeFailure(true, to) }
+  const gap = distanceToPaths([pose.x, pose.z])
+  if (gap > 72) return { code: 'outside-service-area', message: `You are ${Math.round(gap)} m from the nearest campus path. Head toward a path or road, then try again.` }
+  if (stairsFree) return { code: 'no-step-free-path', message: 'No stairs-free way from here. Step onto a level path or turn off stairs-free routing.' }
+  return { code: 'no-reachable-connector', message: 'Something blocks the way from here to the nearest path. Step into the open and try again.' }
+}
 function currentPositionRoute(to, pose, stairsFree = state.stairsFree) {
   const destination = byId(to)
+  // Interior coordinates belong to another world; the campus graph cannot use them.
+  if (scene?.activeWorld === 'block-b') return null
   if (!pose || !destination || (stairsFree && hasStairEntrance(to))) return null
   const point = [pose.x, pose.z]
   const [x, z] = destination.entrance
@@ -805,7 +818,7 @@ function currentPositionRoute(to, pose, stairsFree = state.stairsFree) {
 function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
   const route = currentPositionRoute(to, scene.walking.pose, stairsFree)
   if (!route) {
-    showWalkMessage(stairsFree ? routeFailure(true, to) : 'Move closer to a campus path, then try again.')
+    showWalkMessage(positionRouteFailure(to, scene.walking.pose, stairsFree).message)
     return false
   }
   activeTour = tour
@@ -858,7 +871,11 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   const { remaining, arrived, turn } = guidanceCue(nav.guidance, location, point)
   if (arrived && location.gap <= 4 && (nav.stairsFree
     ? scene.walking.isStepFree(point, nav.guidance.finish, true)
-    : scene.walking.canReach(nav.guidance.finish))) nav.arrived = true
+    : scene.walking.canReach(nav.guidance.finish))) {
+    nav.arrived = true
+    // An automatic walk along this route ends where guidance announces arrival.
+    if (nav.autoWalk && scene.walking.autoWalking) scene.walking.stopAutoWalk()
+  }
   const untilTurn = turn ? Math.max(0, turn.station - location.station) : 0
   const name = byId(nav.to).shortName
   const complete = nav.arrived && activeTour?.index === firstDayTour.length - 1
@@ -987,14 +1004,16 @@ function endWalkPreview(go) {
     $('#viewport').focus({ preventScroll: true })
     if (!go) return
     if (target.kind === 'npc') {
-      const pose = scene.walking.pose
-      const canReach = (point, from) => state.stairsFree
-        ? scene.walking.isStepFree(from ?? [pose.x, pose.z], point, !from)
-        : scene.walking.canReach(point, from)
+      // Read the walker's position at each check: chasing an NPC replans as both move.
+      const canReach = (point, from) => {
+        if (!state.stairsFree) return scene.walking.canReach(point, from)
+        const pose = scene.walking.pose
+        return !!pose && scene.walking.isStepFree(from ?? [pose.x, pose.z], point, !from)
+      }
       if (!scene.walkToNpc(target.id, canReach, () => openWalkTalk(target.id), stairsFreeOptions())) showWalkMessage(`No ${state.stairsFree ? 'stairs-free ' : ''}walking route to ${target.name} from here.`)
       else showWalkMessage(`Walking to ${target.name}. Move to take over.`)
     } else if (routeFromHere(target.id)) {
-      scene.walking.followPath(walkNav.route.points)
+      if (scene.walking.followPath(walkNav.route.points)) walkNav.autoWalk = true
       showWalkMessage(`Walking to ${byId(target.id).shortName}. Move to take over.`)
     }
   })
@@ -1642,7 +1661,7 @@ document.addEventListener('input', async (ev) => {
     walkLiveTime = false
     $('#walk-live-time').checked = false
     showWalkHour(time, false)
-    scene.setWalkHour(time)
+    scene?.setWalkHour(time)
   } else if (ev.target.id === 'walk-find-query') {
     renderWalkFind()
   } else if (ev.target.id === 'walk-live-time') {

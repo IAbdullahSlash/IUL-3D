@@ -983,7 +983,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     setWalkTurn,setWalkDestination,setWalkRouteProgress,
     startWalk({placeId='gate', point, yaw, points, view}={}){
       cancelGroundPick()
+      const start=view ? null : point ? {point,yaw} : walkEntry(byId.get(placeId),points)
+      const radius=point?2.5:9
       if(activeWorld==='block-b'){
+        // Leave the interior only once the outdoor start is known to be clear, so a
+        // failed start keeps the walker, the view and collisions in Block B.
+        const campus=walking.campusSpace
+        if(!(view ? campus.restore(view) : campus.spawn(start.point,radius)))return false
+        walking.useCampusSpace()
         blockBInterior.deactivate()
         activeWorld='campus'
         attachWalkExtras(world)
@@ -991,10 +998,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       }
       if(view){
         if(!walking.startView(view))return false
-      }else{
-        const start=point ? {point,yaw} : walkEntry(byId.get(placeId),points)
-        if(!walking.start(start.point,start.yaw,point?2.5:9))return false
-      }
+      }else if(!walking.start(start.point,start.yaw,radius))return false
       walkFlight=null
       walking.setPaused(false)
       // A restored viewpoint keeps its exact camera; other starts settle in.

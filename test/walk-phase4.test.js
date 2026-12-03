@@ -4,7 +4,7 @@ import { Scene } from 'three'
 import { siteOutline } from '../src/campus-site.js'
 import { assembleCampus } from '../src/campus-model.js'
 import { modelParts } from '../src/model-kit.js'
-import { getRoute, getRouteToPoint, placeById } from '../src/places.js'
+import { getRoute, getRouteFromPoint, getRouteToPoint, placeById } from '../src/places.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
 import { createPathFollower, findApproachPoint, planWalkPath } from '../src/walk-navigation.js'
 import { seatFromAnchor, seatHeading, seatsNear, sitPose } from '../src/walk-seats.js'
@@ -52,6 +52,48 @@ test('the follower walks a campus route from Gate 1 to the Central Library', () 
   assert.ok(done, 'arrives')
   const [ex, ez] = route.points.at(-1)
   assert.ok(Math.hypot(walker.x - ex, walker.z - ez) < .6)
+})
+
+test('the follower walks every route from Gate 1 to its destination entrance', () => {
+  // Sharp corners and the slow final approach meet thin trim the coarse
+  // reachability probe can skip, so walk each route as the walker would.
+  const stalled = []
+  for (const id of placeById.keys()) {
+    if (id === 'gate') continue
+    const route = getRoute('gate', id)
+    if (!walk(route.points).done) stalled.push(id)
+  }
+  assert.deepEqual(stalled, [])
+})
+
+test('routes from a point pick the best journey among nearby joins and cost the same both ways', () => {
+  // Joins that compete lie within a few metres of the nearest reachable one; long
+  // shortcuts between buildings wait for authored connectors (docs/route-fix-plan.md).
+  const there = placeById.get('girls-hostel').entrance, back = placeById.get('boys-hall-4').entrance
+  const go = getRouteToPoint(there, back, (p, f) => canReach(p, f ?? there))
+  const ret = getRouteToPoint(back, there, (p, f) => canReach(p, f ?? back))
+  assert.ok(go && ret && Math.abs(go.distance - ret.distance) <= 1, `${go?.distance} vs ${ret?.distance}`)
+  for (const [a, b] of [['gate', 'library'], ['cafeteria', 'block-f'], ['medical', 'opd']]) {
+    const start = placeById.get(a).entrance
+    const fromPoint = getRouteFromPoint(start, b, (p, f) => canReach(p, f ?? start))
+    assert.ok(fromPoint && fromPoint.distance <= getRoute(a, b).distance + 1, `${a} to ${b}`)
+  }
+})
+
+test('stairs-free routes to a point check every connector, partial edge and shortcut', () => {
+  // Nothing step-free anywhere: no route at all, not a shortcut along a path.
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .5
+  const origin = [-170.038, -19.86]
+  assert.equal(getRouteToPoint(origin, [-156.351, -12.272], (p, f) => near(p, f ?? origin), 72,
+    { stairsFree: true, stepFreeEdge: () => false }), null)
+  assert.equal(getRouteToPoint(origin, [origin[0] + 1.5, origin[1]], (p, f) => near(p, f ?? origin), 72,
+    { stairsFree: true, stepFreeEdge: () => false }), null, 'the short direct hop is checked too')
+  // A real case: the last stretch of the Girls Old Hostel approach is not step-free.
+  const start = [207.1986, -59.9757], target = [226.986, -59.757]
+  const stepFree = (a, b) => space.isStepFree(a, b) && space.isStepFree(b, a)
+  const route = getRouteToPoint(start, target, (p, f) => space.isStepFree(f ?? start, p), 72, { stairsFree: true, stepFreeEdge: stepFree })
+  if (route) for (let i = 1; i < route.points.length; i++)
+    assert.ok(space.isStepFree(route.points[i - 1], route.points[i]), `leg ${i} is step-free`)
 })
 
 test('routes reach arbitrary points, and points on one path walk straight along it', () => {

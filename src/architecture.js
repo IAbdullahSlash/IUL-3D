@@ -220,7 +220,9 @@ function lucknowCanteenFront(k,p,box){
   // Steps: the plinth edge is the upper tread; a lower tread sits in front.
   const sw=4.4, edge=nz-1.5
   box(0,.055,edge-.26,sw,.11,.52,'#9c2f2a')
-  for(const [y,zz] of [[.11,edge-.005],[.055,edge-.525]])box(0,y,zz,sw,y===.11?.22:.11,.03,'#d1302c')
+  // Riser faces sit just inside each tread's front edge. A facing proud of the tread
+  // is a 3 cm wall the walker cannot step onto, which stalled arrivals at the door.
+  for(const [y,zz] of [[.11,edge+.016],[.055,edge-.504]])box(0,y,zz,sw,y===.11?.22:.11,.03,'#d1302c')
   box(0,.225,edge+.3,sw,.01,.6,'#a8352f')
   for(const sd of [-1,1])pottedFicus(k,x+sd*3.3,z+nz-.95)
   for(const [u,v,h] of [[5.4,-1.2,1.8],[6.4,-.9,1.5],[6.9,-1.9,1.6],[7.8,-1.3,1.4]])pottedFicus(k,x+u,z+nz+v-1.2,h)

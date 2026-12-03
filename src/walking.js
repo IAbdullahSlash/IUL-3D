@@ -7,7 +7,7 @@ import { bindWalkTouch } from './walk-touch.js'
 import { createWalkGyro } from './walk-gyro.js'
 import { validWalkView } from './walk-viewpoints.js'
 import { createWalkCameraRig, resolveCameraClearance, walkFov } from './walk-camera.js'
-import { createPathFollower } from './walk-navigation.js'
+import { ARRIVAL_RADIUS, createPathFollower } from './walk-navigation.js'
 import { seatHeading, sitPose, standingExit } from './walk-seats.js'
 
 const defaultZoom = 4.9
@@ -514,6 +514,14 @@ export function createWalkingView({
       camera.aspect = width / height
       applyFov()
     },
+    /** The campus collision space, for checking an outdoor start before leaving an interior. */
+    get campusSpace() { return (defaultSpace ??= createSpace()) },
+    /** Makes the campus the walker's collision world again (after an interior). */
+    useCampusSpace() {
+      space = (defaultSpace ??= createSpace())
+      accessibleEdges.clear()
+      worldInterior = null
+    },
     start(point, yaw, searchRadius) {
       const start = findSpawn(point, searchRadius)
       if (!start) return false
@@ -616,7 +624,10 @@ export function createWalkingView({
         // is fine; 2.5 s without 5 cm of progress gives up.
         if (steer.progress > auto.best + .05) { auto.best = steer.progress; auto.stalled = 0 }
         else auto.stalled += dt
-        if (auto.follower.done) {
+        // Held up inside the arrival radius is arrival, as guidance announces it.
+        const end = auto.follower.points.at(-1)
+        const nearEnd = Math.hypot(end[0] - position.x, end[1] - position.z) <= ARRIVAL_RADIUS
+        if (auto.follower.done || (auto.stalled > .8 && nearEnd)) {
           const { onArrive } = auto
           cancelAuto()
           onArrive?.()
