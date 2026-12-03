@@ -109,7 +109,7 @@ export function createWalkAudio(paths, canteen) {
   const steps = {}
   const activeSteps = new Set()
   let enabled = false, playing = false, request = 0, nextChirp = 0
-  let previous, stride = 0, surface = null, lastStep = -Infinity, mix = null
+  let previous, stride = 0, surface = null, lastStep = -Infinity
 
   function loop(filterType, frequency, q = 1) {
     const source = context.createBufferSource()
@@ -178,12 +178,15 @@ export function createWalkAudio(paths, canteen) {
   }
 
   const bedLevels = { avenue: .12, lawn: .06, canteen: .28, interior: .07 }
+  // Compares against the last level actually sent to each bed, so small steps
+  // add up instead of being skipped one at a time.
+  const applied = {}
   function setAmbientZone(next) {
     for (const [bed, level] of Object.entries(next)) {
-      if (mix && Math.abs(mix[bed] - level) < .01) continue
+      if (applied[bed] !== undefined && Math.abs(applied[bed] - level) < .01) continue
+      applied[bed] = level
       beds[bed].gain.setTargetAtTime(bedLevels[bed] * level, context.currentTime, .6)
     }
-    mix = next
   }
 
   // Short rising chirps over the lawns.

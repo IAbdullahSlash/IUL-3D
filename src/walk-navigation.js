@@ -32,18 +32,22 @@ const lookAhead = 1.6, cornerSlack = .3, arrival = 2.5
 export function createPathFollower(points, { stopShort = .35 } = {}) {
   let index = 1, done = points.length < 2
   const end = points.at(-1)
+  // Distance along the route to the start of each segment.
+  const starts = [0]
+  for (let i = 1; i < points.length; i++) starts.push(starts[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
   return {
     get done() { return done },
     get points() { return points },
     /**
-     * Where to steer from `position` ({ x, z }): an aim point, a speed factor (0–1)
-     * and the distance still to walk. Marks itself done within `stopShort` of the end.
+     * Where to steer from `position` ({ x, z }): an aim point, a speed factor (0–1),
+     * the distance still to walk and the progress made along the route (metres).
+     * Marks itself done within `stopShort` of the end.
      */
     step(position) {
       const remainingToEnd = Math.hypot(end[0] - position.x, end[1] - position.z)
       if (done || remainingToEnd <= stopShort) {
         done = true
-        return { x: position.x, z: position.z, speed: 0, remaining: 0 }
+        return { x: position.x, z: position.z, speed: 0, remaining: 0, progress: starts.at(-1) }
       }
       // Advance past corners the walker has reached or passed.
       while (index < points.length - 1) {
@@ -70,7 +74,7 @@ export function createPathFollower(points, { stopShort = .35 } = {}) {
       }
       const remaining = remainingToEnd - stopShort
       if (remaining < arrival) speed = Math.min(speed, Math.max(.3, remaining / arrival))
-      return { ...aim, speed, remaining }
+      return { ...aim, speed, remaining, progress: starts[index - 1] + length * t }
     },
   }
 }

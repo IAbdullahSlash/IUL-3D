@@ -77,6 +77,16 @@ test('the follower slows for sharp corners and for the final approach', () => {
   assert.equal(follower.done, true)
 })
 
+test('progress counts along the route, even where a detour leads away from the end', () => {
+  // A U-shaped route: the middle leg walks away from the destination.
+  const follower = createPathFollower([[0, 0], [0, 10], [5, 10], [5, 0]])
+  const early = follower.step({ x: 0, z: 2 }), later = follower.step({ x: 0, z: 8 })
+  assert.ok(later.remaining > early.remaining, 'straight-line distance grows on this leg')
+  assert.ok(later.progress > early.progress, 'but moving along the route is progress')
+  const turn = follower.step({ x: 3, z: 10 })
+  assert.ok(turn.progress > later.progress && Math.abs(turn.progress - 13) < .01)
+})
+
 test('an approach point stops two metres short on the walker\'s side', () => {
   const snap = ([x, z]) => ({ x, y: 0, z })
   const spot = findApproachPoint([0, 0], [10, 0], snap, 2)

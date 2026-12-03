@@ -28,6 +28,7 @@ import {seatFromAnchor} from './walk-seats.js'
 import {findApproachPoint,planWalkPath} from './walk-navigation.js'
 import {characterIds,characterPack} from './character-pack.js'
 import {createAnimatedCharacter,loadCharacterPack} from './walk-character.js'
+import {selectVisibleCells} from './walk-world-budget.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -164,13 +165,26 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const walkSigns=createWalkSignposts(world,places)
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
   const session=createWalkSession()
-  let walkAvatar=null, charactersRequested=false
+  // Walk-mode distance culling of campus cells: re-evaluated after moving 8 m,
+  // and lifted whenever another camera (flight, preview, replay) or the map draws.
+  let cullX, cullZ, cullingOn=false
+  function cullCells(pose){
+    if(!pose){
+      if(cullingOn){selectVisibleCells(kit.meshes,null,0);cullingOn=false;cullX=undefined}
+      return
+    }
+    if(cullingOn && cullX!==undefined && Math.hypot(pose.x-cullX,pose.z-cullZ)<8)return
+    cullX=pose.x;cullZ=pose.z;cullingOn=true
+    selectVisibleCells(kit.meshes,pose,graphics().drawRange)
+  }
+  let walkAvatar=null, charactersRequested=false, disposed=false
   // Animated characters load after the first walk starts; until then, and if
   // they fail, the procedural figures stay. Shaders compile before they show.
   function loadCharacters(){
     if(charactersRequested)return
     charactersRequested=true
     loadCharacterPack(characterIds).then(async models=>{
+      if(disposed)return
       const make=(id,name)=>models.get(id) ? createAnimatedCharacter(models.get(id),{name}) : null
       const player=make(characterPack.player,'Walk character')
       const byNpc=new Map()
@@ -183,6 +197,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       world.add(warm)
       await renderer.compileAsync(warm,walking.camera,world).catch(()=>{})
       world.remove(warm)
+      if(disposed)return
       if(player){world.add(player.group);player.group.visible=false;walkAvatar?.useCharacter(player)}
       npcView?.attachCharacters(byNpc,()=>graphics().animatedNpcs)
       markDirty()
@@ -203,7 +218,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const npc=npcSim ? selectInteractable(pose,pose.heading,npcSim.npcs) : null
     if(npc)return npc
     const near=seats.filter(seat=>Math.abs(seat.x-pose.x)<3 && Math.abs(seat.z-pose.z)<3)
-      .map(seat=>({...seat,y:pose.y,kind:'seat'}))
+      .map(seat=>({...seat,y:seat.seatHeight-.6,kind:'seat'}))
     const seat=selectInteractable(pose,pose.heading,near,{reach:1.9,touch:1})
     return seat ? seats.find(candidate=>candidate.id===seat.id) : null
   }
@@ -324,6 +339,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     renderer.shadowMap.needsUpdate=true
     actors.setStudentPopulation(profile.students)
     tierEffects()
+    cullX=undefined
     quality.reset()
     frameMetrics?.reset()
     markDirty()
@@ -338,6 +354,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(document.hidden || !ready){previous=t;return}
     if(walking.active){
       if(session.owner==='replay' && replay && renderWalkReplay(t)){quality.reset();contactShadows.hide();previous=t;return}
+      if(session.owner!=='walk')cullCells(null)
       if(session.owner==='flight' && preview){renderPreview(t);previous=t;return}
       if(session.owner==='flight' && walkFlight){
         quality.reset()
@@ -359,6 +376,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           return
         }
       }
+      cullCells(walking.pose)
       // The walker's rig owns the camera: follow pause and the end of an arrival.
       if(walking.paused)session.transition('paused')
       else if(conversationId)session.transition('conversation')
@@ -705,8 +723,22 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const to=new THREE.Vector3(x,y+2,z).addScaledVector(heading,-3.5)
     const lookFrom=camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10).add(from)
     const lookTo=new THREE.Vector3(x,y+1.4,z).addScaledVector(heading,8)
-    walkFlight={spawn,yaw,onArrival,from,to,lookFrom,lookTo,
-      started:performance.now(),height:THREE.MathUtils.clamp(distance*.27,16,90)}
+    // Check the arc against the campus: raise it if it clips a building, and
+    // cut straight to the destination if no arc up to 140 m is clear.
+    const arcClear=height=>{
+      const at=t=>new THREE.Vector3().lerpVectors(from,to,t*t*(3-2*t)).add(new THREE.Vector3(0,height*Math.sin(Math.PI*t),0))
+      for(let i=0;i<12;i++)if(!walking.canSee(at(i/12),at((i+1)/12)))return false
+      return true
+    }
+    let height=THREE.MathUtils.clamp(distance*.27,16,90)
+    while(height<=140 && !arcClear(height))height+=25
+    if(height>140){
+      session.transition('exploring')
+      walking.setPaused(false)
+      finishWalkJump({spawn,yaw,onArrival})
+      return true
+    }
+    walkFlight={spawn,yaw,onArrival,from,to,lookFrom,lookTo,started:performance.now(),height}
     return true
   }
 
@@ -759,19 +791,22 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   function endPreview(onDone){
     if(!preview){onDone?.();return}
+    // Going back mid-flight starts from the camera's current pose, not the goal.
+    if(!preview.returning){preview.to=flyCamera.position.clone();preview.lookTo=previewLook.clone()}
     Object.assign(preview,{returning:true,started:performance.now(),duration:walking.steadyCamera ? 0 : 1200,onDone})
     markDirty()
   }
   // Walking to a person: aim 2 m short of them and re-plan about once a second
   // if they have moved more than 1.5 m.
-  function walkToNpc(id,canReach,onArrive){
+  const chaseLimit=8
+  function walkToNpc(id,canReach,onArrive,options,replans=0){
     const npc=npcSim?.byId.get(id), pose=walking.pose
     if(!npc || !pose)return false
     const spot=findApproachPoint([npc.x,npc.z],[pose.x,pose.z],point=>walking.findSpawn(point,1),1.8)
     if(!spot)return false
-    const route=planWalkPath([pose.x,pose.z],{point:[spot.x,spot.z]},canReach)
+    const route=planWalkPath([pose.x,pose.z],{point:[spot.x,spot.z]},canReach,options)
     if(!route || !walking.followPath(route.points,{stopShort:.3,onArrive:()=>{npcChase=null;onArrive?.()}}))return false
-    npcChase={id,canReach,onArrive,last:[npc.x,npc.z],next:performance.now()+1200}
+    npcChase={id,canReach,onArrive,options,replans,last:[npc.x,npc.z],next:performance.now()+1200}
     return true
   }
   function chaseNpc(t){
@@ -780,7 +815,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(t<npcChase.next)return
     const npc=npcSim.byId.get(npcChase.id)
     npcChase.next=t+1200
-    if(Math.hypot(npc.x-npcChase.last[0],npc.z-npcChase.last[1])>1.5)walkToNpc(npcChase.id,npcChase.canReach,npcChase.onArrive)
+    if(Math.hypot(npc.x-npcChase.last[0],npc.z-npcChase.last[1])<=1.5)return
+    // A person who keeps moving away is followed for a while, then left be.
+    const {id,canReach,onArrive,options,replans}=npcChase
+    if(replans>=chaseLimit){npcChase=null;walking.stopAutoWalk();onAutoStatus(`${npc.name} keeps moving. Walk up to them yourself.`);return}
+    if(!walkToNpc(id,canReach,onArrive,options,replans+1))npcChase=null
   }
 
   function closeBuildingView(){
@@ -795,7 +834,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const showMap=()=>{if(!ready){ready=true;dirty=true}}
   renderer.compileAsync(world,camera).then(showMap,showMap)
   // Development-only camera handle for comparing the model with reference photos.
-  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,seats,metrics:()=>frameMetrics.summary(),quality:()=>({mode:qualityMode,...graphics()}),
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,seats,metrics:()=>frameMetrics.summary(),metricsReset:()=>frameMetrics.reset(),cullState:()=>({cullX,cullZ,cullingOn,owner:session.state}),renderInfo:()=>({...renderer.info.memory}),quality:()=>({mode:qualityMode,...graphics()}),
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
@@ -879,6 +918,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       walkFlight=null
       stopWalkReplay()
       walking.stop()
+      cullCells(null)
       contactShadows.hide()
       npcView?.setVisible(false)
       setInteractable(null)
@@ -961,7 +1001,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       dirty=true
       if(key==='students'||key==='traffic'){actors.setLayer(key,enabled);return}
       if(key==='routes'){routeEnabled=enabled;if(route)route.visible=enabled;return}
-      kit.meshes.filter(m=>m.userData.layer===key).forEach(m=>{m.visible=enabled;setWalkSolid(m,enabled)})
+      kit.meshes.filter(m=>m.userData.layer===key).forEach(m=>{m.visible=enabled;m.userData.layerOn=enabled;setWalkSolid(m,enabled)})
+      cullX=undefined
       walking.clearAccessibleEdges()
       renderer.shadowMap.needsUpdate=true
     },
@@ -977,7 +1018,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       cancelGroundPick()
       reducedMotion.removeEventListener('change',markDirty)
       document.removeEventListener('visibilitychange',onVisibility)
-      walkAudio.dispose();atmosphere.dispose()
+      disposed=true
+      walkAudio.dispose();atmosphere.dispose();contactShadows.dispose();npcView?.dispose()
       walkTarget.geometry.dispose();walkTarget.material.dispose();walkDebug?.dispose()
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)

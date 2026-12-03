@@ -163,7 +163,7 @@ $('#app').innerHTML = `<header class="topbar">
       <div class="walk-top">
         <div class="walk-location">
           <div class="walk-origin">${icon('footprints', 19)}<div><span class="walk-campus">Integral University</span><strong id="walk-place">Campus</strong><span id="walk-origin" hidden></span></div></div>
-          <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button></div>
+          <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button><button data-action="open-walk-find" aria-haspopup="dialog" aria-keyshortcuts="F" title="Find on campus (F)">${icon('search', 16)} Find</button></div>
         </div>
         <div class="walk-buttons"><span id="walk-clock" class="walk-clock" role="img"></span><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-pause" aria-keyshortcuts="Escape" aria-haspopup="dialog">${icon('list', 17)}<span>Pause</span></button></div>
       </div>
@@ -974,8 +974,11 @@ function endWalkPreview(go) {
     $('#viewport').focus({ preventScroll: true })
     if (!go) return
     if (target.kind === 'npc') {
-      const canReach = (point, from) => scene.walking.canReach(point, from)
-      if (!scene.walkToNpc(target.id, canReach, () => openWalkTalk(target.id))) showWalkMessage(`No walking route to ${target.name} from here.`)
+      const pose = scene.walking.pose
+      const canReach = (point, from) => state.stairsFree
+        ? scene.walking.isStepFree(from ?? [pose.x, pose.z], point, !from)
+        : scene.walking.canReach(point, from)
+      if (!scene.walkToNpc(target.id, canReach, () => openWalkTalk(target.id), stairsFreeOptions())) showWalkMessage(`No ${state.stairsFree ? 'stairs-free ' : ''}walking route to ${target.name} from here.`)
       else showWalkMessage(`Walking to ${target.name}. Move to take over.`)
     } else if (routeFromHere(target.id)) {
       scene.walking.followPath(walkNav.route.points)
@@ -1377,6 +1380,9 @@ document.addEventListener('click', (ev) => {
     case 'walk-arrival-details':
       if (walkNav?.arrived) showWalkLandmark(walkNav.to)
       break
+    case 'open-walk-find':
+      openWalkFind()
+      break
     case 'walk-find-pick':
       previewWalkTarget(target.dataset.kind, target.dataset.id)
       break
@@ -1712,8 +1718,9 @@ walkTalkDialog.addEventListener('close', () => {
 })
 for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog, walkSpotsDialog, walkTalkDialog, walkFindDialog]) {
   dialog.addEventListener('close', () => {
-    if (!state.walking || walkJumping || walkReplaying || document.querySelector('dialog[open]')) return
-    if (dialog === walkPauseDialog || dialog === walkSpotsDialog) scene.walking.setPaused(false)
+    if (!state.walking || walkJumping || walkReplaying || walkPreview || document.querySelector('dialog[open]')) return
+    // The last walk dialog to close resumes walking, whichever one paused it.
+    if (scene.walking.paused) scene.walking.setPaused(false)
     $('#viewport').focus({ preventScroll: true })
   })
 }

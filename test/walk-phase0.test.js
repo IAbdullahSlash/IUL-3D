@@ -79,7 +79,10 @@ test('quality profiles cap the drawing buffer and fixed modes hold their tier', 
   const ratio = renderPixelRatio(qualityProfile('high', 2), 2, 1920, 1080)
   assert.ok(ratio * ratio * 1920 * 1080 <= 3.2e6 + 1)
   assert.equal(renderPixelRatio(qualityProfile('low', 0), 3, 320, 240), 1)
-  assert.equal(renderPixelRatio(qualityProfile('low', 0), 2, 8000, 5000), .75)
+  // The pixel budget wins on huge screens, down to a 0.25 floor.
+  const battery4k = renderPixelRatio(qualityProfile('battery', 0), 1.5, 3840, 2160)
+  assert.ok(battery4k ** 2 * 3840 * 2160 <= qualityProfile('battery', 0).pixelBudget + 1, 'Battery keeps to its budget at 4K')
+  assert.equal(renderPixelRatio(qualityProfile('low', 0), 2, 8000, 5000), .25)
 })
 
 test('a dropped tier waits out its cooldown and long gaps restart sampling', () => {
@@ -92,6 +95,14 @@ test('a dropped tier waits out its cooldown and long gaps restart sampling', () 
   // A 400 ms gap restarts the window instead of counting as one slow frame.
   quality.reset()
   assert.equal(quality.sample(t += 400, 60), false)
+  assert.equal(quality.level, 1)
+})
+
+test('a device crawling at a few frames a second is still stepped down', () => {
+  const quality = createWalkQuality({ initialLevel: 2 })
+  let t = 0, dropped = false
+  for (let i = 0; i < 40 && !dropped; i++) dropped = quality.sample(t += 300, 30)
+  assert.equal(dropped, true)
   assert.equal(quality.level, 1)
 })
 

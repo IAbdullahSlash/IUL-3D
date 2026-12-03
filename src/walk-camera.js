@@ -43,10 +43,11 @@ export function resolveCameraClearance(clear, from, to, { step = cameraTuning.pr
 
 export function createWalkCameraRig() {
   const pivot = new Vector3(), lift = new Vector3(), boom = new Vector3(), goal = new Vector3()
-  let fraction = 1, extraReach = 0, arrival = null, placed = false
+  let fraction = 1, extraReach = 0, arrival = null, placed = false, boomLength = null, shoulder = cameraTuning.shoulder
   return {
     /** Jumps straight to the walker, as after spawning, recovering or a restored view. */
     resetToPose(eye) {
+      boomLength = null
       pivot.copy(eye)
       lift.set(0, 0, 0)
       fraction = 1
@@ -92,8 +93,12 @@ export function createWalkCameraRig() {
         if (lift.lengthSq() < 1e-4) this.skipArrival()
       }
       extraReach = MathUtils.damp(extraReach, interior ? 0 : jog * cameraTuning.jogReach, cameraTuning.jogResponse, dt)
-      const length = interior ? Math.min(reach, cameraTuning.indoorReach) : reach + extraReach
-      computeFollowPose(boom, { heading, pitch, reach: length, shoulder: interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder, lift: boomLift ?? cameraTuning.lift })
+      // Indoor and outdoor booms blend over about 0.3 s; walls still shorten it at once below.
+      const target = interior ? Math.min(reach, cameraTuning.indoorReach) : reach + extraReach
+      boomLength = boomLength === null || steady ? target : MathUtils.damp(boomLength, target, 10, dt)
+      shoulder = steady ? (interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder)
+        : MathUtils.damp(shoulder, interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder, 10, dt)
+      computeFollowPose(boom, { heading, pitch, reach: boomLength, shoulder, lift: boomLift ?? cameraTuning.lift })
       goal.copy(pivot).add(boom).add(lift)
       const safe = resolveCameraClearance(clear, eye, goal)
       // Shorten at once on contact; lengthen again smoothly.

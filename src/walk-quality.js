@@ -2,11 +2,12 @@
 // device-pixel-ratio cap, a pixel budget for the drawing buffer, the shadow map
 // size, the share of the student crowd that is drawn, how many pooled lamps
 // light the night, how many contact shadows ground nearby figures, and how many
-// nearby NPCs use animated characters (the walker always does).
+// nearby NPCs use animated characters (the walker always does), and how far
+// Walk mode draws campus cells (walk-world-budget.js).
 export const qualityLevels = [
-  { name: 'low', fps: 30, pixelRatio: 1, pixelBudget: 1.0e6, shadowSize: 1024, students: .36, lamps: 2, contactShadows: 8, animatedNpcs: 2 },
-  { name: 'standard', fps: 60, pixelRatio: 1.25, pixelBudget: 1.8e6, shadowSize: 2048, students: .66, lamps: 4, contactShadows: 16, animatedNpcs: 6 },
-  { name: 'high', fps: 60, pixelRatio: 1.65, pixelBudget: 3.2e6, shadowSize: 4096, students: 1, lamps: 5, contactShadows: 24, animatedNpcs: 8 },
+  { name: 'low', fps: 30, pixelRatio: 1, pixelBudget: 1.0e6, shadowSize: 1024, students: .36, lamps: 2, contactShadows: 8, animatedNpcs: 2, drawRange: 240 },
+  { name: 'standard', fps: 60, pixelRatio: 1.25, pixelBudget: 1.8e6, shadowSize: 2048, students: .66, lamps: 4, contactShadows: 16, animatedNpcs: 6, drawRange: 300 },
+  { name: 'high', fps: 60, pixelRatio: 1.65, pixelBudget: 3.2e6, shadowSize: 4096, students: 1, lamps: 5, contactShadows: 24, animatedNpcs: 8, drawRange: 380 },
 ]
 
 // Auto starts from device hints and steps down on measured frame delivery; the
@@ -23,26 +24,28 @@ export function qualityProfile(mode, autoLevel) {
 
 /** Device memory and core count are hints only; measurement decides afterwards. */
 export function initialWalkQuality({ touch, memory, cores }) {
-  if (touch) {
-    if ((memory && memory <= 2) || (cores && cores <= 4)) return 0
-    if ((memory && memory <= 4) || (cores && cores <= 6)) return 1
-    return 2
-  }
-  if ((memory && memory <= 4) || (cores && cores <= 4)) return 1
-  return 2
+  // Auto starts no higher than Standard (2048 shadows, the plan's budget);
+  // High is a deliberate choice in Walk settings.
+  if (touch && ((memory && memory <= 2) || (cores && cores <= 4))) return 0
+  return 1
 }
 
-/** DPR = min(device, tier cap, sqrt(pixel budget / CSS pixels)), never below 0.75. */
+/**
+ * DPR = min(device, tier cap, sqrt(pixel budget / CSS pixels)). The budget wins
+ * even below 1 on very large screens; 0.25 is a floor against an unreadable view.
+ */
 export function renderPixelRatio(profile, deviceRatio, width, height) {
   const budget = Math.sqrt(profile.pixelBudget / Math.max(1, width * height))
-  return Math.min(deviceRatio || 1, Math.max(.75, Math.min(profile.pixelRatio, budget)))
+  return Math.max(.25, Math.min(deviceRatio || 1, profile.pixelRatio, budget))
 }
 
 /**
  * Samples the timestamps of delivered frames. A window of about three seconds is
  * over budget when the mean interval exceeds the target by 20% and most frames
  * miss it by 30%. Two such windows in a row drop one tier, followed by a cooldown.
- * Gaps longer than 250 ms (tab switches, dialogs, flights) restart the sampling.
+ * Gaps longer than a second (tab switches, dialogs, flights) restart the
+ * sampling; slower frames than that still count, so a device crawling at a few
+ * frames a second is stepped down too. Callers also reset on lifecycle events.
  */
 export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownMs = 10000 } = {}) {
   let level = initialLevel, frames = 0, slow = 0, elapsed = 0, overWindows = 0, cooldownUntil = 0, previous
@@ -55,7 +58,7 @@ export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownM
     reset,
     sample(timestamp, targetFps) {
       if (level === 0) return false
-      if (previous === undefined || timestamp - previous > 250) {
+      if (previous === undefined || timestamp - previous > 1000) {
         reset()
         previous = timestamp
         return false

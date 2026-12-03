@@ -282,26 +282,48 @@ export function modelKit(scene, onTextureLoad) {
   const { batches, ...operations } = parts
   const meshes = []
   const ownerMeshes = []
+  // Heavy batches are split into square cells so the renderer can skip cells
+  // outside the view (each cell mesh gets its own bounding sphere), and Walk mode
+  // can drop distant ones. Light batches stay whole: splitting them would only
+  // add draw calls. Every cell keeps its batch's layer, shape, cover and owners.
+  const cellSize = 160, splitAbove = 1200
+  const cellKey = matrix => Math.floor(matrix.elements[12] / cellSize) + ',' + Math.floor(matrix.elements[14] / cellSize)
   function finish() {
     const tint = new THREE.Color()
     for (const {layer,shape,walkCover,instances} of batches.values()) {
-      const geometry = geometries[{brick:'box',canopyGlass:'box'}[shape] || shape]
-      const glass = shape==='canopyGlass'
-      const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,instances.length)
-      mesh.userData.layer=layer
-      mesh.userData.shape=shape
-      if(walkCover)mesh.userData.walkCover=walkCover
-      mesh.userData.owners=[]
-      mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
-      mesh.receiveShadow=true
-      instances.forEach(([matrix,color,id],index)=>{
-        mesh.setMatrixAt(index,matrix)
-        mesh.setColorAt(index,tint.set(color))
-        mesh.userData.owners.push(id)
-      })
-      scene.add(mesh)
-      meshes.push(mesh)
-      if(mesh.userData.owners.some(Boolean)) ownerMeshes.push(mesh)
+      const groups = new Map()
+      if (instances.length > splitAbove) {
+        for (const instance of instances) {
+          const key = cellKey(instance[0])
+          if (!groups.has(key)) groups.set(key, [])
+          groups.get(key).push(instance)
+        }
+      } else groups.set(null, instances)
+      for (const [cell, members] of groups) {
+        const geometry = geometries[{brick:'box',canopyGlass:'box'}[shape] || shape]
+        const glass = shape==='canopyGlass'
+        const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,members.length)
+        mesh.userData.layer=layer
+        mesh.userData.shape=shape
+        if(walkCover)mesh.userData.walkCover=walkCover
+        mesh.userData.owners=[]
+        mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
+        mesh.receiveShadow=true
+        members.forEach(([matrix,color,id],index)=>{
+          mesh.setMatrixAt(index,matrix)
+          mesh.setColorAt(index,tint.set(color))
+          mesh.userData.owners.push(id)
+        })
+        if (cell !== null) {
+          // Bounds per cell, for frustum and distance culling.
+          mesh.computeBoundingSphere()
+          mesh.computeBoundingBox()
+          mesh.userData.cell = cell
+        }
+        scene.add(mesh)
+        meshes.push(mesh)
+        if(mesh.userData.owners.some(Boolean)) ownerMeshes.push(mesh)
+      }
     }
     batches.clear()
   }

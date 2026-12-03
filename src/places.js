@@ -385,6 +385,8 @@ export function getRouteToPoint(origin, target, canReach, maxDistance = 72, opti
     // Both ends on one edge: walk straight along it.
     const sameEdge = (edge.node === finish.edge.node && edge.to === finish.edge.to) || (edge.node === finish.edge.to && edge.to === finish.edge.node);
     if (sameEdge) {
+      // Stairs-free routes still check the stretch of path they shortcut along.
+      if (options?.stairsFree && !options.stepFreeEdge?.(on, finish.on)) continue;
       const total = gap + dist(on, finish.on) + finish.gap;
       if (!best || total < best.total) best = { total, points: [origin, on, finish.on, target] };
       continue;

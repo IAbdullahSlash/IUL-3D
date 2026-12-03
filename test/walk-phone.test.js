@@ -33,7 +33,8 @@ test('quality starts from device hints and lowers only after sustained slow fram
   assert.equal(initialWalkQuality({ touch: true, memory: 3, cores: 8 }), 1)
   assert.equal(initialWalkQuality({ touch: true, memory: 8, cores: 4 }), 0)
   assert.equal(initialWalkQuality({ touch: false, memory: 2, cores: 2 }), 1)
-  assert.equal(initialWalkQuality({ touch: false, memory: 16, cores: 12 }), 2)
+  assert.equal(initialWalkQuality({ touch: false, memory: 16, cores: 12 }), 1, 'Auto never starts on High')
+  assert.equal(initialWalkQuality({ touch: true, memory: 12, cores: 8 }), 1)
   const quality = createWalkQuality({ initialLevel: 2 })
   // Smooth 30 fps frames with one hitch never drop a 30 fps target.
   for (let i = 0; i <= 300; i++) assert.equal(quality.sample(i * 33 + (i === 23 ? 150 : 0), 30), false)
