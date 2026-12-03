@@ -287,7 +287,15 @@ export function modelKit(scene, onTextureLoad) {
   // can drop distant ones. Light batches stay whole: splitting them would only
   // add draw calls. Every cell keeps its batch's layer, shape, cover and owners.
   const cellSize = 160, splitAbove = 1200
-  const cellKey = matrix => Math.floor(matrix.elements[12] / cellSize) + ',' + Math.floor(matrix.elements[14] / cellSize)
+  // Thin parts (frames, sills, bands, kerb stripes: second-largest side under
+  // 25 cm) go in their own cell meshes, so Walk mode can stop drawing them where
+  // they would be under a pixel wide and lost in the haze.
+  const thin = e => [Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])].sort((a, b) => a - b)[1] < .25
+  // Their cells are half the size, so the shorter range trims them closely.
+  const cellKey = matrix => {
+    const e = matrix.elements, detail = thin(e), size = detail ? cellSize / 2 : cellSize
+    return Math.floor(e[12] / size) + ',' + Math.floor(e[14] / size) + (detail ? ':detail' : '')
+  }
   function finish() {
     const tint = new THREE.Color()
     for (const {layer,shape,walkCover,instances} of batches.values()) {
@@ -319,6 +327,7 @@ export function modelKit(scene, onTextureLoad) {
           mesh.computeBoundingSphere()
           mesh.computeBoundingBox()
           mesh.userData.cell = cell
+          if (cell.endsWith(':detail')) mesh.userData.detail = true
         }
         scene.add(mesh)
         meshes.push(mesh)

@@ -5,9 +5,9 @@
 // nearby NPCs use animated characters (the walker always does), and how far
 // Walk mode draws campus cells (walk-world-budget.js).
 export const qualityLevels = [
-  { name: 'low', fps: 30, pixelRatio: 1, pixelBudget: 1.0e6, shadowSize: 1024, students: .36, lamps: 2, contactShadows: 8, animatedNpcs: 2, drawRange: 240 },
-  { name: 'standard', fps: 60, pixelRatio: 1.25, pixelBudget: 1.8e6, shadowSize: 2048, students: .66, lamps: 4, contactShadows: 16, animatedNpcs: 6, drawRange: 300 },
-  { name: 'high', fps: 60, pixelRatio: 1.65, pixelBudget: 3.2e6, shadowSize: 4096, students: 1, lamps: 5, contactShadows: 24, animatedNpcs: 8, drawRange: 380 },
+  { name: 'low', fps: 30, pixelRatio: 1, pixelBudget: 1.0e6, shadowSize: 1024, students: .36, lamps: 2, contactShadows: 8, animatedNpcs: 2, drawRange: 240, detailRange: 150 },
+  { name: 'standard', fps: 60, pixelRatio: 1.25, pixelBudget: 1.8e6, shadowSize: 2048, students: .66, lamps: 4, contactShadows: 16, animatedNpcs: 6, drawRange: 300, detailRange: 180 },
+  { name: 'high', fps: 60, pixelRatio: 1.65, pixelBudget: 3.2e6, shadowSize: 4096, students: 1, lamps: 5, contactShadows: 24, animatedNpcs: 8, drawRange: 380, detailRange: 220 },
 ]
 
 // Auto starts from device hints and steps down on measured frame delivery; the

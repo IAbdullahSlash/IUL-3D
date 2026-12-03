@@ -14,15 +14,16 @@ export function cellDistance(mesh, x, z) {
 
 /**
  * Shows each cell mesh only if its layer is on and it lies within `range` of
- * `center` ({ x, z }); with no center, every cell whose layer is on is shown.
- * Returns how many cells are drawn.
+ * `center` ({ x, z }), or `detailRange` for cells of thin parts; with no center,
+ * every cell whose layer is on is shown. Returns how many cells are drawn.
  */
-export function selectVisibleCells(meshes, center, range) {
+export function selectVisibleCells(meshes, center, range, detailRange = range) {
   let drawn = 0
   for (const mesh of meshes) {
     if (mesh.userData.cell === undefined) continue
     const layerOn = mesh.userData.layerOn !== false
-    mesh.visible = layerOn && (!center || cellDistance(mesh, center.x, center.z) <= range)
+    const reach = mesh.userData.detail ? detailRange : range
+    mesh.visible = layerOn && (!center || cellDistance(mesh, center.x, center.z) <= reach)
     if (mesh.visible) drawn++
   }
   return drawn

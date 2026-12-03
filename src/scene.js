@@ -175,7 +175,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     }
     if(cullingOn && cullX!==undefined && Math.hypot(pose.x-cullX,pose.z-cullZ)<8)return
     cullX=pose.x;cullZ=pose.z;cullingOn=true
-    selectVisibleCells(kit.meshes,pose,graphics().drawRange)
+    selectVisibleCells(kit.meshes,pose,graphics().drawRange,graphics().detailRange)
   }
   let walkAvatar=null, charactersRequested=false, disposed=false
   // Animated characters load after the first walk starts; until then, and if
