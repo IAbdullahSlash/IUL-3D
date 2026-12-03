@@ -2,7 +2,8 @@
 // rotated rectangle ({ x, z, rotation, hw, hd }) or a corridor along a polyline
 // ({ points, halfWidth }). Hysteresis keeps the label steady at boundaries: the
 // current zone holds until the walker is `exitMargin` metres outside it, unless a
-// higher-priority zone takes over, and a new zone must persist for `dwell`
+// higher-priority zone takes over (a zone may set a shorter `exitMargin` of its
+// own), and a new zone must persist for `dwell`
 // seconds before the label changes.
 
 function segmentDistance(x, z, [ax, az], [bx, bz]) {
@@ -30,7 +31,7 @@ export function selectLandmarkZone(pose, previousZone, zones, exitMargin = 3) {
     if (!zoneContains(zone, pose.x, pose.z)) continue
     if (!best || zone.priority > best.priority || (zone.priority === best.priority && area(zone) < area(best))) best = zone
   }
-  const holds = previousZone && zoneContains(previousZone, pose.x, pose.z, exitMargin)
+  const holds = previousZone && zoneContains(previousZone, pose.x, pose.z, previousZone.exitMargin ?? exitMargin)
   if (holds && (!best || best.priority <= previousZone.priority)) return previousZone
   return best
 }

@@ -98,6 +98,20 @@ export const campusNpcs = [
   },
 ]
 
+/**
+ * A place's entrance and the unit direction out along its approach walk (or
+ * away from the building's centre without one). Right of that direction is
+ * (dz, -dx) in this frame.
+ */
+export function approachFrame(placeId) {
+  const place = placeById.get(placeId)
+  const [ex, ez] = place.entrance
+  const approach = paths.find((path) => path.kind === 'walk' && path.name === `${place.shortName} approach`)
+  const from = approach && approach.points.length > 1 ? approach.points.at(-2) : [2 * ex - place.x, 2 * ez - place.z]
+  const dx = from[0] - ex, dz = from[1] - ez, length = Math.hypot(dx, dz) || 1
+  return { ex, ez, dx: dx / length, dz: dz / length }
+}
+
 /** World [x, z] for a stop, before snapping to walkable ground. */
 export function stopPoint(npc, stop) {
   const place = placeById.get(npc.place)
@@ -105,14 +119,6 @@ export function stopPoint(npc, stop) {
     const [u, v] = stop.local, c = Math.cos(place.rotation), s = Math.sin(place.rotation)
     return [place.x + c * u + s * v, place.z - s * u + c * v]
   }
-  const [ex, ez] = place.entrance
-  // Out along the approach walk, or away from the building's centre without one.
-  const approach = paths.find((path) => path.kind === 'walk' && path.name === `${place.shortName} approach`)
-  const from = approach && approach.points.length > 1 ? approach.points.at(-2) : [2 * ex - place.x, 2 * ez - place.z]
-  let dx = from[0] - ex, dz = from[1] - ez
-  const length = Math.hypot(dx, dz) || 1
-  dx /= length
-  dz /= length
-  // Right of the outward direction: (dz, -dx) in this frame.
+  const { ex, ez, dx, dz } = approachFrame(npc.place)
   return [ex + dx * stop.along + dz * stop.side, ez + dz * stop.along - dx * stop.side]
 }

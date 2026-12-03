@@ -875,10 +875,12 @@ function refreshWalkHud(pose, time, force = false) {
     scene.setWalkTurn(arrow)
   }
 }
-function showWalkLandmark(id) {
+function showWalkLandmark(id, point) {
   const place = byId(id)
   if (!state.walking || !place || document.querySelector('dialog[open]')) return
   scene.walking.releaseInput()
+  // The view turns to the sign while its card is open; closing the card releases it.
+  if (point) scene.walking.faceToward(point)
   walkLandmarkId = id
   $('#walk-landmark-title').textContent = place.name
   $('#walk-landmark-description').textContent = place.description
@@ -1712,6 +1714,7 @@ document.addEventListener('keydown', (ev) => {
 $('#about').addEventListener('click', (e) => {
   if (e.target === $('#about')) $('#about').close()
 })
+walkLandmarkDialog.addEventListener('close', () => scene?.walking.faceToward(null))
 walkTalkDialog.addEventListener('close', () => {
   if (walkTalkId) scene.endConversation(walkTalkId)
   walkTalkId = null

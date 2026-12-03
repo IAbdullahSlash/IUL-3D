@@ -1,4 +1,5 @@
 import { places, paths } from './places.js'
+import { approachFrame } from './campus-npcs.js'
 
 // Landmark zones for Walk mode's "where am I" label. Each named place gets a
 // rotated rectangle around its footprint, widened to take in its forecourt;
@@ -51,6 +52,14 @@ export const landmarkZones = [
       x, z, rotation: place.rotation || 0, hw: 12, hd: 12,
     }
   }),
+  // On the Campus Lawn itself (its benches included), the lawn names the spot
+  // rather than the Administration Block forecourt that overlaps its west edge.
+  // Inset 4 m from the east and west edges, and held only 1 m beyond them, so the
+  // Admin entrance (about 1.6 m outside) keeps its label even coming off the lawn.
+  ...places.filter((place) => place.id === 'garden').map((place) => ({
+    id: 'garden:lawn', label: 'Campus Lawn', priority: 2.5, kind: 'rect', exitMargin: 1,
+    x: place.x, z: place.z, rotation: place.rotation || 0, hw: place.w / 2 - 4, hd: place.d / 2,
+  })),
   ...drives.flatMap(({ path, label, width }) => {
     const points = paths.find((p) => p.name === path)?.points
     return points ? [{ id: `drive:${path}`, label, priority: 0, kind: 'corridor', points, halfWidth: width / 2 }] : []
@@ -76,4 +85,24 @@ export const ambienceZones = {
     halfWidth: path.width / 2,
     fade: path.kind === 'external' ? 45 : path.name === 'Main avenue' ? 24 : 14,
   })),
+}
+
+// Benches beside the canteen and library approach walks on the showcase route,
+// opposite the spots where Kabir and Rohan stand, each facing the walk. Stops
+// are measured as in campus-npcs.js; the tests check each is clear to use.
+export const showcaseBenches = [
+  { place: 'cafeteria', along: 6, side: -2.6 },
+  { place: 'cafeteria', along: 10.5, side: -2.6 },
+  { place: 'library', along: 4.1, side: -2.6 },
+  { place: 'library', along: 6.2, side: -2.6 },
+]
+
+/** [x, z, yaw] for a showcase bench; yaw as landscape.js bench() takes it. */
+export function benchPose({ place, along, side }) {
+  const { ex, ez, dx, dz } = approachFrame(place)
+  const x = ex + dx * along + dz * side, z = ez + dz * along - dx * side
+  // A sitter faces toward the walk: right of the outward direction for a bench
+  // on its left. bench() puts the backrest along (sin yaw, cos yaw).
+  const fx = Math.sign(-side) * dz, fz = Math.sign(-side) * -dx
+  return [x, z, Math.atan2(-fx, -fz)]
 }

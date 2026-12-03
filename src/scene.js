@@ -496,13 +496,19 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     onAutoStatus('Double-tap a nearby open path.')
   }
   function inspectWalkSign(e) {
-    // E, or a tap on a touch screen, talks to the NPC ahead, sits or stands.
-    if(interactable && (!e || e.pointerType!=='mouse')){
+    // A tap on a sign reads that sign; otherwise E, or a tap elsewhere on a touch
+    // screen, talks to the NPC ahead, sits or stands. A mouse click reads signs only.
+    const tap=e && e.pointerType!=='mouse'
+    if(tap && inspectSignAt(e))return true
+    if(interactable && (!e || tap)){
       if(interactable.kind==='stand')walking.standUp()
       else if(interactable.seatHeight!==undefined)walking.sitOn(interactable)
       else if(onWalkTalk)onWalkTalk(interactable.id)
       return true
     }
+    return !tap && inspectSignAt(e)
+  }
+  function inspectSignAt(e) {
     if(!onWalkInspect)return false
     if(e)rayAt(e,walking.camera)
     else raycaster.setFromCamera(pointer.set(0,0),walking.camera)
@@ -514,7 +520,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const hit=hits[0]
     const id=hit?.object.userData.placeId
     if(!id || !byId.has(id) || !signs.includes(hit.object))return false
-    onWalkInspect(id)
+    onWalkInspect(id,{x:hit.point.x,y:hit.point.y,z:hit.point.z})
     return true
   }
   function pick(e) {

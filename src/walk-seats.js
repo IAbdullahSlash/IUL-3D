@@ -17,6 +17,19 @@ export function seatFromAnchor({ x, y, z, yaw }, id) {
   }
 }
 
+/**
+ * Where a walker sitting at ground height `y` stands up to: the first exit (the
+ * approach, then either end of the bench) with walkable support within a step of
+ * `y` that `occupied` does not block. Returns the support { x, y, z } or null.
+ */
+export function standingExit(seat, y, supportAt, occupied = () => false) {
+  for (const [x, z] of seat.exits) {
+    const support = supportAt(x, z, y)
+    if (support && !occupied([x, z])) return support
+  }
+  return null
+}
+
 /** The walker heading (forward = (sin h, -cos h)) that looks the way a seat faces. */
 export const seatHeading = (seat) => Math.PI - seat.facing
 

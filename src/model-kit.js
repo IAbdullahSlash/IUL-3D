@@ -165,6 +165,15 @@ export function modelParts() {
 }
 
 // Share the geometry of repeated façade panels, trees and street furniture.
+// Glass colours that light up at night (see the material in modelKit).
+export const nightGlass = [
+  '#426673', '#446c70', '#445d66', '#466770', '#476672', '#48666a', '#344a54', '#485e67', '#3c515b',
+  '#51646a', '#496474', '#4a6772', '#4c6d72', '#4f6a70', '#527077', '#536a70', '#56686b', '#4d6870',
+  '#5e7883', '#576b6d', '#576e78', '#5f7880', '#55646f', '#5f6f71', '#516b73', '#5d7680',
+  '#5d9470', '#6b7781', '#7d8385', '#527367', '#354d58', '#72ab98', '#adc3bd', '#6c9a96',
+  '#839d9e', '#738b94', '#a5b7b8', '#6f8389', '#96a7a9',
+]
+
 export function modelKit(scene, onTextureLoad) {
   // A solid spandrel around a pointed opening, open along its bottom edge.
   // Real voids reveal the gallery, glazing or stairs behind the arcade.
@@ -208,50 +217,47 @@ export function modelKit(scene, onTextureLoad) {
   for (const band of terraceBands) geometries[band.name] = terraceSolid(band)
   const material = new THREE.MeshLambertMaterial({color: 0xffffff, flatShading: true})
   // Night windows. Walls, trim and roofs share this material, so a pane is
-  // recognised by its instance colour: the mid-dark, low-saturation blue-grey
-  // glass tones of the façade builders (for example #496474), on a vertical face
-  // whose centre is at least 1 m up, which leaves out dark navy trim, near-black
-  // metal and indoor furniture. About 58% of panes light up, chosen by a hash of
-  // the pane's position so the pattern is stable.
+  // recognised by its exact instance colour: the glass colours the façade
+  // builders use (windowBay panes, the Block B, D and J glazing, clinical,
+  // admin, hostel and teaching-block glass, context-building windows). Railings,
+  // tank ribs, portraits, furniture and metalwork in similar tones are not on
+  // the list. Panes glow only on vertical faces whose centre is at least 1 m up.
+  // The match runs per vertex, at night only, after the cheap face and height
+  // tests; the colour is constant over a part, so fragments only read the result.
+  // About 58% light, chosen by a hash of the pane's position so it is stable.
   const nightWindows = {value: 0}
+  const windowGlass = {value: nightGlass.map(hex => new THREE.Color(hex))}
   material.onBeforeCompile = shader => {
     shader.uniforms.nightWindows = nightWindows
+    shader.uniforms.windowGlass = windowGlass
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
+        uniform float nightWindows;
+        uniform vec3 windowGlass[${nightGlass.length}];
         varying float vWindowSeed;
-        varying float vUpright;
-        varying float vPaneHeight;`)
+        varying float vGlass;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          vec3 cell = floor(instanceMatrix[3].xyz * 1.7);
-          vWindowSeed = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          vPaneHeight = instanceMatrix[3].y;
-        #else
-          vWindowSeed = 1.0;
-          vPaneHeight = 0.0;
-        #endif
-        vUpright = 1.0 - abs(normal.y);`)
+        vWindowSeed = 1.0;
+        vGlass = 0.0;
+        #if defined(USE_INSTANCING) && defined(USE_INSTANCING_COLOR)
+          if (nightWindows > 0.001 && instanceMatrix[3].y >= 1.0 && abs(normal.y) < 0.5) {
+            vec3 cell = floor(instanceMatrix[3].xyz * 1.7);
+            vWindowSeed = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            for (int i = 0; i < ${nightGlass.length}; i++) {
+              if (distance(vColor, windowGlass[i]) < 0.002) { vGlass = 1.0; break; }
+            }
+          }
+        #endif`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float nightWindows;
         varying float vWindowSeed;
-        varying float vUpright;
-        varying float vPaneHeight;`)
+        varying float vGlass;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        #ifdef USE_COLOR
-          if (nightWindows > 0.001) {
-            vec3 tone = pow(max(vColor, vec3(0.0)), vec3(1.0 / 2.2));
-            float brightest = max(tone.r, max(tone.g, tone.b));
-            float darkest = min(tone.r, min(tone.g, tone.b));
-            float lum = dot(tone, vec3(0.299, 0.587, 0.114));
-            float blue = tone.b - tone.r;
-            float glass = step(0.30, lum) * step(lum, 0.45) * step(0.03, blue) * step(blue, 0.26)
-              * step(brightest, 0.55) * step(tone.g - 0.03, tone.b) * step((brightest - darkest) / max(brightest, 0.001), 0.45)
-              * step(0.5, vUpright) * step(1.0, vPaneHeight);
-            float lit = step(vWindowSeed, 0.58) * (0.7 + 0.3 * fract(vWindowSeed * 7.31));
-            totalEmissiveRadiance += nightWindows * glass * lit * vec3(1.0, 0.72, 0.42) * 0.8;
-          }
-        #endif`)
+        if (vGlass > 0.5) {
+          float lit = step(vWindowSeed, 0.58) * (0.7 + 0.3 * fract(vWindowSeed * 7.31));
+          totalEmissiveRadiance += nightWindows * lit * vec3(1.0, 0.72, 0.42) * 0.8;
+        }`)
   }
   const panelMap = photovoltaicTexture()
   const panelMaterial = new THREE.MeshLambertMaterial({map: panelMap})

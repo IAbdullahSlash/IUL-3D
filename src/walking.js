@@ -8,7 +8,7 @@ import { createWalkGyro } from './walk-gyro.js'
 import { validWalkView } from './walk-viewpoints.js'
 import { createWalkCameraRig, resolveCameraClearance, walkFov } from './walk-camera.js'
 import { createPathFollower } from './walk-navigation.js'
-import { seatHeading, sitPose } from './walk-seats.js'
+import { seatHeading, sitPose, standingExit } from './walk-seats.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
@@ -222,9 +222,11 @@ export function createWalkingView({
     // or vehicle standing there blocks it as much as a wall does.
     const occupied = ([x, z]) => nearbyFigures.some((figure) =>
       Math.hypot(...footprintOffset(figure, x, z)) < figure.radius + walkerRadius)
-    const exit = bench.seat.exits.find(([x, z]) => space.clear(x, position.y, z) && !occupied([x, z])) ?? null
+    // An exit must be walkable ground within a step of where the walker sat; the
+    // walker ends on that ground, whatever its height.
+    const exit = standingExit(bench.seat, position.y, space.supportAt, occupied)
     if (!exit) { onAutoStatus('No room to stand here.'); return }
-    bench = { ...bench, phase: 'standing', t: 0, from: { x: position.x, z: position.z }, exit }
+    bench = { ...bench, phase: 'standing', t: 0, from: { x: position.x, y: position.y, z: position.z }, exit }
     invalidate()
   }
 
@@ -371,8 +373,11 @@ export function createWalkingView({
     /** Sits on `seat` (see walk-seats.js), walking to its approach first if needed. */
     sitOn(seat) {
       if (!position || paused || bench || (cycling && !interior)) return false
+      // Sitting mid-hop would keep the airborne height and leave no exit in reach.
+      if (!position.grounded) return false
       const [ax, az] = seat.approach
       const begin = () => {
+        if (!position.grounded) return
         bench = { seat, phase: 'sitting', t: 0, from: { x: position.x, z: position.z } }
         invalidate()
       }
@@ -380,7 +385,7 @@ export function createWalkingView({
       return this.followPath([[position.x, position.z], [ax, az]], { stopShort: .2, onArrive: begin })
     },
     standUp,
-    /** Turns the view toward a point (a conversation partner); null releases it. */
+    /** Turns the view toward a point (a conversation partner, or a sign with y); null releases it. */
     faceToward(point) {
       faceTarget = point
       invalidate()
@@ -525,23 +530,34 @@ export function createWalkingView({
       if (faceTarget) {
         const k = 1 - Math.exp(-6 * dt)
         heading += angleDelta(Math.atan2(faceTarget.x - position.x, position.z - faceTarget.z), heading) * k
-        pitch += (-.12 - pitch) * k
+        // A person is met at eye level; a sign with a height is looked up (or down) at.
+        const eyeY = bench ? bench.seat.seatHeight - .6 + eyeHeight - .45 : position.y + eyeHeight
+        const level = faceTarget.y === undefined ? -.12 : MathUtils.clamp(Math.atan2(faceTarget.y - eyeY,
+          Math.hypot(faceTarget.x - position.x, faceTarget.z - position.z)), -.3, .45)
+        pitch += (level - pitch) * k
       }
       if (bench) {
         // Sitting and standing blend over 0.45 s; the walker does not collide meanwhile.
         bench.t = Math.min(1, bench.t + dt / .45)
         const { seat } = bench
-        const [tx, tz] = bench.phase === 'standing' ? bench.exit : [seat.x, seat.z]
+        const standing = bench.phase === 'standing'
+        const [tx, tz] = standing ? [bench.exit.x, bench.exit.z] : [seat.x, seat.z]
         const ease = bench.t * bench.t * (3 - 2 * bench.t)
         position.x = bench.from.x + (tx - bench.from.x) * ease
         position.z = bench.from.z + (tz - bench.from.z) * ease
-        if (bench.phase !== 'standing') {
-          heading += angleDelta(seatHeading(seat), heading) * (1 - Math.exp(-8 * dt))
+        if (standing) position.y = bench.from.y + (bench.exit.y - bench.from.y) * ease
+        // A sign being looked at takes the heading while seated (see faceTarget).
+        if (!standing) {
+          if (!faceTarget) heading += angleDelta(seatHeading(seat), heading) * (1 - Math.exp(-8 * dt))
           avatarHeading = seat.facing
         }
         if (bench.t === 1) {
           if (bench.phase === 'sitting') bench.phase = 'seated'
-          else if (bench.phase === 'standing') { lastSafe = { ...position }; bench = null }
+          else if (standing) {
+            Object.assign(position, { y: bench.exit.y, grounded: true, velocity: 0 })
+            lastSafe = { ...position }
+            bench = null
+          }
         }
         motionX = motionZ = 0
         stride.amount = MathUtils.damp(stride.amount, 0, 12, dt)

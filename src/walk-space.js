@@ -126,11 +126,11 @@ export function createWalkSpace(outline, boxes, footprints = []) {
   })
   const near = (x, z) => cells.get(key(x, z)) ?? []
 
-  function floorAt(x, z, ceiling, stepsOnly = false) {
+  function floorAt(x, z, ceiling, stepsOnly = false, radius = footRadius) {
     let height = groundLevel
     for (const solid of near(x, z)) {
       if ((!stepsOnly || solid.surface) && walkSolid(solid) && solid.top > height &&
-        solid.top <= ceiling && hitsSolid(solid, x, z, footRadius)) height = solid.top
+        solid.top <= ceiling && hitsSolid(solid, x, z, radius)) height = solid.top
     }
     return height
   }
@@ -164,6 +164,16 @@ export function createWalkSpace(outline, boxes, footprints = []) {
       }
     }
     return null
+  }
+
+  /**
+   * Walkable support at (x, z) within a step of `referenceY`: the floor there and
+   * room to stand on it, or null. Unlike spawn(), it works at any height.
+   */
+  function supportAt(x, z, referenceY, radius = footRadius) {
+    const y = floorAt(x, z, referenceY + stepHeight, true, radius)
+    if (Math.abs(y - referenceY) > stepHeight || !clear(x, y, z, radius)) return null
+    return { x, y, z }
   }
 
   function restore({ x, y, z }) {
@@ -272,7 +282,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     return true
   }
-  return { spawn, restore, clear, advance, isStepFree, debugNearby }
+  return { spawn, restore, clear, advance, isStepFree, debugNearby, supportAt }
 }
 
 const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])

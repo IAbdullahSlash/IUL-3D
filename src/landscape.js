@@ -5,6 +5,7 @@ import { campusFootprints, campusStreets, inCampus, namedFootprints, siteGroundY
 import { hospitalForecourt, hospitalGarden } from './clinical-layouts.js'
 import { hostelLawn } from './hostel-layouts.js'
 import {randomSequence} from './model-kit.js'
+import { benchPose, showcaseBenches } from './campus-walk-data.js'
 import { boundaryFence, clippedHedges, columnarTree, fanPavers, frontageLine, gazebo, inTrussHall, sportsBoard, ironRailing, lantern, gateShelterFootprint, groundSports, hospitalSideParking, paintedTrunk, parkingBayLine, pavedBands, brickPavers, checkerAvenue, stripedCurbs, tiledShelter, twinLamp } from './site-details.js'
 
 const leafTones=[['#486d48','#6f935d'],['#3f684c','#659068'],['#718652','#93a46b'],['#58785d','#7d9975'],['#5b7a49','#7f9b5a']]
@@ -500,6 +501,7 @@ export function landscape(k,scene,places,paths) {
   }
   hostelPalmLawn(k,rand)
   for(const [gx,gz] of blockEGazebos.spots)gazebo(k,gx,gz,blockEGazebos.yaw)
+  for(const spot of showcaseBenches)bench(k,...benchPose(spot))
   for (const p of places){
     k.transformPlace?.(p)
     if(p.kind==='ground'||p.id==='ground')field(k,p)
