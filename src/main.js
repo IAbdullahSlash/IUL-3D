@@ -7,10 +7,10 @@ import './style.css'
 import { icon } from './icons.js'
 import { buildingProfiles, universityUnits } from './campus-directory.js'
 import { facadeViews } from './campus-signs.js'
-import { places, getRoute, hasStairEntrance, distanceToPaths, router } from './places.js'
+import { places, getRoute, hasStairEntrance, distanceToPaths, router, routingGraph } from './places.js'
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
-import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction } from './walk-guidance.js'
+import { createNavigationSession } from './navigation-session.js'
 import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
@@ -780,8 +780,17 @@ function clearWalkGuidance(restoreMap) {
   scene.setWalkDestination(null)
   scene.setRoute(restoreMap && state.route ? state.route.points : null)
 }
+// A vertex where three or more path edges meet: smaller turns there still get a cue.
+const isJunction = point => {
+  const id = routingGraph.nodeAt(point)
+  return !!id && routingGraph.adjacency.get(id).length >= 3
+}
 function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = state.stairsFree) {
-  walkNav = { to, route, stairsFree, guidance: buildGuidance(route.points), progress: 0, safe }
+  const session = createNavigationSession(route, { placeId: to, name: byId(to).shortName }, {
+    isJunction,
+    canArrive: (point, finish) => stairsFree ? scene.walking.isStepFree(point, finish, true) : scene.walking.canReach(finish),
+  })
+  walkNav = { to, route, stairsFree, session, safe, arrived: false }
   setWalkDestination(`To ${byId(to).shortName}`)
   $('#walk-guidance-panel').hidden = false
   $('#walk-recover').hidden = false
@@ -859,56 +868,38 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded)
   if (!walkNav) return
   $('#walk-guidance-panel').hidden = false
-  const nav = walkNav, point = [pose.x, pose.z]
+  const nav = walkNav
   if (nav.arrived) return
-  const location = locateOnRoute(nav.guidance, point, nav.progress)
-  if (location.gap <= 4) {
-    nav.progress = location.station
-    if (pose.grounded && location.gap <= 2.3) nav.safe = pose
+  const view = nav.session.update(pose, time, { plan: () => currentPositionRoute(nav.to, pose, nav.stairsFree) })
+  if (view.onRoute && pose.grounded && (view.gap ?? 0) <= 2.3) nav.safe = pose
+  if (view.rerouted) {
+    // The session kept the old route until this one succeeded; show the new one.
+    nav.route = view.route
+    nav.renderedProgress = 0
+    scene.setRoute(view.route.points.length > 1 ? view.route.points : null)
+    showWalkMessage('Route updated from your position.')
   }
-  if (location.gap > 7) {
-    nav.offSince ??= time
-    if (time - nav.offSince > 900 && time >= (nav.retryAt ?? 0)) {
-      const route = currentPositionRoute(nav.to, pose, nav.stairsFree)
-      if (route) {
-        installWalkGuidance(route, nav.to, nav.safe, nav.stairsFree)
-        showWalkMessage('Route updated from your position.')
-        return
-      }
-      nav.retryAt = time + 1800
-    }
-  } else nav.offSince = null
-
-  const { remaining, arrived, turn } = guidanceCue(nav.guidance, location, point)
-  if (arrived && location.gap <= 4 && (nav.stairsFree
-    ? scene.walking.isStepFree(point, nav.guidance.finish, true)
-    : scene.walking.canReach(nav.guidance.finish))) {
+  if (view.state === 'arrived' && !nav.arrived) {
     nav.arrived = true
     // An automatic walk along this route ends where guidance announces arrival.
     if (nav.autoWalk && scene.walking.autoWalking) scene.walking.stopAutoWalk()
   }
-  const untilTurn = turn ? Math.max(0, turn.station - location.station) : 0
   const name = byId(nav.to).shortName
   const complete = nav.arrived && activeTour?.index === firstDayTour.length - 1
   const reached = `You’ve reached ${nav.to === 'library' ? 'the ' : ''}${name}`
-  const nextTurn = turn && turnInstruction(turn, location.station, places)
-  if (nav.arrived || Math.abs(nav.progress - (nav.renderedProgress ?? 0)) >= .15) {
-    nav.renderedProgress = nav.progress
-    scene.setWalkRouteProgress(nav.progress, nav.arrived)
+  if (nav.arrived || Math.abs(view.progress - (nav.renderedProgress ?? 0)) >= .15) {
+    nav.renderedProgress = view.progress
+    scene.setWalkRouteProgress(view.progress, nav.arrived)
   }
-  const cue = nav.arrived ? (complete ? 'Tour complete' : reached)
-    : location.gap > 7 ? 'Return to the route'
-    : nextTurn || `Continue to ${name}`
-  const announcement = nav.arrived ? cue : turn && untilTurn < 12 && location.gap <= 7 ? turnInstruction(turn, turn.station, places) : null
-  if (announcement && announcement !== nav.announcement) $('#announcer').textContent = announcement
-  nav.announcement = announcement
+  const cue = nav.arrived ? (complete ? 'Tour complete' : reached) : view.instruction
+  if (view.announce && !view.rerouted) $('#announcer').textContent = nav.arrived ? cue : view.announce
   $('#walk-instruction').textContent = cue
   $('#walk-remaining').textContent = nav.arrived
     ? (complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : '')
-    : `${Math.max(1, Math.round(remaining))} m remaining${nav.stairsFree ? ' · Stairs-free' : ''}${activeTour ? ` · Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''}`
+    : `${Math.max(1, Math.round(view.remaining))} m remaining${nav.stairsFree ? ' · Stairs-free' : ''}${activeTour ? ` · Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''}`
   $('#walk-arrival-details').hidden = !nav.arrived
   $('#walk-next-stop').hidden = !nav.arrived || !activeTour || complete
-  const arrow = !nav.arrived && location.gap <= 7 && untilTurn < 26 ? turn : null
+  const arrow = nav.arrived ? null : view.maneuver
   if (arrow !== nav.arrow) {
     nav.arrow = arrow
     scene.setWalkTurn(arrow)

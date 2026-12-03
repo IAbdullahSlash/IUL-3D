@@ -33,6 +33,14 @@ Checkup on 2026-12-04 by Claude and Codex (`gpt-6-astra`, read-only review). Fin
   - Unresolved: Hall 4 ↔ the South Complex.
   - CI now checks graph validity. It also checks every pair's detour: anything over 2.5× the straight line and over 60 m must be fixed or appear in `approvedDetours` in `test/routing-service.test.js` with a reason.
 
+- **Phase 4 (done):** `src/navigation-session.js` runs walk-mode navigation as a state machine: navigating, off-route, re-routing, arrived, suspended indoors, cancelled.
+  - **Matching:** it scores the projected station near the last match, with a plausible-speed window. Stepping back is allowed, and a global match recovers after leaving the route. Collinear vertices are merged, so splitting a straight run changes nothing.
+  - **Corridor:** you are on the route within 4.5 m of it. You count as off it beyond 6 m for 0.9 s.
+  - **Cues:** bends are summed over nearby vertices and junction turns from 20°. Cues go continue → prepare (30 m) → turn now (9 m) and name the path you turn onto. A cue stays until you are 2.5 m past the corner.
+  - **Re-routing:** it keeps the current route until a new one succeeds, backs off after failures (1.8 s up to 8 s) and waits 3 s after a success.
+  - **Arrival:** it uses the shared arrival rule plus a reachability check.
+  - `walk-guidance.js` now holds only `walkedFraction`.
+
 ## What already works
 
 - The path graph is connected: `getRoute` returns a route for all 756 ordered place pairs, and Dijkstra matches an independent Floyd–Warshall check.

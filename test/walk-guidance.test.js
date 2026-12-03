@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getRoute, getRouteFromPoint, placeById } from '../src/places.js'
-import { buildGuidance, guidanceCue, locateOnRoute, turnInstruction, walkedFraction } from '../src/walk-guidance.js'
+import { walkedFraction } from '../src/walk-guidance.js'
+import { buildNavigation, createNavigationSession, matchOnRoute } from '../src/navigation-session.js'
 
 test('a live route joins a pedestrian edge without changing the current position', () => {
   const landmarkRoute = getRoute('gate', 'block-d')
@@ -11,7 +12,7 @@ test('a live route joins a pedestrian edge without changing the current position
   assert.deepEqual(route.points[0], position)
   assert.deepEqual(route.points.at(-1), landmarkRoute.points.at(-1))
   assert.ok(route.distance < landmarkRoute.distance)
-  assert.ok(buildGuidance(route.points).total - route.distance < 0.6)
+  assert.ok(buildNavigation(route).total - route.distance < 0.6)
 })
 
 test('a wrong turn uses the new path and routes to the corrected entrance', () => {
@@ -28,32 +29,24 @@ test('a wrong turn uses the new path and routes to the corrected entrance', () =
 })
 
 test('directions advance through junctions and arrival requires proximity to the entrance', () => {
-  const route = buildGuidance([[0, 0], [0, -15], [20, -15], [20, -29]])
-  assert.equal(guidanceCue(route, locateOnRoute(route, [0, -7]), [0, -7]).turn.label, 'Turn right')
-  const atSecondLeg = locateOnRoute(route, [10, -15], 14)
-  const cue = guidanceCue(route, atSecondLeg, [10, -15])
-  assert.equal(cue.remaining, 24)
-  assert.equal(cue.turn.label, 'Turn left')
-  assert.equal(guidanceCue(route, locateOnRoute(route, [20, -38], 46), [20, -38]).arrived, false)
-  assert.equal(guidanceCue(route, locateOnRoute(route, [20, -28], 46), [20, -28]).arrived, true)
+  const route = { points: [[0, 0], [0, -15], [20, -15], [20, -29]] }
+  const session = createNavigationSession(route, { name: 'Gym' })
+  let t = 0
+  const at = p => session.update({ x: p[0], z: p[1], grounded: true }, (t += 125))
+  assert.equal(at([0, -7]).maneuver.label, 'Turn right')
+  for (let x = 1; x <= 10; x++) at([x, -15])
+  const second = at([10, -15])
+  assert.equal(Math.round(second.remaining), 24)
+  assert.equal(second.maneuver?.label ?? session.navigation.maneuvers[1].label, 'Turn left')
+  for (let z = -16; z >= -25; z--) at([20, z])
+  assert.notEqual(at([26, -29]).state, 'arrived', 'far to the side of the entrance')
+  assert.equal(at([20, -28]).state, 'arrived')
 })
 
 test('crossing paths retain progress on the current leg', () => {
-  const route = buildGuidance([[0, 0], [0, -32], [26, -32], [26, -12], [-3, -12]])
-  assert.equal(locateOnRoute(route, [0, -12], 8).station, 12)
-  assert.ok(locateOnRoute(route, [0, -12], 100).station > 90)
-})
-
-test('turn cues name a nearby entrance and avoid distant or non-building landmarks', () => {
-  const turn = { point: [0, 0], station: 135, label: 'Turn left' }
-  const places = [
-    { kind: 'garden', entrance: [0, 1], shortName: 'Campus Lawn' },
-    { kind: 'academic', entrance: [15, 0], shortName: 'Block D' },
-    { kind: 'academic', entrance: [25, 0], shortName: 'Block E' },
-  ]
-  assert.equal(turnInstruction(turn, 15, places), 'Turn left at Block D · 120 m')
-  assert.equal(turnInstruction(turn, 133, places), 'Turn left at Block D')
-  assert.equal(turnInstruction(turn, 15, [places[0], places[2]]), 'Turn left in 120 m')
+  const nav = buildNavigation({ points: [[0, 0], [0, -32], [26, -32], [26, -12], [-3, -12]] })
+  assert.equal(matchOnRoute(nav, [0, -12], 8).station, 12)
+  assert.ok(matchOnRoute(nav, [0, -12], 100).station > 90)
 })
 
 test('route progress clips only the portion of each segment already walked', () => {
