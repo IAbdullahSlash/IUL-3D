@@ -1,0 +1,80 @@
+import { getRouteFromPoint, getRouteToPoint } from './places.js'
+
+// Route following for Walk mode. Plans come from the campus path graph in
+// places.js (not a navmesh); the follower steers along them, looking a little
+// ahead on straight runs, shortening its look-ahead before corners, slowing for
+// sharp turns and for the final approach, and stopping short of people.
+
+/**
+ * A path from the walker to a place's entrance ({ placeId }) or to any walkable
+ * point ({ point: [x, z] }). `canReach(target, from)` validates connectors with
+ * the walker's own collision rules.
+ */
+export function planWalkPath(origin, destination, canReach, options) {
+  if (destination.placeId) return getRouteFromPoint(origin, destination.placeId, canReach, undefined, options)
+  return getRouteToPoint(origin, destination.point, canReach, undefined, options)
+}
+
+/** A point `distance` short of `target` on the walker's side, snapped to clear ground. */
+export function findApproachPoint(target, from, snap, distance = 2) {
+  const dx = from[0] - target[0], dz = from[1] - target[1], length = Math.hypot(dx, dz)
+  const tries = length > 1e-6 ? [[dx / length, dz / length]] : []
+  for (const angle of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) tries.push([Math.cos(angle), Math.sin(angle)])
+  for (const [ux, uz] of tries) {
+    const spot = snap([target[0] + ux * distance, target[1] + uz * distance])
+    if (spot && Math.hypot(spot.x - target[0], spot.z - target[1]) < distance + 1) return spot
+  }
+  return null
+}
+
+const lookAhead = 1.6, cornerSlack = .3, arrival = 2.5
+
+export function createPathFollower(points, { stopShort = .35 } = {}) {
+  let index = 1, done = points.length < 2
+  const end = points.at(-1)
+  // Distance along the route to the start of each segment.
+  const starts = [0]
+  for (let i = 1; i < points.length; i++) starts.push(starts[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+  return {
+    get done() { return done },
+    get points() { return points },
+    /**
+     * Where to steer from `position` ({ x, z }): an aim point, a speed factor (0–1),
+     * the distance still to walk and the progress made along the route (metres).
+     * Marks itself done within `stopShort` of the end.
+     */
+    step(position) {
+      const remainingToEnd = Math.hypot(end[0] - position.x, end[1] - position.z)
+      if (done || remainingToEnd <= stopShort) {
+        done = true
+        return { x: position.x, z: position.z, speed: 0, remaining: 0, progress: starts.at(-1) }
+      }
+      // Advance past corners the walker has reached or passed.
+      while (index < points.length - 1) {
+        const [ax, az] = points[index - 1], [bx, bz] = points[index]
+        const sx = bx - ax, sz = bz - az, length = Math.hypot(sx, sz) || 1
+        const along = ((position.x - ax) * sx + (position.z - az) * sz) / length
+        if (along < length - .6) break
+        index++
+      }
+      const [ax, az] = points[index - 1], [bx, bz] = points[index]
+      const sx = bx - ax, sz = bz - az, length = Math.hypot(sx, sz) || 1
+      const t = Math.max(0, Math.min(1, ((position.x - ax) * sx + (position.z - az) * sz) / (length * length)))
+      const toCorner = length * (1 - t)
+      // Look ahead along the segment, but never past the corner by more than a little.
+      const reach = Math.min(lookAhead, toCorner + (index < points.length - 1 ? cornerSlack : 0))
+      const aimT = Math.min(1, t + reach / length)
+      const aim = { x: ax + sx * aimT, z: az + sz * aimT }
+      let speed = 1
+      if (index < points.length - 1 && toCorner < 3) {
+        const [cx, cz] = points[index + 1]
+        const nx = cx - bx, nz = cz - bz, next = Math.hypot(nx, nz) || 1
+        const cos = (sx * nx + sz * nz) / (length * next)
+        speed = Math.min(speed, .55 + .45 * Math.max(0, cos))
+      }
+      const remaining = remainingToEnd - stopShort
+      if (remaining < arrival) speed = Math.min(speed, Math.max(.3, remaining / arrival))
+      return { ...aim, speed, remaining, progress: starts[index - 1] + length * t }
+    },
+  }
+}

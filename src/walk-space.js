@@ -83,6 +83,12 @@ function contactNormal(solid, x, z) {
   return length > 0 ? [nx / length, nz / length] : null
 }
 
+// Collision follows each mesh's walk flag, not its render visibility, so render
+// culling or detail reduction can never make a building passable. Turning a map
+// layer off clears the flag deliberately (see setWalkSolid).
+export const walkSolid = solid => solid.mesh?.userData.walkSolid !== false
+export function setWalkSolid(mesh, enabled) { mesh.userData.walkSolid = enabled }
+
 // Only geometry near the walker is queried every frame. The margin covers
 // the avatar and camera radii even when they straddle a cell boundary.
 export function createWalkSpace(outline, boxes, footprints = []) {
@@ -120,11 +126,11 @@ export function createWalkSpace(outline, boxes, footprints = []) {
   })
   const near = (x, z) => cells.get(key(x, z)) ?? []
 
-  function floorAt(x, z, ceiling, stepsOnly = false) {
+  function floorAt(x, z, ceiling, stepsOnly = false, radius = footRadius) {
     let height = groundLevel
     for (const solid of near(x, z)) {
-      if ((!stepsOnly || solid.surface) && solid.mesh?.visible !== false && solid.top > height &&
-        solid.top <= ceiling && hitsSolid(solid, x, z, footRadius)) height = solid.top
+      if ((!stepsOnly || solid.surface) && walkSolid(solid) && solid.top > height &&
+        solid.top <= ceiling && hitsSolid(solid, x, z, radius)) height = solid.top
     }
     return height
   }
@@ -133,7 +139,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     const edge = boundary.find(edge => (x - edge.x) * edge.nx + (z - edge.z) * edge.nz < radius)
     if (edge) return edge
     for (const solid of near(x, z)) {
-      if (solid.mesh?.visible === false || solid.top <= y + epsilon || solid.base >= y + height) continue
+      if (!walkSolid(solid) || solid.top <= y + epsilon || solid.base >= y + height) continue
       if (hitsSolid(solid, x, z, radius)) return solid
     }
   }
@@ -160,6 +166,16 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     return null
   }
 
+  /**
+   * Walkable support at (x, z) within a step of `referenceY`: the floor there and
+   * room to stand on it, or null. Unlike spawn(), it works at any height.
+   */
+  function supportAt(x, z, referenceY, radius = footRadius) {
+    const y = floorAt(x, z, referenceY + stepHeight, true, radius)
+    if (Math.abs(y - referenceY) > stepHeight || !clear(x, y, z, radius)) return null
+    return { x, y, z }
+  }
+
   function restore({ x, y, z }) {
     if (![x, y, z].every(Number.isFinite) || !clear(x, y, z)) return null
     return { x, y, z, grounded: Math.abs(floorAt(x, z, y + epsilon) - y) <= epsilon, velocity: 0 }
@@ -169,16 +185,16 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     const solids = new Set()
     for (const dx of [-5, 0, 5]) for (const dz of [-5, 0, 5])
       for (const solid of near(pose.x + dx, pose.z + dz))
-        if (solid.mesh?.visible !== false && solid.top > pose.y - .32 && solid.base < pose.y + 2.8) solids.add(solid)
+        if (walkSolid(solid) && solid.top > pose.y - .32 && solid.base < pose.y + 2.8) solids.add(solid)
     return [...solids].sort((a, b) =>
       Math.hypot((a.x ?? pose.x) - pose.x, (a.z ?? pose.z) - pose.z) -
       Math.hypot((b.x ?? pose.x) - pose.x, (b.z ?? pose.z) - pose.z)).slice(0, 125)
   }
 
-  function actorContact(actors, from, x, y, z) {
+  function actorContact(actors, from, x, y, z, radius) {
     for (const solid of actors) {
       if (solid.top <= y + epsilon || solid.base >= y + bodyHeight) continue
-      const threshold = solid.radius + footRadius
+      const threshold = solid.radius + radius
       const distance = Math.hypot(...footprintOffset(solid, x, z))
       if (distance >= threshold) continue
       // A spawn or tight encounter may overlap briefly. Always allow separation.
@@ -188,13 +204,13 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
   }
 
-  function slide(position, dx, dz, actors, onContact) {
+  function slide(position, dx, dz, actors, onContact, radius) {
     const reach = position.y + (position.grounded ? stepHeight : epsilon)
     const contacts = []
     for (let i = 0; i < 4 && Math.hypot(dx, dz) > 1e-6; i++) {
       const { x, y, z } = position
       const targetY = Math.max(y, floorAt(x + dx, z + dz, reach, true))
-      let hit = obstructionAt(x + dx, targetY, z + dz, footRadius, bodyHeight) || actorContact(actors, position, x + dx, targetY, z + dz)
+      let hit = obstructionAt(x + dx, targetY, z + dz, radius, bodyHeight) || actorContact(actors, position, x + dx, targetY, z + dz, radius)
       if (!hit) {
         position.x += dx
         position.z += dz
@@ -207,7 +223,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
       for (let j = 0; j < 8; j++) {
         const t = (safe + blocked) / 2, px = x + dx * t, pz = z + dz * t
         const py = Math.max(y, floorAt(px, pz, reach, true))
-        const contact = obstructionAt(px, py, pz, footRadius, bodyHeight) || actorContact(actors, position, px, py, pz)
+        const contact = obstructionAt(px, py, pz, radius, bodyHeight) || actorContact(actors, position, px, py, pz, radius)
         if (contact) {
           blocked = t
           hit = contact
@@ -229,18 +245,22 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
   }
 
-  function advance(position, dx, dz, dt, hop, actors = [], onContact) {
+  // `radius` is the mover's body radius: walkers use footRadius and a bicycle a
+  // little more. A wider body that already overlaps something (just after mounting
+  // beside a wall) moves with the walking radius until it is clear again.
+  function advance(position, dx, dz, dt, hop, actors = [], onContact, radius = footRadius) {
     if (hop && position.grounded) {
       position.velocity = 4
       position.grounded = false
     }
-    if (dx || dz) slide(position, dx, dz, actors, onContact)
+    const body = radius > footRadius && obstructionAt(position.x, position.y, position.z, radius, bodyHeight) ? footRadius : radius
+    if (dx || dz) slide(position, dx, dz, actors, onContact, body)
 
     const floor = floorAt(position.x, position.z, position.y + epsilon)
     if (!position.grounded || position.y > floor + epsilon) {
       position.velocity -= dt * 15
       const y = Math.max(floor, position.y + position.velocity * dt)
-      const hit = obstructionAt(position.x, y, position.z, footRadius, bodyHeight)
+      const hit = obstructionAt(position.x, y, position.z, body, bodyHeight)
       if (hit) {
         onContact?.(hit)
         position.velocity = Math.min(0, position.velocity)
@@ -262,7 +282,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     return true
   }
-  return { spawn, restore, clear, advance, isStepFree, debugNearby }
+  return { spawn, restore, clear, advance, isStepFree, debugNearby, supportAt }
 }
 
 const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])

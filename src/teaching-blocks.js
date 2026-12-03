@@ -33,19 +33,59 @@ function roofRoom(b, w, d, y, { height = 2.65, cap = false, walls = white } = {}
   }
 }
 
+// Block A houses the Scholarship Cell (on-site photograph, December 2026,
+// references/onsite/photos/04): three storeys of white piers framing blue
+// pointed-arch bays, each with a barred window low in the arch, blue lines along
+// the slab edges and the parapet, and a navy SCHOLARSHIP CELL board above the
+// ground-floor door on the court side facing the Administration Block (+x).
+export const blockAFacade = { floors: 3, floor: 3.6, plinth: 0.3, bay: 3.1, door: { lz: -12, width: 2.4 } }
+const archBlue = '#3d8fd6'
+const lineBlue = '#2f7fcf'
+
 export function buildBlockA(b, { w, d, h }) {
-  // Block A's west wing has a continuous two-storey façade.
-  b.box(0, 0.14, 0, w + 0.3, 0.23, d + 0.45, '#bcb9af')
-  b.box(0, (h + 0.22) / 2, 0, w, h - 0.22, d, plaster)
-  const floor = (h - 0.28) / 2
-  for (const [side, span] of edges(b, w, d)) {
-    for (let level = 0; level < 2; level++)
-      windowsAcross(side, span - 2, 0.3 + (level + 0.55) * floor, 1.62, 4.16)
-    side.box(0, floor + 0.24, 0.155, span, 0.19, 0.16, '#c9c5b7')
+  const { floors, floor, plinth, bay: pitch, door } = blockAFacade
+  b.box(0, plinth / 2, 0, w + 0.5, plinth, d + 0.6, '#bcb9af')
+  b.box(0, (h + plinth) / 2, 0, w, h - plinth, d, white)
+  for (const [side, span, index] of edges(b, w, d).map((e, i) => [...e, i])) {
+    const bays = Math.max(1, Math.round((span - 1.2) / pitch)), step = (span - 1.2) / bays
+    for (let level = 0; level < floors; level++) {
+      const y0 = plinth + level * floor
+      for (let i = 0; i < bays; i++) {
+        const x = -span / 2 + 0.6 + (i + 0.5) * step
+        // The +x elevation is index 1; its frame x runs opposite to building z.
+        const isDoor = index === 1 && level === 0 && Math.abs(-x - door.lz) < step / 2
+        const yc = y0 + floor * 0.48, ah = floor * 0.8, aw = step * 0.74
+        if (isDoor) {
+          side.box(x, y0 + 1.4, 0.04, door.width, 2.8, 0.06, '#2c3a40')
+          side.part('pointedOpening', x, yc, 0.12, aw, ah, 0.14, white)
+          side.box(x, y0 + 2.95, 0.07, door.width, 0.5, 0.05, archBlue)
+          for (let s = 0; s < 2; s++) side.box(x, plinth - 0.08 - s * 0.11, 0.55 + s * 0.4, door.width + 0.8, 0.12, 0.42 + s * 0.4, '#b9b5aa')
+          continue
+        }
+        side.box(x, yc, 0.04, aw * 0.84, ah * 0.94, 0.05, archBlue)
+        side.part('pointedOpening', x, yc, 0.12, aw, ah, 0.14, white)
+        // Barred window in the lower half of the arch.
+        const gw = aw * 0.62, gh = ah * 0.44, gy = y0 + floor * 0.36
+        side.box(x, gy, 0.08, gw, gh, 0.04, galleryGlass)
+        for (let c = 0; c <= 4; c++) side.box(x + (c / 4 - 0.5) * gw, gy, 0.11, 0.045, gh, 0.04, '#e9ecea')
+        for (const t of [-0.5, 0, 0.5]) side.box(x, gy + t * gh, 0.11, gw, 0.045, 0.04, '#e9ecea')
+        // Pier between bays.
+        side.box(x - step / 2, y0 + floor / 2, 0.1, 0.32, floor, 0.2, white)
+      }
+      side.box(span / 2 - 0.3, y0 + floor / 2, 0.1, 0.32, floor, 0.2, white)
+      if (level) {
+        // Slab edge with its blue line.
+        side.box(0, y0 - 0.02, 0.28, span + 0.3, 0.26, 0.56, '#f3f2ec')
+        side.box(0, y0 - 0.02, 0.57, span + 0.3, 0.1, 0.03, lineBlue)
+      }
+    }
+    side.box(0, h - 0.5, 0.22, span + 0.3, 0.12, 0.44, '#f3f2ec')
+    side.box(0, h - 0.5, 0.45, span + 0.3, 0.09, 0.03, lineBlue)
   }
   roofSlab(b, w + 0.14, d, h)
   for (const [side, span] of edges(b, w, d)) roofEdge(side, span, h, 0.62)
   roofRoom(b.at(3.25, 18), 4.45, 5.4, h, { height: 1.94 })
+  waterTank(b.at(-3, 14), h)
 }
 
 // Recessed glazing and extended slab edges, with either flat or panelled rails.

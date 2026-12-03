@@ -54,8 +54,14 @@ export async function exportCampusModel(world, { sourceHash } = {}) {
     return materials.get(source)
   }
   const batches = []
+  // Walk-only objects (characters, NPCs, shadows, overlays) mark their root;
+  // anything beneath such a root, at any depth, stays out of the model.
+  const excluded = (obj) => {
+    for (let node = obj; node; node = node.parent) if (node.userData.excludeFromExport) return true
+    return false
+  }
   world.traverse((obj) => {
-    if (!obj.isMesh || obj.parent.userData.excludeFromExport) return
+    if (!obj.isMesh || excluded(obj)) return
     const material = portableMaterial(obj.material)
     if (!obj.isInstancedMesh) {
       const mesh = new THREE.Mesh(obj.geometry, material)

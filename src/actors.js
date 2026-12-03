@@ -5,6 +5,7 @@ import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
 import { frontageLine, parkingBayLine } from './site-details.js';
 import { actorFootprint, steerPastWalker } from './walk-traffic.js';
 import { busBay } from './campus-amenities.js';
+import { adminCourtSlots, gateOneParkingSlots } from './onsite-spots.js';
 
 const GROUND = 0.24;
 // Walk-mode footprints: a radius plus the straight half-length along the heading.
@@ -26,7 +27,7 @@ function transform(x, y, z, w, h, d) {
 }
 
 // Every figure shares these instanced meshes, including figures with different clothes and poses.
-function batchActors(scene, actors) {
+export function batchActors(scene, actors) {
   const group = new THREE.Group();
   const geometry = {
     box: new THREE.BoxGeometry(1, 1, 1),
@@ -35,8 +36,15 @@ function batchActors(scene, actors) {
   };
   const surface = new THREE.MeshStandardMaterial({ roughness: 0.87, metalness: 0.03 });
   const counts = { box: 0, round: 0, wheel: 0 };
-  for (const actor of actors) {
+  // Moving figures take the low instance indices so later updates upload only
+  // that range; parked figures follow and are written once.
+  for (const actor of [...actors.filter(a => !a.parked), ...actors.filter(a => a.parked)]) {
     for (const part of actor.parts) part.index = counts[part.shape]++;
+  }
+  const movingEnd = { box: 0, round: 0, wheel: 0 };
+  for (const actor of actors) {
+    if (actor.parked) continue;
+    for (const part of actor.parts) movingEnd[part.shape] = Math.max(movingEnd[part.shape], part.index + 1);
   }
   const batches = {};
   for (const shape of Object.keys(counts)) {
@@ -66,6 +74,7 @@ function batchActors(scene, actors) {
   const base = new THREE.Matrix4();
   const joint = new THREE.Matrix4();
   const world = new THREE.Matrix4();
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   let initial = true, count = actors.length;
   return {
     get count() { return count; },
@@ -82,11 +91,18 @@ function batchActors(scene, actors) {
         const actor = actors[i];
         if (actor.parked && !initial) continue;
         place(actor);
+        // A figure drawn by an animated character instead collapses to nothing.
+        if (actor.hidden) {
+          for (const part of actor.parts) batches[part.shape].setMatrixAt(part.index, hidden);
+          continue;
+        }
         base.makeRotationY(actor.yaw);
-        base.setPosition(actor.x, (actor.y ?? GROUND) + actor.bob, actor.z);
+        // `sit` (0–1) lowers the hips 0.22 m onto a 0.6 m seat and raises the legs.
+        const sit = actor.sit ?? 0;
+        base.setPosition(actor.x, (actor.y ?? GROUND) + actor.bob - sit * .22, actor.z);
         for (const part of actor.parts) {
           if (part.limb) {
-            const angle = actor.swing * part.limb.sign;
+            const angle = actor.swing * part.limb.sign - sit * (part.limb.y < 1 ? 1.35 : .35);
             joint.makeRotationX(angle);
             joint.setPosition(part.limb.x, part.limb.y, part.limb.z);
             world.multiplyMatrices(base, joint).multiply(part.matrix);
@@ -96,7 +112,15 @@ function batchActors(scene, actors) {
           batches[part.shape].setMatrixAt(part.index, world);
         }
       }
-      for (const batch of Object.values(batches)) batch.instanceMatrix.needsUpdate = true;
+      for (const [shape, batch] of Object.entries(batches)) {
+        const matrices = batch.instanceMatrix;
+        matrices.clearUpdateRanges();
+        if (!initial) {
+          if (!movingEnd[shape]) continue;
+          matrices.addUpdateRange(0, movingEnd[shape] * 16);
+        }
+        matrices.needsUpdate = true;
+      }
       initial = false;
     },
     dispose() {
@@ -112,7 +136,7 @@ function addPart(parts, shape, color, x, y, z, w, h, d, limb) {
   parts.push({ shape, color, matrix: transform(x, y, z, w, h, d), limb });
 }
 
-function student(index) {
+export function student(index) {
   const parts = [];
   const shirt = BROAD_COLORS[index % BROAD_COLORS.length];
   const skin = SKIN[index % SKIN.length];
@@ -139,8 +163,11 @@ function student(index) {
 }
 
 export function createWalkAvatar(scene) {
-  const player = { parts: student(6), locate() {} };
-  const rider = { parts: motorbike(1, true), locate() {} };
+  // Both figures carry a full pose from the start; batchActors reads x, z, yaw,
+  // swing and bob for every update.
+  const pose = () => ({ x: 0, z: 0, yaw: 0, swing: 0, bob: 0, sit: 0, locate() {} });
+  const player = { ...pose(), parts: student(6) };
+  const rider = { ...pose(), parts: motorbike(1, true) };
   const avatar = batchActors(scene, [player]);
   const bike = batchActors(scene, [rider]);
   for (const actor of [avatar, bike]) {
@@ -148,24 +175,41 @@ export function createWalkAvatar(scene) {
     actor.group.userData.excludeFromExport = true;
     actor.group.visible = false;
   }
+  // An animated character (walk-character.js) can stand in for the walking figure.
+  let character = null, last = null;
   return {
-    update(position, yaw, stride, visible, cycling = false) {
-      avatar.group.visible = visible && !cycling;
+    useCharacter(next) {
+      character = next;
+      last = null;
+    },
+    update(position, yaw, stride, visible, cycling = false, sit = 0) {
+      const animated = character && !cycling;
+      avatar.group.visible = visible && !cycling && !animated;
       bike.group.visible = visible && cycling;
-      if (!visible) return;
+      if (character) character.group.visible = visible && animated;
+      if (!visible) { last = null; return; }
+      if (animated) {
+        const now = performance.now();
+        const dt = last ? Math.min(.1, (now - last.time) / 1000) : 0;
+        const speed = last && dt > 0 ? Math.hypot(position.x - last.x, position.z - last.z) / dt : 0;
+        last = { x: position.x, z: position.z, time: now };
+        character.setPose(position, yaw);
+        character.update(dt, { speed, sprinting: stride.amount > .5, sit });
+        return;
+      }
       if (cycling) {
         Object.assign(rider, position, { yaw });
         bike.update(0);
         return;
       }
       Object.assign(player, position, {
-        yaw,
+        yaw, sit,
         swing: Math.sin(stride.phase) * stride.amount,
         bob: (1 - Math.cos(stride.phase * 2)) * stride.amount * 0.035,
       });
       avatar.update(0);
     },
-    dispose() { avatar.dispose(); bike.dispose(); },
+    dispose() { avatar.dispose(); bike.dispose(); character?.dispose(); },
   };
 }
 
@@ -419,6 +463,18 @@ export function createActors(scene, { paths, places }) {
       if (i % 6 !== 4) parkAtBuilding(hospital, [x, z], yaw, vehicle('car', i + 5), CAR_SIZE);
     });
   }
+  // On-site photographs (December 2026): cars and a motorbike row in the Gate 1
+  // parking, and cars along both sides of the Administration court.
+  {
+    const { cars, bikes } = gateOneParkingSlots();
+    cars.forEach(({ position: [x, z], yaw }, i) =>
+      vehicles.push(Object.assign(stopped(vehicle('car', i + 7), x, z, yaw), CAR_SIZE)));
+    bikes.forEach(({ position: [x, z], yaw }, i) =>
+      vehicles.push(Object.assign(stopped(motorbike(i + 3), x, z, yaw), { radius: .33, halfLength: .75 })));
+    const admin = places.find(place => place.id === 'admin-block');
+    if (admin) adminCourtSlots(admin).forEach(({ position: [x, z], yaw }, i) =>
+      vehicles.push(Object.assign(stopped(vehicle('car', i + 11), x, z, yaw), CAR_SIZE)));
+  }
   // Yellow university buses wait beside Gate 3 (see campus-amenities.js).
   busBay.slots.forEach(({ position: [x, z], yaw }, i) =>
     vehicles.push(Object.assign(stopped(vehicle('bus', i), x, z, yaw), BUS_SIZE)));
@@ -483,6 +539,21 @@ export function createActors(scene, { paths, places }) {
   return {
     buildingMeshes: traffic.group.children.filter(mesh => mesh.userData.owners),
     setStudentPopulation(fraction) { students.setPopulation(fraction); },
+    /** Drawn figures with a walk footprint within `range` of `pose`, for contact shadows. */
+    figures(pose, range = 28) {
+      const list = [];
+      const add = (actor) => {
+        if (Math.abs(actor.x - pose.x) > range || Math.abs(actor.z - pose.z) > range) return;
+        list.push({ x: actor.x, y: actor.y ?? GROUND, z: actor.z, radius: actor.radius, halfLength: actor.halfLength ?? 0, yaw: actor.yaw });
+      };
+      if (students.group.visible) for (let i = 0; i < students.count; i++) add(studentOrder[i]);
+      if (traffic.group.visible) for (const actor of collidableVehicles) add(actor);
+      return list;
+    },
+    /** Figures currently drawn, for frame metrics. */
+    get drawnCount() {
+      return (students.group.visible ? students.count : 0) + (traffic.group.visible ? traffic.count : 0);
+    },
     obstaclesNear(pose) {
       if (!pose) return [];
       return [

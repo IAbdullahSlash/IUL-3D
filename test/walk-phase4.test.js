@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Scene } from 'three'
+import { siteOutline } from '../src/campus-site.js'
+import { assembleCampus } from '../src/campus-model.js'
+import { modelParts } from '../src/model-kit.js'
+import { getRoute, getRouteToPoint, placeById } from '../src/places.js'
+import { walkSpaceFromScene } from '../src/walk-space.js'
+import { createPathFollower, findApproachPoint, planWalkPath } from '../src/walk-navigation.js'
+import { seatFromAnchor, seatHeading, seatsNear, sitPose } from '../src/walk-seats.js'
+import { createWalkSession } from '../src/walk-session.js'
+
+const scene = new Scene()
+const parts = modelParts()
+const grounds = assembleCampus(parts, scene)
+const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) => ({
+  userData: { layer, shape }, count: instances.length,
+  getMatrixAt(index, out) { out.copy(instances[index][0]) },
+}))
+const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
+grounds.dispose()
+
+// The walker's reachability test, as in walking.js canReach.
+function canReach([x, z], from) {
+  const ground = space.spawn([x, z], 0)
+  const sample = from ? space.spawn(from, 0) : null
+  if (!ground || !sample) return false
+  const steps = Math.ceil(Math.hypot(x - sample.x, z - sample.z) / .12)
+  for (let i = 0; i < steps; i++) {
+    const remaining = steps - i
+    space.advance(sample, (x - sample.x) / remaining, (z - sample.z) / remaining, .05, false)
+  }
+  return Math.hypot(x - sample.x, z - sample.z) < .13 && Math.abs(sample.y - ground.y) <= .5
+}
+
+// Drives a walker with the follower at walking pace, as walking.js does.
+function walk(points, stopShort = .35) {
+  const follower = createPathFollower(points, { stopShort })
+  const walker = space.spawn(points[0], 1)
+  for (let frame = 0; frame < 60 * 600 && !follower.done; frame++) {
+    const steer = follower.step(walker)
+    if (follower.done) break
+    const dx = steer.x - walker.x, dz = steer.z - walker.z, gap = Math.hypot(dx, dz) || 1, step = 2.75 * steer.speed / 60
+    space.advance(walker, dx / gap * step, dz / gap * step, 1 / 60, false)
+  }
+  return { walker, done: follower.done }
+}
+
+test('the follower walks a campus route from Gate 1 to the Central Library', () => {
+  const route = getRoute('gate', 'library')
+  const { walker, done } = walk(route.points)
+  assert.ok(done, 'arrives')
+  const [ex, ez] = route.points.at(-1)
+  assert.ok(Math.hypot(walker.x - ex, walker.z - ez) < .6)
+})
+
+test('routes reach arbitrary points, and points on one path walk straight along it', () => {
+  const library = placeById.get('library').entrance, canteen = placeById.get('cafeteria').entrance
+  const route = getRouteToPoint(canteen, [library[0] - 1, library[1] + 3], (p, from) => canReach(p, from ?? canteen))
+  assert.ok(route && route.points.length > 2, 'joins the graph at both ends')
+  assert.ok(walk(route.points).done)
+  const near = planWalkPath(library, { point: [library[0] - .5, library[1] + 1.5] }, (p, from) => canReach(p, from ?? library))
+  assert.equal(near.points.length, 2, 'a short reachable hop is direct')
+})
+
+test('the follower slows for sharp corners and for the final approach', () => {
+  const follower = createPathFollower([[0, 0], [10, 0], [10, 10]])
+  const straight = follower.step({ x: 1, z: 0 })
+  assert.equal(straight.speed, 1)
+  assert.ok(Math.abs(straight.z) < 1e-9 && straight.x > 2 && straight.x <= 2.61, 'looks 1.6 m ahead')
+  const corner = follower.step({ x: 8.5, z: 0 })
+  assert.ok(corner.speed < .6, 'slows before a right angle')
+  assert.ok(corner.x <= 10, 'never aims past the corner by more than its slack')
+  const late = follower.step({ x: 10, z: 9 })
+  assert.ok(late.speed < .5)
+  follower.step({ x: 10, z: 9.8 })
+  assert.equal(follower.done, true)
+})
+
+test('progress counts along the route, even where a detour leads away from the end', () => {
+  // A U-shaped route: the middle leg walks away from the destination.
+  const follower = createPathFollower([[0, 0], [0, 10], [5, 10], [5, 0]])
+  const early = follower.step({ x: 0, z: 2 }), later = follower.step({ x: 0, z: 8 })
+  assert.ok(later.remaining > early.remaining, 'straight-line distance grows on this leg')
+  assert.ok(later.progress > early.progress, 'but moving along the route is progress')
+  const turn = follower.step({ x: 3, z: 10 })
+  assert.ok(turn.progress > later.progress && Math.abs(turn.progress - 13) < .01)
+})
+
+test('an approach point stops two metres short on the walker\'s side', () => {
+  const snap = ([x, z]) => ({ x, y: 0, z })
+  const spot = findApproachPoint([0, 0], [10, 0], snap, 2)
+  assert.deepEqual([spot.x, spot.z], [2, 0])
+  const blocked = findApproachPoint([0, 0], [10, 0], ([x, z]) => (x > 1 ? null : { x, y: 0, z }), 2)
+  assert.ok(blocked && Math.abs(Math.hypot(blocked.x, blocked.z) - 2) < 1e-9, 'tries another side')
+})
+
+test('campus benches register seats with a clear approach and a way to stand up', () => {
+  const seats = parts.anchors.filter((anchor) => anchor.kind === 'seat').map((anchor, i) => seatFromAnchor(anchor, i))
+  assert.ok(seats.length >= 2, `${seats.length} seats`)
+  const lawn = placeById.get('garden')
+  const lawnSeats = seatsNear({ x: lawn.x, z: lawn.z }, seats, 40)
+  assert.ok(lawnSeats.length >= 2, 'the Campus Lawn benches are sittable')
+  for (const seat of lawnSeats) {
+    const ground = space.spawn(seat.approach, .3)
+    assert.ok(ground, `seat ${seat.id} can be approached`)
+    assert.ok(seat.exits.some(([x, z]) => space.clear(x, ground.y, z)), `seat ${seat.id} has a clear exit`)
+  }
+})
+
+test('a seated walker looks the way the bench faces and blends in and out', () => {
+  const seat = seatFromAnchor({ x: 0, y: .6, z: 0, yaw: Math.PI / 2 }, 's')
+  assert.ok(seat.approach[0] > .7, 'the approach is in front')
+  const heading = seatHeading(seat)
+  assert.ok(Math.abs(Math.sin(heading) - 1) < 1e-9 && Math.abs(-Math.cos(heading)) < 1e-9, 'walker forward matches the facing')
+  assert.equal(sitPose({ phase: 'sitting', t: 0 }), 0)
+  assert.equal(sitPose({ phase: 'seated', t: .3 }), 1)
+  assert.equal(sitPose({ phase: 'standing', t: 1 }), 0)
+})
+
+test('seated, conversation and preview states hand the camera over cleanly', () => {
+  const session = createWalkSession()
+  session.transition('arriving')
+  assert.ok(session.transition('seated'))
+  assert.equal(session.owner, 'walk')
+  assert.ok(session.transition('previewing'))
+  assert.equal(session.owner, 'flight')
+  assert.equal(session.transition('conversation'), false, 'no conversation from the air')
+  assert.ok(session.transition('exploring'))
+  assert.ok(session.transition('conversation'))
+  assert.equal(session.transition('replaying'), false)
+})

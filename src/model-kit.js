@@ -105,6 +105,7 @@ export function modelParts() {
   const transform = new THREE.Object3D()
   const batches = new Map()
   const lightFixtures = []
+  const anchors = []
   let placeTransform = null
   let owner = null
   let layer = 'terrain'
@@ -128,6 +129,16 @@ export function modelParts() {
     transform.updateMatrix()
     batches.get(key).instances.push([transform.matrix.clone(), color, owner])
   }
+  /** An interaction point, such as a bench seat; `yaw` turns with its place. */
+  function anchor(kind, x, y, z, yaw = 0) {
+    if (placeTransform) {
+      const p = placeTransform, a = p.rotation || 0, dx = x - p.x, dz = z - p.z
+      x = p.x + Math.cos(a) * dx + Math.sin(a) * dz
+      z = p.z - Math.sin(a) * dx + Math.cos(a) * dz
+      yaw += a
+    }
+    anchors.push({ kind, x, y, z, yaw })
+  }
   function light(x, y, z, kind) {
     if (placeTransform) {
       const p = placeTransform, dx = x - p.x, dz = z - p.z
@@ -149,11 +160,20 @@ export function modelParts() {
       strip(x+Math.cos(a)*rx,z+Math.sin(a)*rz,x+Math.cos(b)*rx,z+Math.sin(b)*rz,width,top,color)
     }
   }
-  return {box,part,cylinder,strip,oval,light,lightFixtures,batches,
+  return {box,part,cylinder,strip,oval,light,lightFixtures,anchor,anchors,batches,
     transformPlace(value){placeTransform=value},owner(value){owner=value},layer(value){layer=value},walkCover(value){walkCover=value},keepClear(value){keepClear=value}}
 }
 
 // Share the geometry of repeated façade panels, trees and street furniture.
+// Glass colours that light up at night (see the material in modelKit).
+export const nightGlass = [
+  '#426673', '#446c70', '#445d66', '#466770', '#476672', '#48666a', '#344a54', '#485e67', '#3c515b',
+  '#51646a', '#496474', '#4a6772', '#4c6d72', '#4f6a70', '#527077', '#536a70', '#56686b', '#4d6870',
+  '#5e7883', '#576b6d', '#576e78', '#5f7880', '#55646f', '#5f6f71', '#516b73', '#5d7680',
+  '#5d9470', '#6b7781', '#7d8385', '#527367', '#354d58', '#72ab98', '#adc3bd', '#6c9a96',
+  '#839d9e', '#738b94', '#a5b7b8', '#6f8389', '#96a7a9',
+]
+
 export function modelKit(scene, onTextureLoad) {
   // A solid spandrel around a pointed opening, open along its bottom edge.
   // Real voids reveal the gallery, glazing or stairs behind the arcade.
@@ -196,6 +216,49 @@ export function modelKit(scene, onTextureLoad) {
   }
   for (const band of terraceBands) geometries[band.name] = terraceSolid(band)
   const material = new THREE.MeshLambertMaterial({color: 0xffffff, flatShading: true})
+  // Night windows. Walls, trim and roofs share this material, so a pane is
+  // recognised by its exact instance colour: the glass colours the façade
+  // builders use (windowBay panes, the Block B, D and J glazing, clinical,
+  // admin, hostel and teaching-block glass, context-building windows). Railings,
+  // tank ribs, portraits, furniture and metalwork in similar tones are not on
+  // the list. Panes glow only on vertical faces whose centre is at least 1 m up.
+  // The match runs per vertex, at night only, after the cheap face and height
+  // tests; the colour is constant over a part, so fragments only read the result.
+  // About 58% light, chosen by a hash of the pane's position so it is stable.
+  const nightWindows = {value: 0}
+  const windowGlass = {value: nightGlass.map(hex => new THREE.Color(hex))}
+  material.onBeforeCompile = shader => {
+    shader.uniforms.nightWindows = nightWindows
+    shader.uniforms.windowGlass = windowGlass
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform float nightWindows;
+        uniform vec3 windowGlass[${nightGlass.length}];
+        varying float vWindowSeed;
+        varying float vGlass;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWindowSeed = 1.0;
+        vGlass = 0.0;
+        #if defined(USE_INSTANCING) && defined(USE_INSTANCING_COLOR)
+          if (nightWindows > 0.001 && instanceMatrix[3].y >= 1.0 && abs(normal.y) < 0.5) {
+            vec3 cell = floor(instanceMatrix[3].xyz * 1.7);
+            vWindowSeed = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            for (int i = 0; i < ${nightGlass.length}; i++) {
+              if (distance(vColor, windowGlass[i]) < 0.002) { vGlass = 1.0; break; }
+            }
+          }
+        #endif`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float nightWindows;
+        varying float vWindowSeed;
+        varying float vGlass;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vGlass > 0.5) {
+          float lit = step(vWindowSeed, 0.58) * (0.7 + 0.3 * fract(vWindowSeed * 7.31));
+          totalEmissiveRadiance += nightWindows * lit * vec3(1.0, 0.72, 0.42) * 0.8;
+        }`)
+  }
   const panelMap = photovoltaicTexture()
   const panelMaterial = new THREE.MeshLambertMaterial({map: panelMap})
   const leafMaterial = new THREE.MeshLambertMaterial({side: THREE.DoubleSide})
@@ -225,26 +288,57 @@ export function modelKit(scene, onTextureLoad) {
   const { batches, ...operations } = parts
   const meshes = []
   const ownerMeshes = []
+  // Heavy batches are split into square cells so the renderer can skip cells
+  // outside the view (each cell mesh gets its own bounding sphere), and Walk mode
+  // can drop distant ones. Light batches stay whole: splitting them would only
+  // add draw calls. Every cell keeps its batch's layer, shape, cover and owners.
+  const cellSize = 160, splitAbove = 1200
+  // Thin parts (frames, sills, bands, kerb stripes: second-largest side under
+  // 25 cm) go in their own cell meshes, so Walk mode can stop drawing them where
+  // they would be under a pixel wide and lost in the haze.
+  const thin = e => [Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])].sort((a, b) => a - b)[1] < .25
+  // Their cells are half the size, so the shorter range trims them closely.
+  const cellKey = matrix => {
+    const e = matrix.elements, detail = thin(e), size = detail ? cellSize / 2 : cellSize
+    return Math.floor(e[12] / size) + ',' + Math.floor(e[14] / size) + (detail ? ':detail' : '')
+  }
   function finish() {
     const tint = new THREE.Color()
     for (const {layer,shape,walkCover,instances} of batches.values()) {
-      const geometry = geometries[{brick:'box',canopyGlass:'box'}[shape] || shape]
-      const glass = shape==='canopyGlass'
-      const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,instances.length)
-      mesh.userData.layer=layer
-      mesh.userData.shape=shape
-      if(walkCover)mesh.userData.walkCover=walkCover
-      mesh.userData.owners=[]
-      mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
-      mesh.receiveShadow=true
-      instances.forEach(([matrix,color,id],index)=>{
-        mesh.setMatrixAt(index,matrix)
-        mesh.setColorAt(index,tint.set(color))
-        mesh.userData.owners.push(id)
-      })
-      scene.add(mesh)
-      meshes.push(mesh)
-      if(mesh.userData.owners.some(Boolean)) ownerMeshes.push(mesh)
+      const groups = new Map()
+      if (instances.length > splitAbove) {
+        for (const instance of instances) {
+          const key = cellKey(instance[0])
+          if (!groups.has(key)) groups.set(key, [])
+          groups.get(key).push(instance)
+        }
+      } else groups.set(null, instances)
+      for (const [cell, members] of groups) {
+        const geometry = geometries[{brick:'box',canopyGlass:'box'}[shape] || shape]
+        const glass = shape==='canopyGlass'
+        const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,members.length)
+        mesh.userData.layer=layer
+        mesh.userData.shape=shape
+        if(walkCover)mesh.userData.walkCover=walkCover
+        mesh.userData.owners=[]
+        mesh.castShadow=!glass && (layer==='trees'||layer==='buildings'||layer==='furniture')
+        mesh.receiveShadow=true
+        members.forEach(([matrix,color,id],index)=>{
+          mesh.setMatrixAt(index,matrix)
+          mesh.setColorAt(index,tint.set(color))
+          mesh.userData.owners.push(id)
+        })
+        if (cell !== null) {
+          // Bounds per cell, for frustum and distance culling.
+          mesh.computeBoundingSphere()
+          mesh.computeBoundingBox()
+          mesh.userData.cell = cell
+          if (cell.endsWith(':detail')) mesh.userData.detail = true
+        }
+        scene.add(mesh)
+        meshes.push(mesh)
+        if(mesh.userData.owners.some(Boolean)) ownerMeshes.push(mesh)
+      }
     }
     batches.clear()
   }
@@ -255,7 +349,9 @@ export function modelKit(scene, onTextureLoad) {
     panelMaterial.dispose(); panelMap.dispose(); leafMaterial.dispose()
     concreteMaterial.dispose(); concreteMap.dispose()
   }
-  return {...operations,finish,meshes,ownerMeshes,dispose}
+  /** 0 by day, 1 at night: how strongly lit windows glow (see the material above). */
+  const setNightWindows = value => { nightWindows.value = value }
+  return {...operations,finish,meshes,ownerMeshes,dispose,setNightWindows}
 }
 
 export function randomSequence(seed) {

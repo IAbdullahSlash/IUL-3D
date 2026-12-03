@@ -29,15 +29,19 @@ test('phone orientation maps upright movement to view angles and wraps heading s
   assert.ok(Math.abs(angleDelta(-Math.PI + .02, Math.PI - .02) - .04) < 1e-6)
 })
 
-test('mobile quality starts from device hints and lowers only after sustained frame drops', () => {
+test('quality starts from device hints and lowers only after sustained slow frames', () => {
   assert.equal(initialWalkQuality({ touch: true, memory: 3, cores: 8 }), 1)
   assert.equal(initialWalkQuality({ touch: true, memory: 8, cores: 4 }), 0)
-  assert.equal(initialWalkQuality({ touch: false, memory: 2, cores: 2 }), 2)
-  const mobile = createWalkQuality(true, 2)
-  for (let i = 0; i <= 48; i++) assert.equal(mobile.sample(i * 33 + (i === 23 ? 150 : 0)), false)
-  for (let i = 0; i < 48; i++) assert.equal(mobile.sample(2000 + i * 60), false)
-  assert.equal(mobile.sample(2000 + 48 * 60), true)
-  assert.equal(mobile.level, 1)
-  const desktop = createWalkQuality(false, 2)
-  for (let i = 0; i <= 48; i++) assert.equal(desktop.sample(i * 100), false)
+  assert.equal(initialWalkQuality({ touch: false, memory: 2, cores: 2 }), 1)
+  assert.equal(initialWalkQuality({ touch: false, memory: 16, cores: 12 }), 1, 'Auto never starts on High')
+  assert.equal(initialWalkQuality({ touch: true, memory: 12, cores: 8 }), 1)
+  const quality = createWalkQuality({ initialLevel: 2 })
+  // Smooth 30 fps frames with one hitch never drop a 30 fps target.
+  for (let i = 0; i <= 300; i++) assert.equal(quality.sample(i * 33 + (i === 23 ? 150 : 0), 30), false)
+  // One slow window is not enough; the second in a row drops a tier.
+  let t = 20000, dropped = false
+  for (let i = 0; i < 200 && !dropped; i++) dropped = quality.sample(t += 60, 30)
+  assert.equal(dropped, true)
+  assert.equal(quality.level, 1)
+  assert.ok(t - 20000 > 6000, 'needs two windows of about three seconds')
 })

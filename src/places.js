@@ -27,7 +27,7 @@ const libraryPlacement = { x: -15, z: 24, rotation: -0.466 };
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The narrow western academic wing beside the Administration Block. Access from the main avenue is through the entrance in the adjacent Administration Block.",
+    "The narrow three-storey wing beside the Administration Block, with blue pointed-arch bays. It houses the Scholarship Cell, whose door faces the paved court shared with the Administration Block. Access from the main avenue is through the entrance in the adjacent Administration Block.",
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
@@ -64,7 +64,7 @@ export const places = [
     "The campus tour shows a separate entrance at the foot of the library’s west stair tower. Its sign lists the Examination Cell on the sixth floor. Directions end at the entrance."),
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
-    "The single-storey canteen between the lawn and Academic Block D has green-tinted glazing over a white dado under a curved blue metal roof. Use the north gate at the end of the avenue footpath. Glass doors and red steps also face Block D."),
+    "The single-storey canteen between the lawn and Academic Block D, run as The Lucknow Canteen, has green-tinted glazing over a white dado under a curved blue metal roof. Enter by the north doors under the teal sign at the end of the avenue footpath. Inside, steel tables with green chairs face the serving counters. Glass doors and red steps also face Block D."),
   place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
     [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
     "White walls and a curved canopy face the Campus Lawn. The building houses university administration and the campus masjid. Walk inside from the avenue door shared with Block A."),
@@ -359,4 +359,46 @@ export function getRouteFromPoint(origin, toId, canReach, maxDistance = 72, opti
     return { points, distance: Math.round(route.distance) };
   }
   return null;
+}
+
+/**
+ * A route from `origin` to an arbitrary walkable `target` point (a person, a
+ * bench) over the pedestrian graph: both ends join their nearest reachable
+ * edge, and the target end may arrive from either node of its edge.
+ */
+export function getRouteToPoint(origin, target, canReach, maxDistance = 72, options) {
+  if (![...origin, ...target].every(Number.isFinite)) return null;
+  if (dist(origin, target) < 3 && canReach(target, origin)) return { points: [origin, target], distance: Math.round(dist(origin, target)) };
+  const joins = (point) => routeEdges.map(edge => {
+    const { point: on, t } = projectOntoSegment(point, edge.a, edge.b);
+    return { edge, on, t, gap: dist(point, on) };
+  }).filter(({ gap }) => gap <= maxDistance).sort((a, b) => a.gap - b.gap);
+  const finish = joins(target).find(({ on }) => canReach(target, on));
+  if (!finish) return null;
+  // Try the few nearest reachable joins and keep the shortest whole route, so a
+  // walker by a gate does not first step out to the nearest roadside path.
+  let best = null, tried = 0;
+  for (const { edge, on, t, gap } of joins(origin)) {
+    if (tried >= 4) break;
+    if (!canReach(on)) continue;
+    tried++;
+    // Both ends on one edge: walk straight along it.
+    const sameEdge = (edge.node === finish.edge.node && edge.to === finish.edge.to) || (edge.node === finish.edge.to && edge.to === finish.edge.node);
+    if (sameEdge) {
+      // Stairs-free routes still check the stretch of path they shortcut along.
+      if (options?.stairsFree && !options.stepFreeEdge?.(on, finish.on)) continue;
+      const total = gap + dist(on, finish.on) + finish.gap;
+      if (!best || total < best.total) best = { total, points: [origin, on, finish.on, target] };
+      continue;
+    }
+    const starts = [[edge.node, gap + edge.distance * t], [edge.to, gap + edge.distance * (1 - t)]];
+    for (const [node, fraction] of [[finish.edge.node, finish.t], [finish.edge.to, 1 - finish.t]]) {
+      const route = shortestRoute(starts, node, options);
+      if (!route) continue;
+      const total = route.distance + finish.edge.distance * fraction + finish.gap;
+      if (!best || total < best.total) best = { total, points: [origin, on, ...route.nodes.map(pointFor), finish.on, target] };
+    }
+  }
+  if (!best) return null;
+  return { points: best.points.filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.04), distance: Math.round(best.total) };
 }

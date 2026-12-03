@@ -79,3 +79,43 @@ export function createWalkDebug(world) {
     },
   }
 }
+
+/**
+ * Rolling walk-frame metrics for profiling: frame interval, CPU time spent in the
+ * walk update and in render submission, draw calls, submitted triangles, drawn
+ * actors and shadow-map passes. GPU time is not measured.
+ */
+export function createFrameMetrics(size = 240) {
+  const frames = []
+  const percentile = (values, p) => {
+    if (!values.length) return 0
+    const sorted = [...values].sort((a, b) => a - b)
+    return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]
+  }
+  const mean = (values) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0
+  const round = (value, digits = 2) => Number(value.toFixed(digits))
+  return {
+    record(frame) {
+      frames.push(frame)
+      if (frames.length > size) frames.shift()
+    },
+    reset() { frames.length = 0 },
+    summary() {
+      const pick = (key) => frames.map((frame) => frame[key]).filter(Number.isFinite)
+      const intervals = pick('interval')
+      return {
+        frames: frames.length,
+        fps: round(intervals.length ? 1000 / mean(intervals) : 0, 1),
+        intervalP95: round(percentile(intervals, .95)),
+        updateMs: round(mean(pick('update'))),
+        updateP95: round(percentile(pick('update'), .95)),
+        submitMs: round(mean(pick('submit'))),
+        submitP95: round(percentile(pick('submit'), .95)),
+        drawCalls: Math.round(mean(pick('calls'))),
+        triangles: Math.round(mean(pick('triangles'))),
+        actors: Math.round(mean(pick('actors'))),
+        shadowPasses: frames.filter((frame) => frame.shadow).length,
+      }
+    },
+  }
+}

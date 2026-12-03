@@ -1,15 +1,24 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
-import { walkDelta } from './walk-space.js'
+import { footRadius, walkDelta } from './walk-space.js'
+import { footprintOffset } from './walk-traffic.js'
 import { walkInteriorAt, walkingSpeed } from './walk-travel.js'
 import { angleDelta, easeWalkHeight, walkBob } from './walk-motion.js'
 import { bindWalkTouch } from './walk-touch.js'
 import { createWalkGyro } from './walk-gyro.js'
 import { validWalkView } from './walk-viewpoints.js'
+import { createWalkCameraRig, resolveCameraClearance, walkFov } from './walk-camera.js'
+import { createPathFollower } from './walk-navigation.js'
+import { seatHeading, sitPose, standingExit } from './walk-seats.js'
 
 const defaultZoom = 4.9
 const firstPersonZoom = 2.1
 const lookLimit = 1.15
 const eyeHeight = 1.58
+// Collision radii: a walker, and a rider whose handlebars and pedals reach wider.
+const walkerRadius = footRadius
+const riderRadius = .41
+// Velocity response (s⁻¹): softer than an instant start, a little quicker to stop.
+export const moveResponse = { accelerate: 14, release: 22 }
 const moveKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight',
@@ -19,11 +28,16 @@ export function createWalkingView({
   canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, onWalkTarget, onAutoStatus, onGyroStatus, invalidate, reducedMotion,
 }) {
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
-  const eye = new Vector3(), arm = new Vector3(), probe = new Vector3()
+  const eye = new Vector3(), probe = new Vector3()
+  const rig = createWalkCameraRig()
   const keys = new Set()
   const accessibleEdges = new Map()
   let space, defaultSpace, avatar, position, input, drag, resetTouch, lockRequest, auto
-  let heading, pitch, zoom, armFraction, avatarHeading, stride, lastSafe
+  let heading, pitch, zoom, avatarHeading, stride, lastSafe, rigReset = true, arrivalPending = false
+  // A bench the walker is sitting on: { seat, phase: 'sitting' | 'seated' | 'standing', t, from, exit }.
+  let bench = null
+  // A point the view turns toward during a conversation.
+  let faceTarget = null
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
   let invert = false, comfort = false, visualHeight = 0
   let gyroX = 0, gyroY = 0
@@ -39,6 +53,9 @@ export function createWalkingView({
   }
 
   function look(dx, dy, scale) {
+    rig.skipArrival()
+    // Looking around stops an auto-walk from steering the view.
+    if (auto) auto.follow = false
     const gain = scale * sensitivity
     heading += dx * gain
     pitch = MathUtils.clamp(pitch - dy * gain * (invert ? -1 : 1), -lookLimit, interior ? 1.48 : lookLimit)
@@ -48,11 +65,12 @@ export function createWalkingView({
   function setZoom(next) {
     const wasFirstPerson = firstPerson()
     zoom = MathUtils.clamp(next, 0, 7.2)
+    rig.skipArrival()
     if (firstPerson() === wasFirstPerson) {
       invalidate()
       return
     }
-    armFraction = 1
+    rigReset = true
     report()
   }
 
@@ -116,6 +134,7 @@ export function createWalkingView({
       if (moveKeys.has(e.code)) {
         cancelAuto()
         keys.add(e.code)
+        standUp()
       }
       else if (e.code === 'Space') {
         if (!e.repeat) { cancelAuto(); jump = true }
@@ -184,6 +203,7 @@ export function createWalkingView({
       },
       onMove(x, z) {
         cancelAuto()
+        if (x || z) standUp()
         side = x
         forward = z
         invalidate()
@@ -194,11 +214,28 @@ export function createWalkingView({
     gyro.start()
   }
 
+  // Figures near the walker on the last update, so standing up avoids them.
+  let nearbyFigures = []
+  function standUp() {
+    if (!bench || bench.phase === 'standing') return
+    // Leave by the approach if it is clear, otherwise by a side exit; a person
+    // or vehicle standing there blocks it as much as a wall does.
+    const occupied = ([x, z]) => nearbyFigures.some((figure) =>
+      Math.hypot(...footprintOffset(figure, x, z)) < figure.radius + walkerRadius)
+    // An exit must be walkable ground within a step of where the walker sat; the
+    // walker ends on that ground, whatever its height.
+    const exit = standingExit(bench.seat, position.y, space.supportAt, occupied)
+    if (!exit) { onAutoStatus('No room to stand here.'); return }
+    bench = { ...bench, phase: 'standing', t: 0, from: { x: position.x, y: position.y, z: position.z }, exit }
+    invalidate()
+  }
+
   function toggleView() {
     setZoom(firstPerson() ? cameraDistance : 0)
   }
 
   function toggleCycle() {
+    if (bench) { onAutoStatus('Stand up before riding.'); return }
     cycling = !cycling
     jogTime = 0
     report()
@@ -219,37 +256,36 @@ export function createWalkingView({
     const steady = comfort || reducedMotion.matches
     visualHeight = easeWalkHeight(visualHeight, position.y, dt, position.grounded, reducedMotion.matches)
     const bob = steady || riding || paused ? 0 : walkBob(stride.phase, stride.amount)
-    eye.set(position.x, visualHeight + (riding ? 1.7 : eyeHeight) + bob, position.z)
+    const sit = bench ? sitPose(bench) : 0
+    // Seated, the hips rest on the seat board whatever the ground beneath it.
+    const bodyHeight = bench ? visualHeight + (bench.seat.seatHeight - .6 - visualHeight) * sit : visualHeight
+    eye.set(position.x, bodyHeight + (riding ? 1.7 : eyeHeight - sit * .45) + bob, position.z)
     camera.position.copy(eye)
     cameraSettling = false
     let showAvatar = false
-    if (!firstPerson()) {
-      const shoulder = interior ? 0.35 : 0.57
-      const reach = interior ? Math.min(zoom, 2.55) : zoom
-      arm.set(-s * flat * reach + c * shoulder, Math.max(-0.35, 0.56 - Math.sin(pitch) * reach),
-        c * flat * reach + s * shoulder)
-      let safe = 1
-      const distance = arm.length()
-      const count = Math.ceil(distance / 0.18)
-      for (let i = 1; i <= count; i++) {
-        probe.copy(eye).addScaledVector(arm, i / count)
-        if (!space.clear(probe.x, probe.y - 0.12, probe.z, 0.16, 0.24)) {
-          safe = (i - 1) / count
-          break
-        }
-      }
-      armFraction = Math.min(safe, MathUtils.damp(armFraction, safe, 9, dt))
-      cameraSettling = (safe - armFraction) * distance > 0.01
-      camera.position.addScaledVector(arm, armFraction)
-      showAvatar = distance * armFraction >= 0.95
+    if (firstPerson()) rigReset = true
+    else {
+      if (rigReset) rig.resetToPose(eye)
+      rigReset = false
+      if (arrivalPending && !steady) rig.beginArrival(eye, heading)
+      arrivalPending = false
+      const { distance, settling } = rig.update(camera, {
+        eye, heading, pitch, reach: bench ? Math.min(zoom, 2.4) : faceTarget ? Math.min(zoom, 3.2) : zoom, interior, steady,
+        lift: bench ? .8 : undefined,
+        jog: riding ? 1 : jogTime / 1.25,
+        clear: (x, y, z, radius, height) => space.clear(x, y, z, radius, height),
+      }, dt)
+      cameraSettling = settling
+      showAvatar = distance >= .95
     }
+    arrivalPending = false
     probe.set(s * flat, Math.sin(pitch), -c * flat).add(camera.position)
     camera.lookAt(probe)
-    avatar.update({ ...position, y: visualHeight }, avatarHeading, stride, showAvatar, riding)
+    avatar.update({ ...position, y: bodyHeight }, avatarHeading, stride, showAvatar, riding, sit)
   }
 
   function applyFov() {
-    camera.fov = (camera.aspect < .8 ? 68 : 59) - (comfort ? 12 : 0)
+    camera.fov = walkFov(camera.aspect, comfort)
     camera.updateProjectionMatrix()
   }
 
@@ -263,6 +299,7 @@ export function createWalkingView({
     if (!position) return false
     // Clear active movement and auto-walk without dropping pointer lock across transitions.
     resetInput()
+    clearTransientState()
     space = nextSpace ?? (defaultSpace ??= createSpace())
     accessibleEdges.clear()
     const candidate = spawn?.y !== undefined
@@ -277,7 +314,7 @@ export function createWalkingView({
       heading = nextHeading
       avatarHeading = Math.PI - nextHeading
     }
-    armFraction = 1
+    rigReset = true
     stride = { phase: 0, amount: 0 }
     worldInterior = nextInterior
     interior = nextInterior ?? walkInteriorAt(position)
@@ -287,7 +324,15 @@ export function createWalkingView({
     return true
   }
 
+  // Seating, a conversation's facing and an auto-walk all belong to where the
+  // walker was; moving the walker elsewhere ends them.
+  function clearTransientState() {
+    bench = null
+    faceTarget = null
+    auto = null
+  }
   function placeWalker(start, yaw, view) {
+    clearTransientState()
     if (position) releaseInput()
     else {
       zoom = cameraDistance
@@ -301,7 +346,7 @@ export function createWalkingView({
     avatarHeading = Math.PI - yaw
     pitch = view?.pitch ?? -.105
     if (view) zoom = view.zoom
-    armFraction = 1
+    rigReset = true
     stride = { phase: 0, amount: 0 }
     avatar ??= createAvatar()
     syncInterior()
@@ -327,9 +372,53 @@ export function createWalkingView({
       return height
     },
     debugNearby(pose) { return space?.debugNearby(pose) ?? [] },
+    /** Whether a clear line runs between two points (eye to eye, for name plates). */
+    canSee(from, to) {
+      return !!space && resolveCameraClearance((x, y, z, radius, height) => space.clear(x, y, z, radius, height), from, to, { step: .5, radius: .05, height: .1 }) === 1
+    },
     get interior() { return interior },
     get paused() { return paused },
     get autoTarget() { return auto?.target },
+    get autoWalking() { return !!auto },
+    stopAutoWalk() { cancelAuto() },
+    get seated() { return bench?.phase === 'seated' || bench?.phase === 'sitting' },
+    /**
+     * Walks along `points` ([x, z] pairs) on the walker's behalf. `stopShort` ends
+     * the walk that far from the last point; `onArrive` runs on arrival. Any
+     * movement input cancels it.
+     */
+    followPath(points, { stopShort = .35, onArrive } = {}) {
+      if (!position || paused || points.length < 2) return false
+      standUp()
+      const [ex, ez] = points.at(-1)
+      const end = space.spawn([ex, ez], 0)
+      auto = {
+        follower: createPathFollower(points, { stopShort }), target: { x: ex, y: end?.y ?? position.y, z: ez },
+        follow: !gyro.enabled, stalled: 0, best: -Infinity, onArrive,
+      }
+      invalidate()
+      return true
+    },
+    /** Sits on `seat` (see walk-seats.js), walking to its approach first if needed. */
+    sitOn(seat) {
+      if (!position || paused || bench || (cycling && !interior)) return false
+      // Sitting mid-hop would keep the airborne height and leave no exit in reach.
+      if (!position.grounded) return false
+      const [ax, az] = seat.approach
+      const begin = () => {
+        if (!position.grounded) return
+        bench = { seat, phase: 'sitting', t: 0, from: { x: position.x, z: position.z } }
+        invalidate()
+      }
+      if (Math.hypot(ax - position.x, az - position.z) < .9) { begin(); return true }
+      return this.followPath([[position.x, position.z], [ax, az]], { stopShort: .2, onArrive: begin })
+    },
+    standUp,
+    /** Turns the view toward a point (a conversation partner, or a sign with y); null releases it. */
+    faceToward(point) {
+      faceTarget = point
+      invalidate()
+    },
     setGyro(enabled) {
       gyroX = gyroY = 0
       return gyro.setEnabled(enabled)
@@ -340,11 +429,18 @@ export function createWalkingView({
       const distance = Math.hypot(point.x - position.x, point.z - position.z)
       if (!target || distance > 35 || distance < .45 || Math.abs(point.y - target.y) > .5 ||
           !this.canReach([target.x, target.z])) return false
-      auto = { target, follow: !gyro.enabled, distance, stalled: 0 }
-      invalidate()
-      return true
+      return this.followPath([[position.x, position.z], [target.x, target.z]])
     },
     get riding() { return cycling && !interior },
+    /** Settles the third-person camera in from behind and above (see walk-camera.js). */
+    beginArrival() {
+      arrivalPending = true
+      invalidate()
+    },
+    skipArrival() { rig.skipArrival(); arrivalPending = false },
+    get arriving() { return arrivalPending || rig.arriving },
+    /** Comfort view or reduced motion: automatic camera travel becomes a cut. */
+    get steadyCamera() { return comfort || reducedMotion.matches },
     setPaused(value) {
       paused = value
       if (paused) releaseInput()
@@ -353,7 +449,7 @@ export function createWalkingView({
     get active() { return !!position },
     get locked() { return locked() },
     get pose() {
-      return position ? { ...position, heading, radius: cycling && !interior ? .41 : .28 } : null
+      return position ? { ...position, heading, radius: cycling && !interior ? riderRadius : walkerRadius } : null
     },
     actorCanStand({ x, z, yaw, radius, halfLength }) {
       const dx = halfLength * Math.sin(yaw), dz = halfLength * Math.cos(yaw)
@@ -392,8 +488,10 @@ export function createWalkingView({
       const target = saved && space.clear(saved.x, saved.y, saved.z) ? saved : lastSafe
       if (!target || !space.clear(target.x, target.y, target.z)) return false
       releaseInput()
+      clearTransientState()
       position = { ...target }
       visualHeight = target.y
+      rigReset = true
       syncInterior()
       updateCamera(0)
       invalidate()
@@ -410,7 +508,7 @@ export function createWalkingView({
       if (position && !firstPerson()) setZoom(distance)
     },
     get moving() {
-      return !!auto || Math.abs(gyroX) + Math.abs(gyroY) > .001 || keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
+      return !!auto || !!bench || !!faceTarget || Math.abs(gyroX) + Math.abs(gyroY) > .001 || keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
     },
     resize(width, height) {
       camera.aspect = width / height
@@ -431,6 +529,8 @@ export function createWalkingView({
       running = paused = cycling = false
       worldInterior = interior = null
       if (defaultSpace) space = defaultSpace
+      bench = null
+      faceTarget = null
       avatar.update(position, avatarHeading, stride, false)
       position = null
     },
@@ -447,6 +547,7 @@ export function createWalkingView({
       invalidate()
     },
     update(dt, obstacles, onContact) {
+      nearbyFigures = obstacles ?? []
       if (paused) { updateCamera(dt); return }
       if (Math.abs(gyroX) + Math.abs(gyroY) > .001) {
         const fraction = 1 - Math.exp(-18 * dt)
@@ -455,6 +556,45 @@ export function createWalkingView({
         pitch = MathUtils.clamp(pitch + dy * sensitivity * (invert ? -1 : 1), -lookLimit, interior ? 1.48 : lookLimit)
         gyroX -= dx
         gyroY -= dy
+      }
+      if (faceTarget) {
+        const k = 1 - Math.exp(-6 * dt)
+        heading += angleDelta(Math.atan2(faceTarget.x - position.x, position.z - faceTarget.z), heading) * k
+        // A person is met at eye level; a sign with a height is looked up (or down) at.
+        const eyeY = bench ? bench.seat.seatHeight - .6 + eyeHeight - .45 : position.y + eyeHeight
+        const level = faceTarget.y === undefined ? -.12 : MathUtils.clamp(Math.atan2(faceTarget.y - eyeY,
+          Math.hypot(faceTarget.x - position.x, faceTarget.z - position.z)), -.3, .45)
+        pitch += (level - pitch) * k
+      }
+      if (bench) {
+        // Sitting and standing blend over 0.45 s; the walker does not collide meanwhile.
+        bench.t = Math.min(1, bench.t + dt / .45)
+        const { seat } = bench
+        const standing = bench.phase === 'standing'
+        const [tx, tz] = standing ? [bench.exit.x, bench.exit.z] : [seat.x, seat.z]
+        const ease = bench.t * bench.t * (3 - 2 * bench.t)
+        position.x = bench.from.x + (tx - bench.from.x) * ease
+        position.z = bench.from.z + (tz - bench.from.z) * ease
+        if (standing) position.y = bench.from.y + (bench.exit.y - bench.from.y) * ease
+        // A sign being looked at takes the heading while seated (see faceTarget).
+        if (!standing) {
+          if (!faceTarget) heading += angleDelta(seatHeading(seat), heading) * (1 - Math.exp(-8 * dt))
+          avatarHeading = seat.facing
+        }
+        if (bench.t === 1) {
+          if (bench.phase === 'sitting') bench.phase = 'seated'
+          else if (standing) {
+            Object.assign(position, { y: bench.exit.y, grounded: true, velocity: 0 })
+            lastSafe = { ...position }
+            bench = null
+          }
+        }
+        motionX = motionZ = 0
+        stride.amount = MathUtils.damp(stride.amount, 0, 12, dt)
+        jump = false
+        syncInterior()
+        updateCamera(dt)
+        return
       }
       let f = forward, s = side
       if (keys.has('KeyW') || keys.has('ArrowUp')) f++
@@ -470,15 +610,22 @@ export function createWalkingView({
       const distance = speed * dt
       let [vx, vz] = walkDelta(heading, f, s, speed)
       if (auto) {
-        const dx = auto.target.x - position.x, dz = auto.target.z - position.z
-        const gap = Math.hypot(dx, dz)
-        auto.stalled = auto.distance - gap > .009 ? 0 : auto.stalled + dt
-        auto.distance = gap
-        if (gap <= .35 || auto.stalled > .8) {
-          if (gap > .35) onAutoStatus('Path blocked. Choose another spot.')
+        const steer = auto.follower.step(position)
+        // Progress is measured along the route, so a detour that briefly leads
+        // away from the destination still counts. A short wait for a passer-by
+        // is fine; 2.5 s without 5 cm of progress gives up.
+        if (steer.progress > auto.best + .05) { auto.best = steer.progress; auto.stalled = 0 }
+        else auto.stalled += dt
+        if (auto.follower.done) {
+          const { onArrive } = auto
+          cancelAuto()
+          onArrive?.()
+        } else if (auto.stalled > 2.5) {
+          onAutoStatus('Path blocked. Choose another spot.')
           cancelAuto()
         } else {
-          const guidanceSpeed = Math.min(speed, 2.75 * pace, gap * 3.7)
+          const dx = steer.x - position.x, dz = steer.z - position.z, gap = Math.hypot(dx, dz) || 1
+          const guidanceSpeed = 2.75 * pace * steer.speed
           vx = guidanceSpeed * dx / gap
           vz = guidanceSpeed * dz / gap
           if (auto.follow) heading += angleDelta(Math.atan2(dx, -dz), heading) * (1 - Math.exp(-7 * dt))
@@ -489,10 +636,10 @@ export function createWalkingView({
       for (let i = 0; i < count; i++) {
         const step = dt / count
         // Release quickly near corners and smoothly pick up speed when steering.
-        const response = f || s || auto ? 24 : 34
+        const response = f || s || auto ? moveResponse.accelerate : moveResponse.release
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
-        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, onContact)
+        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, onContact, riding ? riderRadius : walkerRadius)
       }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)

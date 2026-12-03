@@ -1280,6 +1280,20 @@ dialog::backdrop {
   font-size: 11px;
   color: var(--walk-muted);
 }
+/* Campus name above the live place label; a route destination below it. */
+.walk-origin .walk-campus {
+  margin: 0 0 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.walk-origin #walk-place {
+  font-size: 14px;
+}
+.walk-origin #walk-origin {
+  color: #b7dbc1;
+}
 .walk-buttons {
   display: flex;
   gap: 6px;
@@ -1303,6 +1317,32 @@ dialog::backdrop {
 }
 .walk-buttons button:focus-visible {
   outline-color: #d4f3da;
+}
+/* Campus clock beside the view and pause buttons; a chosen time is dashed. */
+.walk-clock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 11px;
+  background: var(--walk-panel);
+  border: 1px solid #d3e8da42;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px #1930263b;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.walk-clock svg {
+  color: #f3d58a;
+}
+.walk-clock small {
+  font-size: 10px;
+  color: var(--walk-muted);
+}
+.walk-clock.chosen {
+  border-style: dashed;
 }
 .walk-hint {
   position: absolute;
@@ -1550,6 +1590,109 @@ dialog::backdrop {
 }
 .walk-pause-actions .secondary {
   margin: 0;
+}
+/* "Talk to …" prompt above the key hint, and the conversation's choices. */
+.walk-talk-prompt {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px 13px;
+  background: var(--walk-panel);
+  border: 1px solid #a5dcc466;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px #1930263b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.walk-talk-prompt kbd {
+  border: 1px solid #d8ece44d;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font: 11px var(--mono);
+}
+.walk-talk-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.walk-talk-options .secondary {
+  margin: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+#walk-talk-role {
+  margin: 2px 0 0;
+}
+/* Find on campus: a search field above a short list of results. */
+.walk-find-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0 11px;
+  border: 1px solid var(--line, #d8ddd6);
+  border-radius: 8px;
+}
+.walk-find-search input {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  outline: none;
+}
+.walk-find-search:focus-within {
+  outline: 2px solid #2f6b4f;
+  outline-offset: 1px;
+}
+.walk-find-results {
+  display: grid;
+  gap: 6px;
+  max-height: 46vh;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.walk-find-results .secondary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.walk-find-results span {
+  display: grid;
+  min-width: 0;
+}
+.walk-find-results small {
+  color: #66706a;
+  font-weight: 500;
+}
+.walk-replay-bar.walk-preview-bar {
+  bottom: 124px;
+}
+.walk-preview-bar .primary {
+  margin: 0;
+  min-height: 34px;
+  padding: 0 12px;
+}
+#walk-talk-units {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
 }
 .walk-pause-actions .secondary[aria-pressed='true'] {
   background: #deeee4;

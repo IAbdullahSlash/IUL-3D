@@ -353,9 +353,10 @@ function auditoriumPortal(b) {
   // The university campus film (00:31) and a 2026 reel frame (Instagram,
   // @integralunilko_official) show a white star-shaped surround with a maroon
   // edge, a deep arched canopy of maroon diamond lattice over pale panels, silver
-  // collapsible grilles in the side bays, and a broad granite stair divided by
-  // stainless rails and planter strips above red-brick paving.
-  const red = '#8e3f38', granite = '#9b968c', steel = '#c9d0cd'
+  // collapsible grilles in the side bays, and a broad stair divided by stainless
+  // rails and planter strips above red-brick paving. Later reels (DfHpv7qTKWJ,
+  // CsJzXijNwNV) show the stair in charcoal tile with terracotta-red nosings.
+  const red = '#8e3f38', granite = '#3d3b3c', nosing = '#a5463a', steel = '#c9d0cd'
   const landing = 1.5
   // Back wall, landing and the white ledge above the doors.
   // Back wall, opened at the central doors onto the hall's top cross aisle.
@@ -363,7 +364,7 @@ function auditoriumPortal(b) {
   for (const s of [-1, 1]) b.box(s * (8.3 + gap) / 2, 3.4, -0.38, 8.3 - gap, 6.8, 0.62, '#ede9db')
   b.box(0, (landing + 3.1 + 6.8) / 2, -0.38, 2 * gap, 6.8 - landing - 3.1, 0.62, '#ede9db')
   b.box(0, landing / 2, 0.55, 16.2, landing, 1.9, granite)
-  b.box(0, landing + 0.02, 0.55, 16.2, 0.04, 1.9, '#b3ada2')
+  b.box(0, landing + 0.02, 0.55, 16.2, 0.04, 1.9, '#4a4748')
   b.box(0, landing + 5.25, 0.55, 16.4, 0.32, 1.6, '#f3f1ea')
   // Central doors and side bays with silver collapsible grilles.
   for (const s of [-1, 1]) b.box(s * (gap + 0.05), landing + 1.55, 0.25, 0.08, 3.0, 1.2, '#3a4545', s * 0.3)
@@ -411,13 +412,13 @@ function auditoriumPortal(b) {
     bar(b, [s * span, arch(span), depth], [s * (span + 0.4), arch(span) - 2.2, 0.3], 0.18, red)
     b.box(s * (span + 0.35), arch(span) - 1.1, -0.05, 0.5, 2.6, 0.5, '#e6e1d4')
   }
-  // Broad granite stair in three lanes with stainless rails and planter strips.
+  // Broad charcoal stair in three lanes with stainless rails and planter strips.
   const steps = 9, tread = 0.46, rise = landing / steps
   for (let i = 0; i < steps; i++) {
     const h = landing - (i + 1) * rise
     if (h <= 0) continue
     b.box(0, h / 2, 1.5 + i * tread + tread / 2, 16.2, h, tread + 0.02, granite)
-    b.box(0, h + 0.012, 1.5 + (i + 1) * tread - 0.14, 16.2, 0.03, 0.26, '#c3bdb1')
+    b.box(0, h + 0.012, 1.5 + (i + 1) * tread - 0.14, 16.2, 0.03, 0.26, nosing)
   }
   const run = steps * tread
   for (const x of [-7.6, -2.4, 2.4, 7.6]) {

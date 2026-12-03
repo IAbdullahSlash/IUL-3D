@@ -6,12 +6,14 @@ import { canteenLayout } from './canteen-layout.js'
 import { gateOneLayout, gateThreeLayout, gateTwoLayout, gateTwoStations } from './architecture.js'
 import { gymLayout } from './service-buildings.js'
 import { balconyFloor, frontEdge, frontWing } from './block-b-layout.js'
-import { blockDFront, blockDPortico, blockDYaw } from './block-d-layout.js'
+import { blockDFront, blockDPortico, blockDTower, blockDYaw } from './block-d-layout.js'
 import { adminLayout } from './admin-block.js'
 import { blockELayout, blockFLayout, blockNLayout } from './teaching-layouts.js'
 import { examinationCell, libraryLayout } from './library-layout.js'
 import { sportsBoard, trussHall } from './site-details.js'
-import { directorySign, foodLeCafe, lawnKiosks, sportsGantry } from './campus-amenities.js'
+import { blockAFacade } from './teaching-blocks.js'
+import { foodCourt } from './onsite-spots.js'
+import { cafeNoticeBoard, directorySign, foodLeCafe, lawnKiosks, sportsGantry, stopFrameYaw, trafficControls } from './campus-amenities.js'
 import { hospitalAnnex, hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layouts.js'
 
 // Building-local metres, with +Z facing the lawn-side elevation of Block B.
@@ -223,6 +225,11 @@ export function addCampusSigns(world, places) {
     const z = blockDFront - blockDPortico.margin + 0.2
     board('block-d', 'INTEGRAL UNIVERSITY', -z, 3.99, 0, 4.0, 0.33, '#ffffff', '#1f3463', blockDYaw)
     board('block-d', 'ACADEMIC BLOCK D', -z, 3.62, 0, 4.0, 0.3, '#ffffff', '#1f3463', blockDYaw)
+    // A purple board low on the stair tower beside the portico reads DIRECTORATE OF
+    // ADMISSIONS AND ACADEMICS (Cnr7aRDMx-D). The tower side is interpreted.
+    const towerFace = blockDTower.z + blockDTower.d / 2 + 0.42
+    ;['DIRECTORATE OF', 'ADMISSIONS', 'AND ACADEMICS'].forEach((line, i) =>
+      board('block-d', line, -towerFace, 3.75 - i * 0.45, -blockDTower.x, 4.8, 0.45, '#ffffff', '#4b2f7d', blockDYaw))
   }
   {
     // Administration Block (2026 reels): maroon lettering on the cream bands of
@@ -257,12 +264,27 @@ export function addCampusSigns(world, places) {
     {
       const { x, z, yaw, length, plinth } = foodLeCafe
       worldBoard('cafeteria', 'Food Le Cafe', at(x, z, yaw, length / 2 + 0.07, 0), plinth + 2.72, 3.4, 0.6, '#c8202f', '#f7f4ec', yaw + Math.PI / 2)
+      worldBoard('cafeteria', 'INTEGRAL UNIVERSITY, LUCKNOW', at(x, z, yaw, cafeNoticeBoard.u, cafeNoticeBoard.v), 1.7, 1.5, 0.16, '#1d1d1d', '#f4f3ee', yaw + Math.PI / 2)
+    }
+    // Red STOP lettering on both faces of each barricade disc (Cgdh98rKLhQ).
+    for (const stop of trafficControls.stops) {
+      const yaw = stopFrameYaw(stop)
+      for (const face of [-1, 1])
+        worldBoard('garden', 'STOP', at(stop.x, stop.z, yaw, 0, face * 0.03), stop.top + 0.68, 0.42, 0.16, '#c7262c', null, face > 0 ? yaw : yaw + Math.PI)
     }
     const yuba = lawnKiosks.stalls.find((stall) => stall.kind === 'yuba')
     worldBoard('garden', 'YUBA COFFEE', at(yuba.x, yuba.z, yuba.yaw, 0, 1.0), 2.93, 2.4, 0.5, '#5a2d12', '#f39a1e', yuba.yaw)
+    worldBoard('garden', 'coffee day', at(yuba.x, yuba.z, yuba.yaw, -0.9, 2.46), 2.5, 0.5, 0.3, '#ffffff', '#c8202f', yuba.yaw)
     const { u, v, span, height } = sportsGantry
     board('ground', 'UNIVERSITY SPORTS ACADEMY', u - 0.27, height + 0.45, v, span * 0.92, 0.5, '#1f2f63', '#f6f6f1', -Math.PI / 2)
     board('ground', 'INTEGRAL UNIVERSITY', u + 0.27, height + 0.45, v, span * 0.7, 0.5, '#1f2f63', '#f6f6f1', Math.PI / 2)
+    {
+      // Swad Nation board over the second unit of the Ground Food Court (video WA0021).
+      const fc = foodCourt, { u0, unit, front, roof } = fc.shops
+      const su = u0 + (fc.swad + 0.5) * unit
+      worldBoard('ground', 'SWAD NATION', at(fc.x, fc.z, fc.yaw, su, front - 0.09), roof + 1.38, 2.6, 0.5, '#fff1b8', null, fc.yaw)
+      worldBoard('ground', 'Shop No. 2, Ground Food Court, Integral University', at(fc.x, fc.z, fc.yaw, su, front - 0.09), roof + 0.32, 2.8, 0.13, '#ffe08a', null, fc.yaw)
+    }
     const { x, z, yaw, rows } = directorySign
     worldBoard('gate', 'INTEGRAL UNIVERSITY', at(x, z, yaw, 0, 0.03), 3.66, 1.2, 0.2, '#ffffff', '#2b2b78', yaw)
     rows.forEach((row, i) =>
@@ -294,8 +316,30 @@ export function addCampusSigns(world, places) {
       const bx = cafe.w / 2 + 0.13
       board('cafeteria', 'INTEGRAL UNIVERSITY', bx, 3.52, canteenLayout.sideDoor.z, 2.3, 0.42, '#ffffff', '#1e2e5c', Math.PI / 2)
       board('cafeteria', 'CENTRAL CANTEEN', bx, 3.12, canteenLayout.sideDoor.z, 2.3, 0.25, '#ffffff', '#1e2e5c', Math.PI / 2)
-      board('cafeteria', 'CENTRAL CANTEEN', canteenLayout.northDoor.x, 3.73, -cafe.d / 2 - 0.14, 4.2, 0.48, '#ffffff', '#1e2e5c', Math.PI)
+      // North gable (on-site photograph, December 2026): white lettering on the teal
+      // fascia, a TLC badge, and Coca-Cola on the red step risers. The last word of
+      // the tagline is cut off in the photograph by a tree and is interpreted.
+      const nz = -cafe.d / 2
+      board('cafeteria', 'THE LUCKNOW CANTEEN', 0.7, 3.86, nz - 0.3, 11.6, 0.5, '#ffffff', null, Math.PI)
+      board('cafeteria', 'BAKERY • SNACKS • ICE CREAMS • SHAKES', 0.7, 3.46, nz - 0.3, 9.4, 0.25, '#ffffff', null, Math.PI)
+      board('cafeteria', 'TLC', -cafe.w / 2 + 1.25, 3.72, nz - 0.39, 0.62, 0.3, '#1d1d1d', null, Math.PI)
+      const riser = 'Coca-Cola    Coca-Cola    Coca-Cola    Coca-Cola'
+      board('cafeteria', riser, 0, 0.115, nz - 1.53, 4.2, 0.16, '#ffffff', null, Math.PI)
+      board('cafeteria', riser, 0, 0.058, nz - 2.05, 4.2, 0.08, '#ffffff', null, Math.PI)
     }
+  }
+  {
+    // Block A: SCHOLARSHIP CELL board over the court-side door (photograph 04).
+    const blockA = byId.get('block-a')
+    if (blockA) {
+      const { floor, plinth, door } = blockAFacade
+      board('block-a', 'SCHOLARSHIP CELL', blockA.w / 2 + 0.7, plinth + floor - 0.55, door.lz, 5.4, 0.78, '#ffffff', '#2d2a6b', Math.PI / 2)
+    }
+    // Administration Block annex fascia facing the court.
+    const { annex, floorHeight } = adminLayout
+    const fz = annex.z0 - annex.bay.r - 0.22, fy = 0.3 + floorHeight - 0.45
+    board('admin-block', 'INTEGRAL UNIVERSITY', annex.bay.x, fy + 0.25, fz, 5.4, 0.42, '#2b2b2b', null, Math.PI)
+    board('admin-block', 'ADMINISTRATIVE BLOCK', annex.bay.x, fy - 0.27, fz, 5.6, 0.32, '#2b2b2b', null, Math.PI)
   }
   board(
     'auditorium',

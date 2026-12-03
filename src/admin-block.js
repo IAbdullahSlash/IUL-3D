@@ -21,6 +21,11 @@ export const adminLayout = {
   bays: [-20, 20],
   entrance: [16.9, 0],
   avenueEntry: { x: 0, width: 4.6, height: 3.32, recess: 1.65, vestibuleDepth: 6.2 },
+  // Three-storey annex on the west face toward Block A (Scholarship Cell). Its
+  // curved bay carries the INTEGRAL UNIVERSITY / ADMINISTRATIVE BLOCK fascia over
+  // the court entrance (on-site photograph, December 2026; the annex roof shows in
+  // Esri imagery between the two blocks). Size and curve radius are interpreted.
+  annex: { x0: -21, x1: -10, z0: 3.5, z1: 15, bay: { x: -15.5, r: 5.2 }, floors: 3 },
 }
 
 const white = '#f5f4ee'
@@ -163,7 +168,45 @@ export function buildAdminBlock(b, layout = adminLayout) {
     b.box(0, top + 1.08, side * d / 2, w + 0.42, 0.08, 0.42, green)
   }
   roofSlab(b, w - 0.4, d - 0.4, top + 0.15)
+  courtAnnex(b, layout)
   b.box(-w / 4, top + 1.45, d / 4, 4, 2.6, 4.6, shade)
   waterTank(b.at(-w / 4, -d / 4), top + 0.15, 1.5)
   waterTank(b.at(-w / 4 + 2, -d / 4), top + 0.15, 1.5)
+}
+
+// The court annex: a plain block against the west wall with a curved bay toward
+// the court. The bay's ground floor is set back as a glazed lobby under the
+// first-floor balcony; the fascia above the lobby carries the block's name.
+function courtAnnex(b, { annex, floorHeight: fh }) {
+  const { x0, x1, z0, z1, bay, floors } = annex
+  const top = 0.3 + floors * fh
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
+  b.box(cx, top / 2 + 0.15, cz, x1 - x0, top, z1 - z0, white)
+  for (let f = 1; f <= floors; f++) b.box(cx, 0.3 + f * fh - 0.1, cz, x1 - x0 + 0.2, 0.2, z1 - z0 + 0.2, '#dcded8')
+  // Arched windows on the outer (-x) and court-end (+z) faces.
+  for (let f = 0; f < floors; f++) {
+    for (let i = 0; i < 3; i++) archedWindow(b, x0, 0.3 + f * fh + 1.85, z0 + 2.4 + i * 3.6, -Math.PI / 2)
+    for (let i = 0; i < 2; i++) archedWindow(b, x0 + 2.4 + i * 3.4, 0.3 + f * fh + 1.85, z1, 0)
+  }
+  // Curved bay: recessed glazed lobby, then two full storeys with a balcony rail.
+  const { x: bx, r } = bay
+  b.box(bx, 0.15, z0, r * 2 + 1, 0.3, 1.2, '#c8c3b5')
+  b.part('round', bx, 0.3 + fh / 2, z0, (r - 1.2) * 2, fh - 0.3, (r - 1.2) * 2, glass)
+  for (let f = 1; f < floors; f++) {
+    const y = 0.3 + f * fh
+    b.part('round', bx, y + fh / 2 - 0.1, z0, r * 2, fh - 0.2, r * 2, white)
+    b.part('round', bx, y + fh * 0.52, z0, r * 2 + 0.06, 1.25, r * 2 + 0.06, glass)
+    b.part('round', bx, y - 0.1, z0, r * 2 + 0.5, 0.22, r * 2 + 0.5, green)
+    b.part('round', bx, y + 0.55, z0, r * 2 + 0.36, 0.08, r * 2 + 0.36, '#c9cdc7')
+  }
+  b.part('round', bx, top + 0.25, z0, r * 2 + 0.3, 0.5, r * 2 + 0.3, white)
+  b.part('round', bx, top + 0.52, z0, r * 2 + 0.4, 0.08, r * 2 + 0.4, green)
+  // Fascia over the lobby door (lettering in campus-signs.js) with green lines.
+  b.box(bx, 0.3 + fh - 0.45, z0 - r - 0.05, 6.6, 1.3, 0.24, '#f4f3ee')
+  for (const y of [0.3 + fh - 1.08, 0.3 + fh + 0.18]) b.box(bx, y, z0 - r - 0.18, 6.7, 0.07, 0.06, lime)
+  // Steps up to the lobby and a ramp with a steel rail along the main wall.
+  for (let s = 0; s < 2; s++) b.box(bx, 0.1 + s * 0.1, z0 - r + 0.6 - s * 0.45, 3.4 - s * 0.4, 0.2 + s * 0.2, 0.9, '#c8c3b5')
+  b.box(-10.9, 0.18, z0 - 6.5, 1.4, 0.18, 7, '#c8c3b5', 0, 0.03)
+  for (let i = 0; i <= 5; i++) b.box(-11.6, 0.65, z0 - 9.8 + i * 1.3, 0.05, 0.9, 0.05, '#b9bec0')
+  b.box(-11.6, 1.08, z0 - 6.5, 0.06, 0.06, 6.6, '#b9bec0')
 }
