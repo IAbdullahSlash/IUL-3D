@@ -21,17 +21,13 @@ const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) 
 const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
 grounds.dispose()
 
-// The walker's reachability test, as in walking.js canReach.
+// The walker's reachability test, as in walking.js canReach: a straight swept walk.
 function canReach([x, z], from) {
   const ground = space.spawn([x, z], 0)
   const sample = from ? space.spawn(from, 0) : null
   if (!ground || !sample) return false
-  const steps = Math.ceil(Math.hypot(x - sample.x, z - sample.z) / .12)
-  for (let i = 0; i < steps; i++) {
-    const remaining = steps - i
-    space.advance(sample, (x - sample.x) / remaining, (z - sample.z) / remaining, .05, false)
-  }
-  return Math.hypot(x - sample.x, z - sample.z) < .13 && Math.abs(sample.y - ground.y) <= .5
+  const end = space.traverse([sample.x, sample.z], [x, z], sample.y)
+  return end !== null && Math.abs(end - ground.y) <= .5
 }
 
 // Drives a walker with the follower at walking pace, as walking.js does.
@@ -46,6 +42,15 @@ function walk(points, stopShort = .35) {
   }
   return { walker, done: follower.done }
 }
+
+test('reachability is a straight swept walk: sliding round an obstacle does not count', () => {
+  // The old probe slid along the Canteen steps and said yes; a walker steering
+  // straight there gets stuck.
+  const canteen = placeById.get('cafeteria').entrance
+  assert.equal(canReach([-33.991, 53.871], canteen), false)
+  // A clear stretch of the Library walk is reachable.
+  assert.equal(canReach([-29.3, -11.4], [-34.2, -1.5]), true)
+})
 
 test('every automatic path join is walkable, not through a wall', () => {
   assert.ok(routingGraph.snaps.length > 0)

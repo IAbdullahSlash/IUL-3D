@@ -1,7 +1,7 @@
 // Display extent follows the modeled site and its entrances. It is a cartographic
 // cutline, not a surveyed land-ownership boundary.
 import site from '../data/site-geometry.json' with { type: 'json' }
-import { paths, places, projectGeo } from './places.js'
+import { paths, places, projectGeo, router } from './places.js'
 
 export const siteGroundY = -0.19
 
@@ -74,6 +74,11 @@ export function inCampus(x, z) {
       signedArea(p, siteOutline[(i + 1) % siteOutline.length], [x, z]) >= -1e-6,
   )
 }
+// Walking off the paths stays inside the campus. `avoid` lists areas where
+// off-path walking is not allowed even inside it (none are known yet).
+export const offPathPolicy = { inside: ([x, z]) => inCampus(x, z), avoid: [] }
+router.setPolicy(offPathPolicy)
+
 export const campusFootprints = mapped.filter(
   (b) => !namedIds.has(b.id) && b.ring.every((p) => inCampus(...p)),
 )

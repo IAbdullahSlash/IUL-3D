@@ -141,3 +141,42 @@ test('the minimap draws only the part of the route still ahead brightly', async 
   assert.deepEqual(routeAhead(route, 15), [[10, 5], [10, 10]])
   assert.deepEqual(routeAhead(route, 99), [[10, 10]])
 })
+
+test('a background replan runs one at a time, and a stale answer is discarded', async () => {
+  const leave = (session, t) => { for (let i = 0; i < 9; i++) session.update(pose([14, -14]), (t += 125), { plan: slowPlan }); return t }
+  let calls = 0, resolve
+  const slowPlan = () => { calls++; return new Promise(r => { resolve = r }) }
+  const session = createNavigationSession({ points: [[0, 0], [0, -100]] }, { name: 'Gate' })
+  let t = 0
+  session.update(pose([0, -10]), (t += 125))
+  t = leave(session, t)
+  assert.equal(session.state, 'off-route')
+  assert.equal(calls, 1, 'one replan in flight')
+  session.update(pose([14, -14]), (t += 125), { plan: slowPlan })
+  assert.equal(calls, 1, 'no second replan while the first runs')
+  resolve({ points: [[14, -14], [14, -60]] })
+  await new Promise(r => setTimeout(r, 0))
+  assert.ok(session.update(pose([14, -14]), (t += 125), { plan: slowPlan }).rerouted)
+  // Stale: the route is replaced while a replan runs; its answer must not land.
+  const other = createNavigationSession({ points: [[0, 0], [0, -100]] }, { name: 'Gate' })
+  let u = 0
+  other.update(pose([0, -10]), (u += 125))
+  u = leave(other, u)
+  const replacement = { points: [[0, 0], [30, 0]] }
+  other.replace(replacement)
+  resolve({ points: [[14, -14], [14, -60]] })
+  await new Promise(r => setTimeout(r, 0))
+  other.update(pose([2, 0]), (u += 125))
+  assert.equal(other.route, replacement)
+})
+
+test('after repeated failed replans the session says it has no route, and recovers on the route', () => {
+  const session = createNavigationSession({ points: [[0, 0], [0, -100]] }, { name: 'Gate' })
+  let t = 0
+  session.update(pose([0, -10]), (t += 125))
+  for (let i = 0; i < 200 && session.state !== 'failed'; i++) session.update(pose([14, -14]), (t += 500), { plan: () => null })
+  assert.equal(session.state, 'failed')
+  assert.match(session.update(pose([14, -14]), (t += 500)).instruction, /^No route from here/)
+  for (let z = -14; z >= -20; z--) session.update(pose([0, z]), (t += 125))
+  assert.equal(session.state, 'navigating')
+})

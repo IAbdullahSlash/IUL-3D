@@ -101,3 +101,38 @@ test('written directions name every turn, and a side door is part of arriving', 
     'Turn right onto Library walk.', 'Follow Library walk for 59 m.', 'Turn left.', 'Arrive at Academic Block B by the side entrance.',
   ])
 })
+
+test('off-path walking follows an explicit policy: inside the campus, clear of avoided areas', async () => {
+  const graph = buildRoutingGraph({ paths: [lane('L', [[0, 0], [40, 0]])], terminals: [[40, 0]] })
+  const router = createRouter(graph, { places: [placeAt('end', [40, 0])] })
+  const to = { placeId: 'end' }
+  assert.ok(router.route({ from: { point: [10, 8] }, to }).ok)
+  router.setPolicy({ inside: ([x, z]) => z < 20, avoid: [[[5, 2], [15, 2], [15, 6], [5, 6]]] })
+  assert.equal(router.route({ from: { point: [10, 30] }, to }).code, 'outside-service-area')
+  // The straight connector down from [10, 8] crosses the avoided strip; the route
+  // joins further along instead, or not at all.
+  const r = router.route({ from: { point: [10, 8] }, to, options: { canReach: () => true } })
+  if (r.ok) assert.ok(Math.abs(r.points[1][0] - 10) > 4.9, JSON.stringify(r.points))
+  // The campus installs its own policy: inside the campus outline.
+  const { router: campus } = await import('../src/places.js')
+  await import('../src/campus-site.js')
+  assert.ok(campus.policy?.inside, 'campus policy installed')
+  assert.equal(campus.route({ from: { point: [2000, 2000] }, to: { placeId: 'library' } }).code, 'outside-service-area')
+})
+
+test('from inside Block B, a route starts at a front door and says to leave by it', async () => {
+  const { router, getRoute } = await import('../src/places.js')
+  const { getBlockBPortals } = await import('../src/block-b-interior-layout.js')
+  const doors = getBlockBPortals()
+  router.setPortals({ 'block-b': doors.map(p => ({ id: p.id, label: p.label, exit: p.exterior.exitSpawn, worldName: 'Block B' })) })
+  const r = router.route({ from: { point: [15.8, 21.2], worldId: 'block-b' }, to: { placeId: 'cafeteria' } })
+  assert.ok(r.ok, r.code)
+  assert.ok(['west', 'east'].includes(r.portal.id), 'leaves by a front door, never the side door')
+  assert.match(r.steps[0], /^Leave Block B by the (west|east) entrance\.$/)
+  const exit = doors.find(d => d.id === r.portal.id).exterior.exitSpawn
+  assert.ok(Math.hypot(r.points[0][0] - exit[0], r.points[0][1] - exit[1]) < 0.01)
+  // No longer than walking from that door's own campus side.
+  assert.ok(r.distance <= getRoute('block-b', 'cafeteria').distance + 25)
+  assert.equal(router.route({ from: { point: [0, 0], worldId: 'elsewhere' }, to: { placeId: 'cafeteria' } }).code, 'unsupported-world')
+  router.setPortals({})
+})

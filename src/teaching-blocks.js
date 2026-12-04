@@ -1,5 +1,5 @@
 import {
-  blockEArrays, blockELayout, blockERoofRooms, blockEWings,
+  blockALayout, blockEArrays, blockELayout, blockERoofRooms, blockEWings,
   blockFArrays, blockFLayout, blockFRoofRooms, blockNLayout, courtWings,
 } from './teaching-layouts.js'
 import { edges, entranceSteps, openEntryGlazing, passageFloor, roofEdge, roofSlab, waterTank, windowBay, wingWithPassages } from './block-details.js'
@@ -38,7 +38,7 @@ function roofRoom(b, w, d, y, { height = 2.65, cap = false, walls = white } = {}
 // pointed-arch bays, each with a barred window low in the arch, blue lines along
 // the slab edges and the parapet, and a navy SCHOLARSHIP CELL board above the
 // ground-floor door on the court side facing the Administration Block (+x).
-export const blockAFacade = { floors: 3, floor: 3.6, plinth: 0.3, bay: 3.1, door: { lz: -12, width: 2.4 } }
+export const blockAFacade = { floors: 3, floor: 3.6, plinth: 0.3, bay: 3.1, door: blockALayout.door }
 const archBlue = '#3d8fd6'
 const lineBlue = '#2f7fcf'
 

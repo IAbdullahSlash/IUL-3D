@@ -45,13 +45,24 @@ Each item has a test with the review's own fixture, mostly in `test/route-review
   - Graph edges can be one-way.
 - **Detours:** verified exceptions are kept apart from unresolved ones. Unresolved ones have distance ceilings and a review date (2027-03-01), after which CI fails until a decision is made.
 
-Still open:
+## Optional items and the site owner's answers (2026-12-05)
 
-- The Admin door, hostel roads and Hall 4 link (map evidence).
-- Fully swept collision checks (the 0.12 m probe is unchanged).
-- Explicit navigable-region policy.
-- Asynchronous planning (not needed at the measured 3.9 ms P95).
-- Portal edges in the graph.
+- **Block A and the Administration Block have separate doors** (site owner).
+  - Block A's entrance is its own court-side door under the SCHOLARSHIP CELL board (`blockALayout.door`).
+  - Its drawn approach runs from the avenue, starting west of where the Gate 1 guide walks, to the court mouth. A routing-only link (`Block A court`) crosses the paved court to the door.
+  - Court cars that would stand across that link no longer park there: 2 of 4 remain.
+  - The Administration Block's avenue door is its own second entrance.
+  - The Admin ↔ Block A exception is gone.
+- **Hostels:** left as they are for now (site owner). Their unresolved exceptions keep their ceilings and review date.
+- **Swept checks:** `walk-space.traverse` checks the walker's whole body every 5 cm along a straight line, climbing at most a step, without sliding. `walking.canReach` uses it, so a "reachable" connector is one a walker can steer straight along. The Canteen beeline the old probe accepted is now rejected.
+- **Navigable regions:** the router has an explicit off-path policy (`router.setPolicy`).
+  - `campus-site.js` installs one: connectors and detour waypoints stay inside the campus outline and cross no avoided area (none listed yet).
+  - Points outside the campus get `outside-service-area`.
+- **Portals:** `router.setPortals` gives interior worlds their doors out. From inside Block B, a route starts at a front door's campus side (never the arrive-only side door) and opens with "Leave Block B by the west/east entrance". The indoor panel names that door.
+- **Background replanning:**
+  - A planner may return a promise. One replan runs at a time, and an answer for a route that has since been replaced or cancelled is discarded.
+  - After 5 failed replans the session is `failed` ("No route from here …"). It keeps retrying slowly and recovers on the route.
+- **Small fix:** opening the route picker before the 3D campus loads no longer throws.
 
 ## What is now proven
 

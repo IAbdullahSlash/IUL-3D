@@ -74,19 +74,28 @@ test('the Administration Block replaces the separate mosque and faces the lawn',
   assert.ok(buildingProfiles['block-f'].aliases.includes('Civil Block'))
 })
 
-test('the canteen and Block A routes end at their avenue entrances', () => {
+test('the canteen and the Administration Block routes end at their avenue doors', () => {
   const cafeteria = placeById.get('cafeteria')
   const admin = placeById.get('admin-block')
-  for (const [id, building] of [['cafeteria', cafeteria], ['block-a', admin]]) {
-    const place = placeById.get(id)
+  for (const [id, building, lane] of [['cafeteria', cafeteria, 'Central Canteen approach'], ['admin-block', admin, 'Admin Block avenue approach']]) {
     const route = getRoute('gate', id)
     const [x, z] = local(building, route.points.at(-1))
     assert.ok(Math.abs(x) < 0.01)
     assert.ok(z < -building.d / 2 && z > -building.d / 2 - 1)
-    const approach = paths.find(path => path.name === place.shortName + ' approach')
+    const approach = paths.find(path => path.name === lane)
     const [apronX, apronZ] = local(building, approach.points.at(-2))
     assert.ok(Math.abs(apronX - x) < 0.01 && z - apronZ > 4)
   }
+})
+
+test('Block A has its own door on the court side, separate from the Administration Block', async () => {
+  const { blockALayout } = await import('../src/teaching-layouts.js')
+  const blockA = placeById.get('block-a')
+  const route = getRoute('gate', 'block-a')
+  const [x, z] = local(blockA, route.points.at(-1))
+  assert.ok(Math.abs(x - (blockALayout.size[0] / 2 + 1.2)) < 0.01 && Math.abs(z - blockALayout.door.lz) < 0.01)
+  const adminDoors = placeById.get('admin-block').entrances.map(e => e.point)
+  assert.ok(adminDoors.every(p => Math.hypot(p[0] - route.points.at(-1)[0], p[1] - route.points.at(-1)[1]) > 10))
 })
 
 test('both gates sit on the railing line, aligned with Kursi Road', async () => {

@@ -11,6 +11,7 @@ import { places, getRoute, hasStairEntrance, distanceToPaths, router, routingGra
 import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildNavigation, createNavigationSession, itinerary } from './navigation-session.js'
+import { getBlockBPortals } from './block-b-interior-layout.js'
 import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
@@ -745,6 +746,8 @@ function startWalkFromMap() {
   else startWalking()
 }
 function chooseWalkRoute() {
+  // The picker needs the 3D campus; before it has loaded there is nothing to walk.
+  if (!scene?.walking) return
   scene.walking.releaseInput()
   $('#walk-from').value = 'here'
   $('#walk-to').value = ''
@@ -798,6 +801,11 @@ function clearWalkGuidance(restoreMap) {
   scene.setWalkDestination(null)
   scene.setRoute(restoreMap && state.route ? state.route.points : null)
 }
+// Block B's front doors lead back out to the campus: a route asked for from inside
+// starts at their campus side. The side door is a way in only.
+router.setPortals({
+  'block-b': getBlockBPortals().map(p => ({ id: p.id, label: p.label, exit: p.exterior.exitSpawn, worldName: 'Block B' })),
+})
 // A vertex where three or more path edges meet: smaller turns there still get a cue.
 const isJunction = point => {
   const id = routingGraph.nodeAt(point)
@@ -825,7 +833,7 @@ function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = 
 // Messages for the router's failure codes, for a route from the walker's position.
 function positionRouteMessage(code, to, pose) {
   switch (code) {
-    case 'unsupported-world': return 'Campus directions start outdoors. Leave Block B by the front doors, then choose a destination.'
+    case 'unsupported-world': return 'Campus directions are not available from here. Go outside, then choose a destination.'
     case 'stair-entrance': return routeFailure(true, to)
     case 'outside-service-area': return `You are ${Math.round(distanceToPaths([pose.x, pose.z]))} m from the nearest campus path. Head toward a path or road, then try again.`
     case 'no-step-free-path': return 'No stairs-free way from here. Step onto a level path or turn off stairs-free routing.'
@@ -890,8 +898,10 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
       walkNav.session.update(pose, time, { indoors: true })
       walkNav.wasIndoors = true
       if (walkNav.arrow) { walkNav.arrow = null; scene.setWalkTurn(null) }
-      $('#walk-instruction').textContent = 'Directions paused indoors'
-      $('#walk-remaining').textContent = `They resume outside · To ${byId(walkNav.to).shortName}`
+      // A route planned from in here names the door to leave by.
+      const door = walkNav.route.portal
+      $('#walk-instruction').textContent = door ? `Leave Block B by the ${door.label.toLowerCase()}` : 'Directions paused indoors'
+      $('#walk-remaining').textContent = `${door ? 'Directions continue' : 'They resume'} outside · To ${byId(walkNav.to).shortName}`
     }
     return
   }

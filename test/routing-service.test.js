@@ -107,7 +107,6 @@ const verifiedDetours = {
 }
 const reviewBy = '2027-03-01'
 const unresolvedDetours = {
-  'admin-block|block-a': { ceiling: 95, reason: 'Whether the avenue door is shared is unconfirmed.' },
   'boys-hostel-north|girls-hostel': { ceiling: 575, reason: 'Hostel quarter roads in OpenStreetMap are unconfirmed.' },
   'boys-hostel-north|boys-hostel-south': { ceiling: 305, reason: 'Hostel quarter roads in OpenStreetMap are unconfirmed.' },
   'boys-hall-4|girls-hostel': { ceiling: 900, reason: 'The Hall 4 to South Complex link is unresolved.' },

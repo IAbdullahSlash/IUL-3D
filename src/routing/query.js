@@ -25,6 +25,14 @@ const DIRECT_HOP = 2.5
 /** Waypoint distances tried to walk round an obstacle onto a path. */
 const DETOUR_RADII = [3, 6, 10]
 const validPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+function insideRing([x, z], ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i], [xj, zj] = ring[j]
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}
 let requests = 0
 
 class Heap {
@@ -62,6 +70,19 @@ class Heap {
 
 export function createRouter(graph, { places }) {
   const placeById = new Map(places.map(place => [place.id, place]))
+  // Where walking off the paths is allowed: { inside(point), avoid: [[x, z], ...][] }.
+  // Off-path connectors and detour waypoints must stay inside and cross no avoided
+  // area. Without a policy, anywhere is allowed (the collision checks still apply).
+  let policy = null
+  // Doors out of interior worlds: { [worldId]: [{ id, label, exit: [x, z] }] }. A
+  // route from inside such a world starts at its exits, on the campus side.
+  let portals = {}
+  const crosses = (a, b, ring) => ring.some((p, i) => {
+    const q = ring[(i + 1) % ring.length]
+    const d = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+    return d(a, b, p) * d(a, b, q) < 0 && d(p, q, a) * d(p, q, b) < 0
+  }) || insideRing(a, ring) || insideRing(b, ring)
+  const offPathAllowed = (a, b) => !policy || ((policy.inside?.(a) ?? true) && (policy.inside?.(b) ?? true) && !(policy.avoid ?? []).some(ring => crosses(a, b, ring)))
   const fail = (code, detail) => ({ ok: false, code, ...(detail ? { detail } : {}) })
 
   /** Whether walking the stretch from → to along a path edge is allowed. */
@@ -117,8 +138,20 @@ export function createRouter(graph, { places }) {
   // An end of the request as links into the graph: [{ node, score, distance, via }].
   function resolve(end, role, options, slack = JOIN_SLACK) {
     if (!end || typeof end !== 'object') return { error: fail('invalid-point') }
-    // Every end belongs to a world; the campus graph serves only the campus.
-    if ((end.worldId ?? CAMPUS) !== CAMPUS) return { error: fail('unsupported-world') }
+    // Every end belongs to a world; the campus graph serves only the campus. From
+    // inside a world with doors, the route starts at each door's campus side.
+    if ((end.worldId ?? CAMPUS) !== CAMPUS) {
+      const exits = portals[end.worldId]
+      if (role !== 'start' || !exits?.length) return { error: fail('unsupported-world') }
+      const links = []
+      for (const portal of exits) {
+        // The door's apron is campus ground the graph vouches for: no walker probe.
+        const outside = resolve({ point: portal.exit }, 'start', { ...options, canReach: undefined }, slack)
+        if (outside.error) continue
+        for (const link of outside.links) links.push({ ...link, via: { ...link.via, origin: portal.exit, portal: { world: end.worldId, ...portal } } })
+      }
+      return links.length ? { links, portal: true } : { error: fail('no-route') }
+    }
     if (end.placeId) {
       const place = placeById.get(end.placeId)
       if (!place) return { error: fail('unknown-place') }
@@ -133,13 +166,14 @@ export function createRouter(graph, { places }) {
     // The connector between the point and its join must be reachable, and for a
     // stairs-free route also step-free (checked separately from reachability).
     const stepFree = (a, b) => !options.stairsFree || dist(a, b) < 1e-6 || !!options.stepFreeEdge?.(a, b)
+    if (policy?.inside && !policy.inside(point)) return { error: fail('outside-service-area') }
     const reach = role === 'start'
-      ? ({ on }) => canReach(on, point) && stepFree(point, on)
-      : ({ on }) => canReach(point, on) && stepFree(on, point)
+      ? ({ on }) => offPathAllowed(point, on) && canReach(on, point) && stepFree(point, on)
+      : ({ on }) => offPathAllowed(on, point) && canReach(point, on) && stepFree(on, point)
     // Via a detour waypoint: point → waypoint, then waypoint → join (or reversed).
     const reachVia = options.canReach && {
-      toWaypoint: w => role === 'start' ? canReach(w, point) && stepFree(point, w) : canReach(point, w) && stepFree(w, point),
-      fromWaypoint: (w, on) => role === 'start' ? canReach(on, w) && stepFree(w, on) : canReach(w, on) && stepFree(on, w),
+      toWaypoint: w => offPathAllowed(point, w) && (role === 'start' ? canReach(w, point) && stepFree(point, w) : canReach(point, w) && stepFree(w, point)),
+      fromWaypoint: (w, on) => offPathAllowed(w, on) && (role === 'start' ? canReach(on, w) && stepFree(w, on) : canReach(w, on) && stepFree(on, w)),
     }
     const { joins, code } = joinsFor(point, reach, reachVia, options.maxDistance ?? MAX_JOIN, slack)
     if (!joins.length) return { error: fail(code) }
@@ -294,7 +328,7 @@ export function createRouter(graph, { places }) {
     const head = [], tail = [], headLegs = [], tailLegs = []
     if (first.via.join) {
       const { join } = first.via
-      head.push(start.point, ...(join.waypoint ? [join.waypoint] : []), join.on)
+      head.push(first.via.origin ?? start.point, ...(join.waypoint ? [join.waypoint] : []), join.on)
       headLegs.push({ name: null, distance: join.gap }, { name: join.edge.name, distance: first.distance - join.gap, width: join.edge.width })
     }
     if (last.via.join) {
@@ -303,7 +337,14 @@ export function createRouter(graph, { places }) {
       tailLegs.push({ name: join.edge.name, distance: last.distance - join.gap, width: join.edge.width }, { name: null, distance: join.gap })
     }
     const legs = [...headLegs, ...edges.map(edge => ({ name: edge.name, distance: edge.distance, kind: edge.kind, width: edge.width })), ...tailLegs]
-    return result([...head, ...pointsOf, ...tail], legs, last.via.entrance ? { entranceId: last.via.entrance.id } : {})
+    const extra = last.via.entrance ? { entranceId: last.via.entrance.id } : {}
+    const out = result([...head, ...pointsOf, ...tail], legs, extra)
+    if (first.via.portal) {
+      const { world, id, label, worldName } = first.via.portal
+      out.portal = { world, id, label }
+      out.steps = [`Leave ${worldName ?? world} by the ${label.toLowerCase()}.`, ...out.steps]
+    }
+    return out
   }
 
   /** Metres from `point` to the nearest path edge. */
@@ -317,5 +358,12 @@ export function createRouter(graph, { places }) {
     return best
   }
 
-  return { route, distanceToPaths, graph }
+  return {
+    route, distanceToPaths, graph,
+    /** Sets the doors out of interior worlds (see `portals` above). */
+    setPortals(next) { portals = next ?? {} },
+    /** Sets where off-path walking is allowed (see `policy` above). */
+    setPolicy(next) { policy = next },
+    get policy() { return policy },
+  }
 }

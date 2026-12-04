@@ -1,6 +1,6 @@
 import { campusPaths } from './campus-site.js'
 import { gazebo } from './site-details.js'
-import { placeById } from './places.js'
+import { placeById, routingGraph } from './places.js'
 import { blockALayout } from './teaching-layouts.js'
 
 // Campus spots from the December 2026 on-site photographs and phone videos
@@ -298,12 +298,21 @@ function blockAFaceX(admin, z) {
 
 export function adminCourtSlots(admin) {
   const c = [], frameA = { x: admin.x, z: admin.z, yaw: admin.rotation }
+  // The walk to Block A's door runs up the court; nothing parks across it.
+  const walk = routingGraph.edges.filter(e => e.name === 'Block A court' || e.name === 'Block A approach')
+  const onWalk = ([x, z]) => walk.some(({ a, b }) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2))
+    // Half a car's length (cars park nose-in across it) plus room to walk past.
+    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < 2.2 + 0.4
+  })
+  const park = slot => { if (!onWalk(slot.position)) c.push(slot) }
   // Nose-in along the Administration Block clear of the ramp; along Block A only
   // where the court is wide enough for a second row.
   for (let z = -23, i = 0; z < adminCourt.z1 - 4.5; z += 2.8, i++) {
-    if (z < -7.8 && i % 3 !== 1) c.push({ position: toWorld(frameA, adminCourt.x1 - 3.6, z), yaw: admin.rotation + Math.PI / 2 })
+    if (z < -7.8 && i % 3 !== 1) park({ position: toWorld(frameA, adminCourt.x1 - 3.6, z), yaw: admin.rotation + Math.PI / 2 })
     const faceX = blockAFaceX(admin, z)
-    if (faceX < -23 && i % 2 === 0) c.push({ position: toWorld(frameA, faceX + 3.0, z), yaw: admin.rotation - Math.PI / 2 })
+    if (faceX < -23 && i % 2 === 0) park({ position: toWorld(frameA, faceX + 3.0, z), yaw: admin.rotation - Math.PI / 2 })
   }
   return c
 }

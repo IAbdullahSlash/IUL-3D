@@ -30,7 +30,7 @@ const libraryPlacement = { x: -15, z: 24, rotation: -0.466 };
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The narrow three-storey wing beside the Administration Block, with blue pointed-arch bays. It houses the Scholarship Cell, whose door faces the paved court shared with the Administration Block. Access from the main avenue is through the entrance in the adjacent Administration Block.",
+    "The narrow three-storey wing beside the Administration Block, with blue pointed-arch bays. It houses the Scholarship Cell, whose door faces the paved court shared with the Administration Block. It has its own entrance, separate from the Administration Block's.",
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
     [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
@@ -70,7 +70,7 @@ export const places = [
     "The single-storey canteen between the lawn and Academic Block D, run as The Lucknow Canteen, has green-tinted glazing over a white dado under a curved blue metal roof. Enter by the north doors under the teal sign at the end of the avenue footpath. Inside, steel tables with green chairs face the serving counters. Glass doors and red steps also face Block D."),
   place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
     [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
-    "White walls and a curved canopy face the Campus Lawn. The building houses university administration and the campus masjid. Walk inside from the avenue door shared with Block A."),
+    "White walls and a curved canopy face the Campus Lawn. The building houses university administration and the campus masjid. Walk inside from the lawn side or from its own door on the avenue."),
   place("gym", "University Gymnasium", "Gym", "Amenities", "gym", "gym",
     [24, -72], [23, 11, 6], "a2652029-6fd4-4f82-a2da-11ed28afd7fa", [81.000277, 26.958642], "Medical drive",
     "The Integral University Sports Academy gymnasium faces the drive by the northern parking area. Its training floor has rows of treadmills and stationary bikes, mirrors, trophy shelves and blue-grey rubber tiles."),
@@ -167,7 +167,8 @@ export const paths = [
 // Entrances visible in the campus images supersede the box-edge estimates.
 // Values are building-local metres, matching the modeled porch and steps.
 const entranceOffsets = {
-  'block-a': [adminLayout.avenueEntry.x, -adminLayout.size[1] / 2 - 0.65],
+  // Block A's own door on the court side; building-local, just outside its steps.
+  'block-a': [blockALayout.size[0] / 2 + 1.2, blockALayout.door.lz],
   cafeteria: [canteenLayout.northDoor.x, -placeById.get('cafeteria').d / 2 - 0.45],
   'block-b': blockBEntrance,
   'block-d': blockDEntrance,
@@ -210,21 +211,31 @@ function nearestPoint(target, path) {
 }
 // The Block N crossing starts on North drive itself (exactly, so it splits the drive).
 paths.push(lane('Block N crossing','walk',3,[nearestPoint([28.2,-39.19], paths.find(p => p.name === 'North drive')),[33.708,-49.467]]));
-const entranceBuildings = { auditorium: 'library', 'examination-cell': 'library', 'block-a': 'admin-block' };
+const entranceBuildings = { auditorium: 'library', 'examination-cell': 'library' };
 const approachBends = {
-  'block-a': [[entranceOffsets['block-a'][0], entranceOffsets['block-a'][1] - 4.8]],
+  // To the court's mouth beyond Block A's end (Administration Block frame, see
+  // approachBendFrames); the court itself is crossed by a routing-only link below.
+  // Leaves the avenue west of where the Gate 1 guide walks.
+  'block-a': [[-21.5, -38.4], [-13.5, -27]],
   cafeteria: [[entranceOffsets.cafeteria[0], entranceOffsets.cafeteria[1] - 4.8]],
   'boys-hostel-south': [[-8, entranceOffsets['boys-hostel-south'][1]]],
   // Approach along the lawn side of the west corner tower.
   'boys-hostel-north': [[-boysHostelNorth.size[0] / 2 - 7, entranceOffsets['boys-hostel-north'][1]]],
   'boys-hall-4': [[27, -21], [27, entranceOffsets['boys-hall-4'][1]]],
 };
+// Bends given in another building's frame (the court belongs to both blocks).
+const approachBendFrames = { 'block-a': 'admin-block' };
+// Paved courts crossed without a drawn walk (no kerbs among the parked cars): from
+// the approach's last bend through these points (same frame) to the entrance, as a
+// routing-only link. Block A: up the court between its wall and the parked cars.
+const courtLinks = { 'block-a': [[-17.6, -12]] };
 for (const item of places) {
   const path = paths.find(p => p.name === item.approach);
   const offset = entranceOffsets[item.id];
   const front = placeById.get(entranceBuildings[item.id]) ?? item;
   const knownEntrance = offset ? entranceFromOffset(front, offset) : null;
-  const bends = (approachBends[item.id] ?? []).map(point => entranceFromOffset(front, point));
+  const bendFrame = placeById.get(approachBendFrames[item.id]) ?? front;
+  const bends = (approachBends[item.id] ?? []).map(point => entranceFromOffset(bendFrame, point));
   const roadPoint = nearestPoint(bends[0] ?? knownEntrance ?? [item.x,item.z],path);
   const dx = roadPoint[0]-item.x, dz = roadPoint[1]-item.z;
   const c = Math.cos(item.rotation), s = Math.sin(item.rotation);
@@ -232,22 +243,38 @@ for (const item of places) {
   const scale = Math.min(1,(item.w/2)/Math.abs(u),(item.d/2)/Math.abs(v));
   item.entrance = knownEntrance ?? [item.x+dx*scale,item.z+dz*scale];
   if (Math.hypot(item.entrance[0]-roadPoint[0],item.entrance[1]-roadPoint[1])>0.01) {
-    const points = [roadPoint, ...bends, item.entrance];
+    // An approach that ends at a court (courtLinks) stops at its last bend.
+    const points = courtLinks[item.id] ? [roadPoint, ...bends] : [roadPoint, ...bends, item.entrance];
     paths.push(lane(item.shortName+' approach','walk',2.8,points));
   }
 }
 
 // Known staircase entrances end at the apron in the route graph. They still
 // require stairs to reach the doorway even if the approach itself is flat.
-const stairEntrances = new Set(['library', 'auditorium', 'block-b', 'block-d', 'block-e', 'block-f',
+const stairEntrances = new Set(['library', 'auditorium', 'block-a', 'block-b', 'block-d', 'block-e', 'block-f',
   'block-n', 'examination-cell', 'admin-block', 'hospital', 'girls-hostel']);
 
 // Each place lists its entrances: the main one every route has used, and any
 // others with what they allow. `arrive` and `depart` say whether routes may end
 // or start there; `stairs` excludes it from stairs-free routes.
 for (const item of places) item.entrances = [{ id: 'main', point: item.entrance, arrive: true, depart: true, stairs: stairEntrances.has(item.id) }];
+// The Administration Block's own avenue door (not shared with Block A), with the
+// drawn approach from the avenue that used to lead there.
+{
+  const admin = placeById.get('admin-block');
+  const front = -adminLayout.size[1] / 2;
+  const point = entranceFromOffset(admin, [adminLayout.avenueEntry.x, front - 0.65]);
+  const apron = entranceFromOffset(admin, [adminLayout.avenueEntry.x, front - 5.45]);
+  paths.push(lane('Admin Block avenue approach', 'walk', 2.8, [nearestPoint(apron, paths.find(p => p.name === 'Main avenue')), apron, point]));
+  admin.entrances.push({ id: 'avenue', label: 'Avenue door', point, arrive: true, depart: true, stairs: false });
+}
 // Routing-only links (not drawn): from a path to an entrance that has no approach lane.
 const connectors = [];
+for (const [id, through] of Object.entries(courtLinks)) {
+  const item = placeById.get(id), frame = placeById.get(approachBendFrames[id]) ?? item;
+  const start = paths.find(p => p.name === item.shortName + ' approach').points.at(-1);
+  connectors.push({ name: item.shortName + ' court', points: [start, ...through.map(p => entranceFromOffset(frame, p)), item.entrance] });
+}
 {
   // Block B side door: arrive only (it leads into the interior, not out), over its step.
   const blockB = placeById.get('block-b');

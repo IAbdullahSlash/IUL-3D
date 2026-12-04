@@ -475,19 +475,16 @@ export function createWalkingView({
       return validWalkView(view) && !!(defaultSpace ??= createSpace()).restore(view)
     },
     clearAccessibleEdges() { accessibleEdges.clear() },
+    // A straight, swept walk from `from` (or the walker) to [x, z]: no sliding round
+    // obstacles, so a reachable answer means the straight line itself is walkable.
     canReach([x, z], from) {
       if (!position) return false
       const ground = space.spawn([x, z], 0)
       if (!ground) return false
       const sample = from ? space.spawn(from, 0) : { ...position }
       if (!sample) return false
-      const length = Math.hypot(x - sample.x, z - sample.z)
-      const steps = Math.ceil(length / 0.12)
-      for (let i = 0; i < steps; i++) {
-        const remaining = steps - i
-        space.advance(sample, (x - sample.x) / remaining, (z - sample.z) / remaining, 0.05, false)
-      }
-      return Math.hypot(x - sample.x, z - sample.z) < 0.13 && Math.abs(sample.y - ground.y) <= 0.5
+      const end = space.traverse([sample.x, sample.z], [x, z], sample.y)
+      return end !== null && Math.abs(end - ground.y) <= 0.5
     },
     recover(saved) {
       const target = saved && space.clear(saved.x, saved.y, saved.z) ? saved : lastSafe

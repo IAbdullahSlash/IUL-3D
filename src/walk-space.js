@@ -282,7 +282,25 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     return true
   }
-  return { spawn, restore, clear, advance, isStepFree, debugNearby, supportAt }
+  /**
+   * Whether a walker can go straight from `a` to `b` without sliding round
+   * anything: the whole body is checked every 5 cm along the line, climbing at
+   * most a step at a time (drops are allowed). Returns the end height, or null.
+   */
+  function traverse(a, b, startHeight) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+    let height = startHeight ?? spawn(a, 0)?.y
+    if (height === undefined || height === null) return null
+    const count = Math.max(1, Math.ceil(length / 0.05))
+    for (let i = 1; i <= count; i++) {
+      const x = a[0] + (b[0] - a[0]) * i / count, z = a[1] + (b[1] - a[1]) * i / count
+      const next = floorAt(x, z, height + stepHeight, true)
+      if (!Number.isFinite(next) || next - height > stepHeight || !clear(x, next, z)) return null
+      height = next
+    }
+    return height
+  }
+  return { spawn, restore, clear, advance, isStepFree, traverse, debugNearby, supportAt }
 }
 
 const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])

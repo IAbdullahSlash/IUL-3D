@@ -3,6 +3,10 @@
 // 2026 on-site photograph of the Scholarship Cell (references/onsite).
 export const blockALayout = {
   center: [-221, 10.35], size: [14, 54.1, 11.4], yaw: -0.7658,
+  // Its own ground-floor door on the court side (+x), under the SCHOLARSHIP CELL
+  // board; building-local z. Block A and the Administration Block have separate
+  // entrances (site owner, December 2026).
+  door: { lz: -12, width: 2.4 },
 }
 
 // Block E's +Z side faces the ground. Its opposite elevation faces Block D.

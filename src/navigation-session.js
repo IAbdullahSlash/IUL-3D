@@ -7,8 +7,11 @@ import { ARRIVAL_RADIUS } from './walk-navigation.js'
 // caller supplies poses, the time, reachability and a planner, and renders the
 // view this returns.
 //
-// States: navigating → off-route → (replanned) navigating; arrived; suspended
-// (indoors, where campus routes do not apply); cancelled.
+// States: navigating → off-route → (replanned) navigating, or failed after repeated
+// failed replans (still retrying slowly); arrived; suspended (indoors, where campus
+// routes do not apply); cancelled. A planner may answer at once or with a promise:
+// one replan runs at a time, and an answer for a route that has since been replaced
+// or cancelled is discarded.
 
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
 const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle))
@@ -28,6 +31,8 @@ const THEN_WITHIN = 14
 export const PREPARE_AT = 30, NOW_AT = 9
 /** Past the corner by this much, a maneuver is done. */
 const DONE_AFTER = 2.5
+/** Consecutive failed replans before the session reports it has failed. */
+const FAIL_AFTER = 5
 /** Fastest plausible travel (cycling), m/s, for matching. */
 const MAX_SPEED = 7
 
@@ -207,6 +212,24 @@ export function createNavigationSession(route, destination, options = {}) {
   // beyond the corridor plus 1.5 m, so the decision does not flicker at the edge.
   const corridorAt = s => options.corridor ?? nav.corridorAt(s ?? 0)
 
+  let pending = null, settled = null
+  /** Installs a replanned route, or records a failure; returns the new match when installed. */
+  function accept(next, time, point) {
+    if (next?.ok !== false && next?.points?.length > 1) {
+      install(next)
+      failures = 0
+      retryAt = time + 3000
+      state = 'navigating'
+      const match = matchOnRoute(nav, point, null, { global: true })
+      station = match.station
+      return match
+    }
+    failures++
+    retryAt = time + Math.min(8000, 1800 * 2 ** (failures - 1))
+    // After repeated failures, say so plainly; replanning keeps trying slowly.
+    if (failures >= FAIL_AFTER) state = 'failed'
+    return null
+  }
   function install(next) {
     current = next
     nav = buildNavigation(next, options)
@@ -239,24 +262,34 @@ export function createNavigationSession(route, destination, options = {}) {
     // Leaving the route: beyond the corridor for most of a second.
     if (away > leaveAt) {
       offSince ??= time
-      if (time - offSince > 900) state = 'off-route'
+      if (time - offSince > 900 && state === 'navigating') state = 'off-route'
     } else if (away <= corridor) {
       offSince = null
-      if (state === 'off-route') state = 'navigating'
+      if (state === 'off-route' || state === 'failed') { state = 'navigating'; failures = 0 }
     }
-    if (state === 'off-route' && plan && time >= retryAt) {
-      const next = plan()
-      if (next?.ok !== false && next?.points?.length > 1) {
-        install(next)
-        failures = 0
-        retryAt = time + 3000
-        state = 'navigating'
-        match = matchOnRoute(nav, point, null, { global: true })
-        station = match.station
-        return view(pose, { rerouted: true, match })
+    // A replan that finished in the background: take it only if it belongs to the
+    // route still in use (nothing replaced or cancelled it meanwhile).
+    if (settled) {
+      const { result, forVersion } = settled
+      settled = null
+      if (forVersion === version && (state === 'off-route' || state === 'failed')) {
+        const done = accept(result, time, point)
+        if (done) return view(pose, { rerouted: true, match: done })
       }
-      failures++
-      retryAt = time + Math.min(8000, 1800 * 2 ** (failures - 1))
+    }
+    if ((state === 'off-route' || state === 'failed') && plan && !pending && time >= retryAt) {
+      const next = plan()
+      if (next && typeof next.then === 'function') {
+        // One replan at a time; its answer is applied on a later update.
+        const forVersion = version
+        pending = next.then(
+          result => { pending = null; settled = { result, forVersion } },
+          () => { pending = null; settled = { result: null, forVersion } },
+        )
+      } else {
+        const done = accept(next, time, point)
+        if (done) return view(pose, { rerouted: true, match: done })
+      }
     }
     // The next maneuver is the first the walker is not yet past (by DONE_AFTER on its
     // outgoing leg), so walking back past a corner brings its cue back.
@@ -278,6 +311,7 @@ export function createNavigationSession(route, destination, options = {}) {
     if (state === 'arrived') instruction = `You’ve reached ${name}`
     else if (state === 'suspended') instruction = 'Directions paused indoors'
     else if (state === 'off-route') instruction = 'Return to the route'
+    else if (state === 'failed') instruction = 'No route from here. Return to the route or choose another destination.'
     else if (!next) instruction = `Continue to ${name}`
     else if (phase === 'continue') {
       const road = nav.nameAt(s)
@@ -305,7 +339,9 @@ export function createNavigationSession(route, destination, options = {}) {
     get navigation() { return nav },
     get progress() { return station ?? 0 },
     /** Replaces the route now (a caller-driven replan). */
-    replace(next) { install(next); state = 'navigating' },
-    cancel() { state = 'cancelled' },
+    replace(next) { install(next); state = 'navigating'; failures = 0 },
+    cancel() { state = 'cancelled'; version++ },
+    /** Whether a background replan is running. */
+    get replanning() { return !!pending },
   }
 }
