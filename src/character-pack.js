@@ -26,7 +26,7 @@ export const characterPack = {
   animationSource: { men: 'Casual_2', women: 'Casual' },
   player: 'player',
   // Campus NPCs (see campus-npcs.js) and the figure each one is.
-  npcs: { aisha: 'aisha', rohan: 'rohan', zoya: 'zoya', imran: 'imran', kabir: 'kabir', sana: 'sana', meera: 'meera', farhan: 'farhan' },
+  npcs: { aisha: 'aisha', rohan: 'rohan', zoya: 'zoya', imran: 'imran', kabir: 'kabir', sana: 'sana', meera: 'meera', farhan: 'farhan', faizan: 'faizan', nandini: 'nandini', yusuf: 'yusuf' },
   // The campus crowd's looks; crowd students cycle through them.
   crowd: ['crowd-1', 'crowd-2', 'crowd-3', 'crowd-4', 'crowd-5', 'crowd-6', 'crowd-7', 'crowd-8'],
   // Build-time casting: rig, base outfit, parts swapped in from other outfits
@@ -43,6 +43,9 @@ export const characterPack = {
     sana: { rig: 'women', outfit: 'Suit', props: ['sling', 'lanyard'], propColors: { sling: '#7a4a2e', lanyard: '#b0302c' }, colors: { Skin: '#a06a48', Hair_Brown: hair, Hair_Blond: hair, Black: '#3a3f58' } },
     meera: { rig: 'women', outfit: 'Casual', props: ['backpack'], propColors: { bag: '#c0392b' }, colors: { Skin: '#8f5c3d', Hair_Brown: hair, Hair_Blond: hair, White: '#f0ece2', Orange: '#22262e' } },
     farhan: { rig: 'men', outfit: 'Worker', parts: { Head: 'Casual_2' }, props: ['lanyard', 'folder'], propColors: { folder: '#2f4f8b', lanyard: '#e07b1f' }, colors: { Skin: '#7d5034', Hair: hair, Eyebrows: hair, Worker_Vest: '#2f6fb5' } },
+    faizan: { rig: 'men', outfit: 'Casual_2', props: ['lanyard', 'sling'], propColors: { sling: '#3b2f24', lanyard: '#2f8f5b' }, colors: { Skin: '#9c6a48', Skin_Darker: '#8a5a3c', Hair: hair, Eyebrows: hair, Red_Dark: '#2f6f4f' } },
+    nandini: { rig: 'women', outfit: 'Formal', props: ['folder', 'lanyard'], propColors: { folder: '#6b2f3a', lanyard: '#1f3f7f' }, colors: { Skin: '#b5815e', Brown: hair, Red: hair, LimeGreen: '#34466e', Gold: '#d8c9a8' } },
+    yusuf: { rig: 'men', outfit: 'Casual_Hoodie', parts: { Legs: 'Casual_2', Feet: 'Casual_2' }, props: ['backpack'], propColors: { bag: '#2b2b30' }, colors: { Skin: '#a26e4c', Hair: hair, Eyebrows: hair, Purple: '#c46a1f' } },
     'crowd-1': { rig: 'men', outfit: 'Casual_2', props: ['backpack'], propColors: { bag: '#2e5c8a' }, colors: { Skin: '#a46b47', Hair: hair, Eyebrows: hair, Red_Dark: '#33475e' } },
     'crowd-2': { rig: 'women', outfit: 'Casual', props: ['sling', 'lanyard'], propColors: { sling: '#5b3b29' }, colors: { Skin: '#b88660', Hair_Brown: hair, Hair_Blond: hair, White: '#d8a32b', Orange: '#3a3a40' } },
     'crowd-3': { rig: 'men', outfit: 'Casual_Hoodie', parts: { Legs: 'Casual_2', Feet: 'Casual_2' }, props: ['backpack'], propColors: { bag: '#1f1f22' }, colors: { Skin: '#8c5a3a', Hair: hair, Eyebrows: hair, Purple: '#7a2733' } },

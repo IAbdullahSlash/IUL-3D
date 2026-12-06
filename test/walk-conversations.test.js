@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { campusNpcs } from '../src/campus-npcs.js'
+import { arrivalLine, companionChatter, dialogues, landmarkLines } from '../src/campus-dialogue.js'
+import { placeById, places } from '../src/places.js'
+import { createNpcSimulation, escortSpacing, updateEscort } from '../src/walk-npcs.js'
+import { createEscortTalk } from '../src/walk-escort.js'
+
+test('every NPC has a dialogue whose choices all lead somewhere real', () => {
+  for (const npc of campusNpcs) {
+    const tree = dialogues[npc.id]
+    assert.ok(tree?.start, `${npc.id} has a dialogue`)
+    for (const [id, node] of Object.entries(tree)) {
+      assert.ok(node.line.length > 10, `${npc.id}.${id} says something`)
+      assert.ok(node.options.length >= 1, `${npc.id}.${id} offers a choice`)
+      for (const option of node.options) {
+        const kinds = ['next', 'about', 'go', 'route', 'tour', 'join'].filter((kind) => option[kind] !== undefined)
+        assert.equal(kinds.length, 1, `${npc.id}.${id} "${option.label}" does one thing`)
+        if (option.next) assert.ok(tree[option.next], `${npc.id}.${id} → ${option.next}`)
+        for (const place of [option.about, option.go, option.route].filter(Boolean)) assert.ok(placeById.has(place), `${npc.id} knows ${place}`)
+        if (option.join) assert.ok(npc.companion, `${npc.id} offers to walk along only as a companion`)
+      }
+    }
+    // Every node can be reached from the start.
+    const seen = new Set(['start']), queue = ['start']
+    while (queue.length) for (const option of tree[queue.shift()].options) if (option.next && !seen.has(option.next)) { seen.add(option.next); queue.push(option.next) }
+    assert.deepEqual([...seen].sort(), Object.keys(tree).sort(), `${npc.id} has no stranded nodes`)
+  }
+  assert.ok(campusNpcs.some((npc) => npc.guide) && campusNpcs.some((npc) => npc.companion), 'someone guides and someone walks along')
+})
+
+test('landmark lines and small talk belong to real places and companions', () => {
+  for (const id of Object.keys(landmarkLines)) assert.ok(placeById.has(id), `${id} is a place`)
+  for (const id of Object.keys(companionChatter)) assert.ok(campusNpcs.find((npc) => npc.id === id)?.companion, `${id} is a companion`)
+  assert.match(arrivalLine(placeById.get('library')), /^Here we are, Central Library\./)
+})
+
+const flat = (point) => ({ x: point[0], y: 0, z: point[1] })
+
+test('a guide walks the route ahead, waits for a walker who falls behind, and says when it arrives', () => {
+  const sim = createNpcSimulation([campusNpcs[0]], { snap: flat, groundAt: () => 0 })
+  const npc = sim.npcs[0]
+  Object.assign(npc, { x: 0, z: 0 })
+  sim.startGuide(npc.id, [[0, 0], [0, 20]], 'library')
+  const walker = { x: 0, y: 0, z: -1 }
+  for (let i = 0; i < 60; i++) sim.update(1 / 10, walker)
+  assert.ok(npc.z > escortSpacing.guideWait - 1 && npc.z <= escortSpacing.guideWait + .5, `waits about ${escortSpacing.guideWait} m ahead (${npc.z.toFixed(1)})`)
+  assert.equal(npc.state, 'wait')
+  for (let i = 0; i < 400 && !npc.escort.arrived; i++) { walker.z = npc.z - 2; sim.update(1 / 10, walker) }
+  assert.ok(npc.escort.arrived && Math.abs(npc.z - 20) < .01, 'reaches the end of the route')
+  assert.deepEqual(sim.drainEvents().map((event) => event.type), ['arrived'])
+  assert.equal(sim.escort, npc)
+})
+
+test('a companion follows the walker\'s footsteps, keeps its distance and catches up after a jump', () => {
+  const companion = campusNpcs.find((npc) => npc.companion)
+  const sim = createNpcSimulation([companion], { snap: flat, snapBehind: (pose) => ({ x: pose.x, y: pose.y, z: pose.z - 2 }) })
+  const npc = sim.npcs[0]
+  Object.assign(npc, { x: 0, z: 0 })
+  sim.startCompanion(npc.id)
+  // The walker goes round a corner; the companion must take the corner too.
+  const walker = { x: 0, y: 0, z: 0, heading: 0 }
+  for (let i = 0; i < 100; i++) { if (i < 50) walker.z += .1; else walker.x += .1; sim.update(1 / 10, walker) }
+  for (let i = 0; i < 40; i++) sim.update(1 / 10, walker)
+  const gap = Math.hypot(walker.x - npc.x, walker.z - npc.z)
+  assert.ok(gap <= escortSpacing.follow + .3 && gap > 1, `keeps about ${escortSpacing.follow} m (${gap.toFixed(2)})`)
+  assert.ok(npc.z > 4, 'went up the first leg rather than cutting the corner')
+  walker.x += 100
+  sim.update(1 / 10, walker)
+  assert.deepEqual(sim.drainEvents().map((event) => event.type), ['caught-up'])
+  assert.ok(Math.hypot(walker.x - npc.x, walker.z - npc.z) < 3)
+  assert.deepEqual(sim.obstaclesNear(walker), [], 'never blocks the walker')
+})
+
+test('only one person escorts at a time, and a sent-home escort walks back to its stop', () => {
+  const [guide, companion] = [campusNpcs.find((npc) => npc.guide), campusNpcs.find((npc) => npc.companion && !npc.guide)]
+  const sim = createNpcSimulation([guide, companion], { snap: flat, plan: (from, to) => [from, to] })
+  const [a, b] = sim.npcs
+  sim.startCompanion(b.id)
+  sim.startGuide(a.id, [[a.x, a.z + 5]], 'library')
+  assert.equal(b.escort.kind, 'home', 'the companion heads home when a guide takes over')
+  const walker = { x: 1e4, y: 0, z: 1e4 }
+  for (let i = 0; i < 2000 && b.escort; i++) sim.update(1 / 10, walker)
+  assert.equal(b.escort, null)
+  assert.deepEqual([b.x, b.z], [b.anchors[b.stop][0], b.anchors[b.stop][2]])
+  sim.resetEscorts()
+  assert.equal(a.escort, null)
+})
+
+test('an escort remarks on each place once as they pass it, and a companion makes small talk', () => {
+  const library = placeById.get('library'), canteen = placeById.get('cafeteria')
+  const talk = createEscortTalk(places, { random: () => 0 })
+  const npc = { id: 'yusuf', x: library.x + 500, z: library.z, state: 'walk', escort: { kind: 'follow' } }
+  talk.begin(npc)
+  const said = []
+  const walkFor = (seconds) => { for (let t = 0; t < seconds; t += .5) { const line = talk.update(npc, .5); if (line) said.push(line) } }
+  walkFor(10)
+  Object.assign(npc, { x: library.x, z: library.z })
+  walkFor(10)
+  assert.equal(said.filter((line) => line === landmarkLines.library).length, 1, 'mentions the library once')
+  walkFor(20)
+  assert.equal(said.filter((line) => line === landmarkLines.library).length, 1, 'and not again')
+  Object.assign(npc, { x: canteen.x + 900, z: canteen.z + 900 })
+  walkFor(80)
+  assert.ok(said.some((line) => companionChatter.yusuf.includes(line)), 'small talk on a quiet stretch')
+  assert.equal(talk.update({ ...npc }, 100), null, 'only the escort talks')
+})
+
+test('updateEscort heads home straight away once the walker is far, without a path', () => {
+  const npc = { x: 5, y: 0, z: 5, yaw: 0, phase: 0, anchors: [[0, 0, 0]], stop: 0, escort: { kind: 'home', path: null, index: 0 } }
+  assert.equal(updateEscort(npc, .1, { x: 5, y: 0, z: 7 }), null, 'waits while the walker is near')
+  assert.equal(updateEscort(npc, .1, { x: 50, y: 0, z: 50 }), 'home')
+  assert.deepEqual([npc.x, npc.z, npc.escort], [0, 0, null])
+})
+
+test('a guide left behind gives up and heads home, by time or by distance', () => {
+  const sim = createNpcSimulation([campusNpcs[0]], { snap: flat, plan: (from, to) => [from, to] })
+  const npc = sim.npcs[0]
+  sim.startGuide(npc.id, [[npc.x, npc.z + 30]], 'library')
+  const walker = { x: npc.x + 10, y: 0, z: npc.z }
+  for (let t = 0; t < escortSpacing.giveUp - 1; t += .1) sim.update(.1, walker)
+  assert.equal(npc.escort.kind, 'guide', 'still waiting within the minute')
+  for (let t = 0; t < 2; t += .1) sim.update(.1, walker)
+  assert.notEqual(npc.escort?.kind, 'guide', 'heading home (or already there)')
+  assert.deepEqual(sim.drainEvents().map((event) => event.type).slice(0, 1), ['gave-up'])
+  sim.resetEscorts()
+  sim.startGuide(npc.id, [[npc.x, npc.z + 30]], 'library')
+  sim.update(.1, { x: npc.x + escortSpacing.abandon + 5, y: 0, z: npc.z })
+  assert.notEqual(npc.escort?.kind, 'guide', 'a walker who rides or travels away is abandoned at once')
+})
+
+test('with reduced motion only the escort moves', () => {
+  const [guide, other] = [campusNpcs.find((npc) => npc.guide), campusNpcs.find((npc) => !npc.guide && !npc.companion)]
+  const sim = createNpcSimulation([guide, other], { snap: flat })
+  const [a, b] = sim.npcs
+  const before = { x: b.x, z: b.z, state: b.state, timer: b.timer }
+  sim.startGuide(a.id, [[a.x, a.z + 10]], 'library')
+  const walker = { x: a.x, y: 0, z: a.z - 1 }
+  for (let i = 0; i < 30; i++) sim.update(.1, walker, { escortsOnly: true })
+  assert.ok(a.z > a.anchors[0][2] + 2, 'the guide walks')
+  assert.deepEqual({ x: b.x, z: b.z, state: b.state, timer: b.timer }, before, 'everyone else holds still')
+})
+
+test('a guide follows the ground between route corners', () => {
+  const sim = createNpcSimulation([campusNpcs[0]], { snap: flat, groundAt: (x, z) => (z > 5 ? .3 : 0) })
+  const npc = sim.npcs[0]
+  Object.assign(npc, { x: 0, y: 0, z: 0 })
+  sim.startGuide(npc.id, [[0, 0], [0, 10]], 'library')
+  const walker = { x: 0, y: 0, z: -1 }
+  for (let i = 0; i < 80 && npc.z < 8; i++) { walker.z = npc.z - 1.5; sim.update(.1, walker) }
+  assert.ok(npc.z > 7 && Math.abs(npc.y - .3) < .02, `up the step halfway along a straight leg (y ${npc.y.toFixed(3)})`)
+})
+
+test('a companion jumps behind a walker who was moved, but never onto another floor', () => {
+  const companion = campusNpcs.find((npc) => npc.companion)
+  let floor = 0
+  const sim = createNpcSimulation([companion], { snap: flat, snapBehind: (pose) => ({ x: pose.x, y: floor, z: pose.z - 2 }) })
+  const npc = sim.npcs[0]
+  Object.assign(npc, { x: 0, y: 0, z: 0 })
+  sim.startCompanion(npc.id)
+  const walker = { x: 0, y: 0, z: 2, heading: 0 }
+  sim.update(.1, walker)
+  // Quick travel 10 m across a wall: no straight walk along the gap.
+  walker.x += 10
+  sim.update(.1, walker)
+  assert.deepEqual(sim.drainEvents().map((event) => event.type), ['caught-up'])
+  assert.ok(Math.abs(npc.x - walker.x) < .01 && Math.abs(npc.yaw - Math.PI) < 1e-6, 'behind the walker, facing their way')
+  // On a balcony 4 m up with no spot on that floor: wait, retrying once a second.
+  walker.y = 4
+  floor = 0
+  for (let i = 0; i < 10; i++) sim.update(.1, walker)
+  assert.equal(sim.drainEvents().length, 0)
+  assert.equal(npc.y, 0, 'stays on its own floor')
+  floor = 4
+  for (let i = 0; i < 11; i++) sim.update(.1, walker)
+  assert.deepEqual(sim.drainEvents().map((event) => event.type), ['caught-up'])
+  assert.equal(npc.y, 4)
+})
+
+test('an arrived guide settles onto the ground, and a companion follows footsteps up a stair', () => {
+  const sim = createNpcSimulation([campusNpcs[0]], { snap: flat, groundAt: (x, z) => (z > 9.9 ? .3 : 0) })
+  const npc = sim.npcs[0]
+  Object.assign(npc, { x: 0, y: 0, z: 0 })
+  sim.startGuide(npc.id, [[0, 10]], 'library')
+  const walker = { x: 0, y: 0, z: -1 }
+  for (let i = 0; i < 120 && !npc.escort.arrived; i++) { walker.z = npc.z - 1.5; sim.update(.1, walker) }
+  for (let i = 0; i < 10; i++) sim.update(.1, walker)
+  assert.ok(Math.abs(npc.y - .3) < .02, `standing on the platform (${npc.y.toFixed(3)})`)
+
+  const companion = campusNpcs.find((n) => n.companion)
+  const stairs = createNpcSimulation([companion], { snap: flat, snapBehind: () => null })
+  const friend = stairs.npcs[0]
+  Object.assign(friend, { x: 0, y: 0, z: 0 })
+  stairs.startCompanion(friend.id)
+  // Up a straight flight: 0.6 m higher per metre walked, to a floor 3 m up.
+  const climber = { x: 0, y: 0, z: 0, heading: 0 }
+  for (let i = 0; i < 80; i++) { climber.z = Math.min(8, climber.z + .1); climber.y = Math.min(3, climber.z * .6); stairs.update(.1, climber) }
+  for (let i = 0; i < 40; i++) stairs.update(.1, climber)
+  assert.ok(friend.y > 2.5 && Math.hypot(climber.x - friend.x, climber.z - friend.z) < 2, `followed up the stairs (y ${friend.y.toFixed(2)})`)
+})

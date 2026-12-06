@@ -63,9 +63,10 @@ export function createFigureBatch(scene, actors, looks, { name = 'Figures' } = {
       mesh.setMorphAt(i, { morphTargetInfluences: weights })
     })
     weights.fill(0)
+    if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true
     meshes.push({ mesh, members, matrix, frames, cycle, ride, weights, influences: { morphTargetInfluences: weights } })
     members.forEach((actor, index) => state.set(actor, {
-      index, travelled: 0, idle: 1, last: null,
+      index, travelled: 0, idle: 1, lastX: NaN, lastZ: NaN,
       seed: (Math.imul(actors.indexOf(actor) + 1, 0x9e3779b1) >>> 0) / 2 ** 32,
     }))
   }
@@ -105,8 +106,9 @@ export function createFigureBatch(scene, actors, looks, { name = 'Figures' } = {
             weights[ride] = 1
           } else {
             // Walked distance drives the cycle; standing eases into the idle pose.
-            const step = s.last ? Math.hypot(actor.x - s.last.x, actor.z - s.last.z) : 0
-            s.last = { x: actor.x, z: actor.z }
+            const step = Number.isNaN(s.lastX) ? 0 : Math.hypot(actor.x - s.lastX, actor.z - s.lastZ)
+            s.lastX = actor.x
+            s.lastZ = actor.z
             const moving = step < 2 && dt > 0 && step / dt > .25
             if (step < 2) s.travelled += step
             s.idle = THREE.MathUtils.clamp(s.idle + (moving ? -dt : dt) * 4, 0, 1)

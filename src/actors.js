@@ -628,6 +628,11 @@ export function createActors(scene, { paths, places }) {
       traffic.update(time, place);
       mounted.update(time, follow);
     },
+    /** Rewrites the students' and riders' instances where they stand (after a stand-in handoff). */
+    redraw() {
+      students.update(time, () => {});
+      mounted.update(time, () => {});
+    },
     setLayer(key, enabled) {
       if (key === 'students') students.group.visible = enabled;
       if (key === 'traffic' || key === 'vehicles') traffic.group.visible = mounted.group.visible = enabled;

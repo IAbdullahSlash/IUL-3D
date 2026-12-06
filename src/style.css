@@ -1385,6 +1385,65 @@ dialog::backdrop {
 .walk-gyro-settings {
   display: none;
 }
+.walk-speech {
+  position: absolute;
+  z-index: 5;
+  /* Above the interaction prompt (bottom: 96px), never under a finger. */
+  bottom: 142px;
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(25, 56, 46, .9);
+  box-shadow: 0 2px 14px #1930264d;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.walk-escort {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 13px;
+  border-radius: 8px;
+  background: var(--walk-panel, #1e352c);
+  color: #fff;
+  font-size: 13px;
+}
+.walk-escort button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid #a5dcc466;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* On narrow screens the top row is full: sit below the Route and Find buttons, left of the minimap. */
+@media (max-width: 720px) {
+  .walk-escort {
+    top: 120px;
+    left: 12px;
+    transform: none;
+    max-width: calc(100% - 150px);
+  }
+}
+.walk-speech strong {
+  display: block;
+  color: #a5dcc4;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 #walk-message {
   position: absolute;
   z-index: 5;
@@ -1407,6 +1466,7 @@ dialog::backdrop {
 }
 @media (any-pointer: coarse) {
   .walk-gyro-settings { display: block; }
+  .walk-speech { bottom: 168px; }
   .walk-hint {
     display: none;
   }

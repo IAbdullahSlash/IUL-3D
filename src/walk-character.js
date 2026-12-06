@@ -158,6 +158,9 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
     dispose() {
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
+      // Each clone owns its skeleton (and its bone texture); geometry and materials are shared.
+      model.traverse((node) => { if (node.isSkinnedMesh) node.skeleton.dispose() })
+      book?.removeFromParent()
       group.removeFromParent()
     },
   }

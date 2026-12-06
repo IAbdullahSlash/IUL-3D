@@ -10,7 +10,7 @@ import { createAnimatedCharacter } from './walk-character.js'
 // off the paving, so each stand-in samples the ground about five times a second.
 // A student riding a motorbike (`ride` set, actors.js) sits at its bike's height.
 export function createCrowdCharacters(world, models, { limit, groundAt = () => undefined, ground = 0.24, enter = 30, leave = 36 }) {
-  const pools = new Map(), assigned = new Map(), last = new Map(), heights = new Map()
+  const pools = new Map(), assigned = new Map(), last = new Map(), heights = new Map(), chosen = new Set()
   let created = 0
 
   function acquire(look) {
@@ -36,27 +36,34 @@ export function createCrowdCharacters(world, models, { limit, groundAt = () => u
 
   return {
     get active() { return assigned.size },
-    /** `near` is [{ actor, distance }] nearest first (actors.studentsNear). */
+    /**
+     * `near` is [{ actor, distance }] nearest first (actors.studentsNear).
+     * Returns true when a student was handed to or back from a stand-in.
+     */
     update(near, dt) {
-      const chosen = new Set()
+      let changed = false
+      chosen.clear()
       for (const { actor, distance } of near) {
         if (chosen.size >= limit()) break
         if (distance <= (assigned.has(actor) ? leave : enter)) chosen.add(actor)
       }
-      for (const actor of [...assigned.keys()]) if (!chosen.has(actor)) release(actor)
+      for (const actor of assigned.keys()) if (!chosen.has(actor)) { release(actor); changed = true }
       for (const actor of chosen) {
         let character = assigned.get(actor)
         if (!character) {
           character = acquire(actor.look)
           if (!character) continue
           assigned.set(actor, character)
+          changed = true
         }
         actor.hidden = true
         character.group.visible = true
-        const previous = last.get(actor)
+        let previous = last.get(actor)
         const step = previous ? Math.hypot(actor.x - previous.x, actor.z - previous.z) : 0
         const speed = dt > 0 && step < 2 ? step / dt : 0
-        last.set(actor, { x: actor.x, z: actor.z })
+        if (!previous) last.set(actor, previous = { x: 0, z: 0 })
+        previous.x = actor.x
+        previous.z = actor.z
         let height = heights.get(actor)
         if (!height || (height.wait -= dt) <= 0) {
           const target = (actor.ride ? undefined : groundAt(actor.x, actor.z)) ?? actor.y ?? ground
@@ -67,6 +74,7 @@ export function createCrowdCharacters(world, models, { limit, groundAt = () => u
         character.setPose({ x: actor.x, y: height.y, z: actor.z }, actor.yaw)
         character.update(dt, { speed, ride: actor.ride })
       }
+      return changed
     },
     /** Hands every student back to the instanced crowd. */
     clear() { for (const actor of [...assigned.keys()]) release(actor) },

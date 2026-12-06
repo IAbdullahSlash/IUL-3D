@@ -462,6 +462,14 @@ export function createWalkingView({
       return getSpace().isStepFree(a, b, usePlayerHeight ? position?.y : undefined)
     },
     groundHeight(point) { return space?.spawn(point, 0)?.y },
+    /** True if the walker can walk straight to [x, z] and arrive at height y, on any floor. */
+    reachesAtHeight([x, z], y) {
+      if (!position) return false
+      const end = space.traverse([position.x, position.z], [x, z], position.y)
+      return end !== null && Math.abs(end - y) <= 0.5
+    },
+    /** Walkable support at [x, z] within a step of height y (any floor), or null. */
+    supportNear(point, y) { return space?.supportAt(point[0], point[1], y) ?? null },
     // Route stretches are campus geometry, so they are checked against the campus
     // collision space even while the walker is inside an interior.
     stepFreeEdge(a, b) {

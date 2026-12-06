@@ -36,7 +36,7 @@ test('every character the walk uses ships with its rig clips, a modest mesh and 
     assert.ok(triangles > 2000 && triangles <= characterPack.maxTrianglesPerModel, `${id} has ${triangles} triangles`)
     assert.ok(json.meshes.every((mesh) => mesh.primitives.length === 1), `${id} draws each part in one call`)
   }
-  assert.ok(bytes < 2e6, `character download stays under 2 MB (${bytes} bytes)`)
+  assert.ok(bytes < 2.5e6, `character download stays under 2.5 MB (${bytes} bytes)`)
 })
 
 test('the crowd ships its student looks and their instanced walk-cycle figures', () => {

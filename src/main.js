@@ -16,6 +16,7 @@ import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
 import { campusNpcs } from './campus-npcs.js'
+import { dialogues } from './campus-dialogue.js'
 import { defaultWalkHour } from './walk-atmosphere.js'
 import { campusTime, clockLabel, isNightHour } from './walk-clock.js'
 import { createWalkRecording, decodeWalkView, encodeWalkView, getViewpoints, saveViewpoints, viewpointLimit } from './walk-viewpoints.js'
@@ -195,6 +196,8 @@ $('#app').innerHTML = `<header class="topbar">
     <div class="walk-replay-bar" id="walk-replay-bar" hidden><span>Replaying your walk</span><button data-action="cancel-walk-replay">End replay</button></div>
     <span id="walk-recording-badge" class="walk-recording-badge" hidden>Recording walk</span>
     <div id="walk-message" role="status" hidden></div>
+    <div id="walk-speech" class="walk-speech" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
+    <div id="walk-escort" class="walk-escort" hidden><span></span><button type="button" data-action="end-escort">End</button></div>
     <div id="announcer" role="status" class="sr"></div>
   </section>
 </main>
@@ -708,6 +711,7 @@ function startWalking(options, label = 'Gate 1') {
   $('#walk-hud').inert = false
   clearTimeout(walkMessageTimer)
   $('#walk-message').hidden = true
+  $('#walk-speech').hidden = true
   if (!state.walking) returnFocus = document.activeElement
   state.walking = true
   clearWalkGuidance(false)
@@ -866,6 +870,9 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
     return false
   }
   activeTour = tour
+  // Directions from anywhere (picker, tour, a person) replace a guide's walk.
+  const escort = scene.escort
+  if (escort?.kind === 'guide') scene.sendHome(escort.id)
   if (walkRoutePicker.open) walkRoutePicker.close()
   // A route from here replaces the planner's route: leaving walk mode must not
   // bring back an older plan for somewhere else.
@@ -878,7 +885,24 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
   $('#viewport').focus({ preventScroll: true })
   return true
 }
+// Who is walking with you, with a way to send them back from anywhere.
+let escortShown = null
+function syncEscortBar() {
+  const escort = state.walking ? scene?.escort : null
+  const key = escort ? `${escort.id}:${escort.kind}:${escort.placeId}` : null
+  if (key === escortShown) return
+  escortShown = key
+  const bar = $('#walk-escort')
+  bar.hidden = !escort
+  if (!escort) return
+  const npc = npcScripts.get(escort.id)
+  bar.querySelector('span').textContent = escort.kind === 'guide'
+    ? `${npc.name} is taking you to ${byId(escort.placeId)?.shortName ?? 'a place'}`
+    : `${npc.name} is walking with you`
+  bar.querySelector('button').setAttribute('aria-label', escort.kind === 'guide' ? `Stop following ${npc.name}` : `Send ${npc.name} back`)
+}
 function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) {
+  syncEscortBar()
   const inBlockB = scene?.activeWorld === 'block-b'
   const zoneChanged = zoneLabel !== undefined && zoneLabel !== activeZoneLabel
   if (zoneLabel !== undefined) activeZoneLabel = zoneLabel
@@ -1027,7 +1051,7 @@ function renderWalkFind() {
     button.dataset.id = entry.id
     button.innerHTML = `${icon(entry.kind === 'npc' ? 'footprints' : 'map-pin', 15)}<span><strong></strong><small></small></span>`
     button.querySelector('strong').textContent = entry.title
-    button.querySelector('small').textContent = entry.kind === 'npc' ? `Person · ${entry.detail}` : entry.detail
+    button.querySelector('small').textContent = entry.kind === 'npc' ? `Fictional character · ${entry.detail}` : entry.detail
     item.append(button)
     return item
   }))
@@ -1080,14 +1104,42 @@ function endWalkPreview(go) {
     }
   })
 }
-function farewell() {
+function farewell(walking) {
   const button = document.createElement('button')
   button.className = 'secondary'
   button.dataset.action = 'close-walk-talk'
-  button.textContent = 'Thanks, bye'
+  button.textContent = walking ? 'Let’s keep going' : 'Thanks, bye'
   return button
 }
-function renderTalk(npc, line, placeId) {
+// What a guide or companion says out loud while walking with you: a caption
+// above the controls, long enough to read.
+let speechTimer
+function showNpcSpeech({ name, line }) {
+  const speech = $('#walk-speech')
+  if (!state.walking || !line) return
+  clearTimeout(speechTimer)
+  speech.querySelector('strong').textContent = name
+  speech.querySelector('span').textContent = line
+  speech.hidden = false
+  speechTimer = setTimeout(() => { speech.hidden = true }, Math.min(9000, 2600 + line.split(' ').length * 300))
+}
+// The talk panel shows one node of the NPC's dialogue (campus-dialogue.js) and
+// the choices it offers, plus the right goodbye while someone walks with you.
+let walkTalkChoices = [], walkTalkNode = 'start'
+function talkChoices(npc, options) {
+  const escort = scene.escort
+  const withYou = escort?.id === npc.id
+  const choices = options.filter((option) => !(option.join && (withYou || !npc.companion)))
+  if (withYou) choices.unshift({ label: escort.kind === 'guide' ? 'Let’s stop here, thanks' : 'You can head back now', leave: true })
+  return choices
+}
+function renderNode(npc, nodeId) {
+  const node = dialogues[npc.id]?.[nodeId] ?? dialogues[npc.id]?.start
+  walkTalkNode = nodeId
+  renderTalk(npc, node.line, null, talkChoices(npc, node.options))
+}
+function renderTalk(npc, line, placeId, choices = walkTalkChoices) {
+  walkTalkChoices = choices
   $('#walk-talk-line').textContent = line
   const units = placeId ? buildingProfiles[placeId]?.units ?? [] : []
   const list = $('#walk-talk-units')
@@ -1098,14 +1150,16 @@ function renderTalk(npc, line, placeId) {
   }))
   list.hidden = !units.length
   const options = $('#walk-talk-options')
-  options.replaceChildren(...npc.options.map((option, index) => {
+  options.replaceChildren(...choices.map((option, index) => {
     const button = document.createElement('button')
     button.className = 'secondary'
     button.dataset.action = 'walk-talk-option'
     button.dataset.index = String(index)
     button.textContent = option.label
     return button
-  }), farewell())
+  }), farewell(scene.escort?.id === npc.id))
+  // Moving through the dialogue replaces the buttons: keep keyboard focus on the first new choice.
+  if (walkTalkDialog.open) options.querySelector('button')?.focus()
 }
 function openWalkTalk(id) {
   const npc = npcScripts.get(id)
@@ -1114,23 +1168,52 @@ function openWalkTalk(id) {
   scene.beginConversation(id)
   walkTalkId = id
   $('#walk-talk-name').textContent = npc.name
-  $('#walk-talk-role').textContent = npc.role
-  renderTalk(npc, npc.greeting)
+  $('#walk-talk-role').textContent = `${npc.role} · fictional character`
+  const escort = scene.escort
+  if (escort?.id === id) renderTalk(npc, escort.kind === 'guide' ? 'Still with me? We are nearly there.' : 'What is it?', null, talkChoices(npc, dialogues[id].start.options))
+  else renderNode(npc, 'start')
   walkTalkDialog.showModal()
   walkTalkDialog.querySelector('[data-action="walk-talk-option"]')?.focus()
 }
 function chooseWalkTalkOption(index) {
   const npc = npcScripts.get(walkTalkId)
-  const option = npc?.options[index]
-  if (!option) return
+  const option = walkTalkChoices[index]
+  if (!npc || !option) return
+  if (option.next) return renderNode(npc, option.next)
   if (option.about) {
     const place = byId(option.about)
-    renderTalk(npc, place?.description ?? 'I am not sure, sorry.', option.about)
+    renderTalk(npc, place?.description ?? 'I am not sure, sorry.', option.about, talkChoices(npc, [{ label: 'Something else…', next: 'start' }]))
+    return
+  }
+  // A guide offers both: walking you there, or pointing the way.
+  if (option.go && npc.guide) {
+    const place = byId(option.go)
+    renderTalk(npc, `${place.shortName}? Sure. Shall I walk you there, or just point the way?`, null, [
+      { label: 'Walk me there', guide: option.go },
+      { label: 'Just point the way', route: option.go },
+      { label: 'Never mind', next: walkTalkNode },
+    ])
     return
   }
   walkTalkDialog.close()
+  const route = option.route ?? option.go
   if (option.tour) routeFromHere(firstDayTour[0], { index: 0 })
-  else if (option.route && routeFromHere(option.route)) showWalkMessage(`${npc.name} pointed the way to ${byId(option.route).shortName}.`)
+  else if (option.guide) startGuide(npc, option.guide)
+  else if (option.join) {
+    if (scene.startCompanion(npc.id)) showNpcSpeech({ name: npc.name, line: 'Sure, let’s go! You lead the way.' })
+  } else if (option.leave) {
+    scene.sendHome(npc.id)
+    showNpcSpeech({ name: npc.name, line: 'Okay, see you around!' })
+  } else if (route && routeFromHere(route)) {
+    showWalkMessage(`${npc.name} pointed the way to ${byId(route).shortName}.`)
+  }
+}
+function startGuide(npc, placeId) {
+  const route = positionRoute(placeId, scene.walking.pose)
+  if (!route.ok) return showWalkMessage(positionRouteMessage(route.code, placeId, scene.walking.pose))
+  // The guide is now the one way there: drop any directions to somewhere else.
+  if (walkNav) clearWalkGuidance(false)
+  if (scene.startGuide(npc.id, route.points, placeId)) showNpcSpeech({ name: npc.name, line: `Follow me, ${byId(placeId).shortName} is this way.` })
 }
 function onGyroStatus(status) {
   const message = {
@@ -1315,6 +1398,10 @@ function stopWalking(restoreFocus = true) {
   $('.map-area').classList.remove('walk-locked')
   $('#walk-hud').hidden = true
   scene.stopWalk()
+  clearTimeout(speechTimer)
+  $('#walk-speech').hidden = true
+  escortShown = null
+  $('#walk-escort').hidden = true
   clearWalkGuidance(true)
   const viewport = $('#viewport')
   viewport.setAttribute('aria-label', 'Campus map. Use arrow keys to rotate or zoom.')
@@ -1495,6 +1582,14 @@ document.addEventListener('click', (ev) => {
     case 'close-walk-talk':
       walkTalkDialog.close()
       break
+    case 'end-escort': {
+      const escort = scene.escort
+      if (!escort) break
+      scene.sendHome(escort.id)
+      showNpcSpeech({ name: npcScripts.get(escort.id).name, line: 'Okay, see you around!' })
+      syncEscortBar()
+      break
+    }
     case 'walk-tour':
       routeFromHere(firstDayTour[0], { index: 0 })
       break
@@ -1840,6 +1935,7 @@ for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, w
 sidebar()
 const mapLoaded = () => $('.map-loading')?.remove()
 const opts = {
+  onNpcSpeech: showNpcSpeech,
   onSelect: pick, onCameraChange, onWalkChange, onFirstFrame: mapLoaded, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkInteract: showWalkInteractable, onWalkTalk: openWalkTalk, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
   onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
   onWorldChange({ world, zone }) {
