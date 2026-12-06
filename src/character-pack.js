@@ -20,7 +20,7 @@ export const characterPack = {
   maxTrianglesPerModel: 12000,
   // Clips used, with the ground speed (m/s) each plays at a time scale of 1
   // on each rig (printed by the build script).
-  clips: { idle: 0, walk: 1.32, sprint: 2.6, sit: 0, 'emote-yes': 0, 'holding-both': 0 },
+  clips: { idle: 0, walk: 1.32, sprint: 2.6, sit: 0, ride: 0, 'emote-yes': 0, 'holding-both': 0 },
   clipSpeeds: { women: { walk: 1.06, sprint: 2.08 } },
   // Which outfit file each rig's animations are taken from.
   animationSource: { men: 'Casual_2', women: 'Casual' },

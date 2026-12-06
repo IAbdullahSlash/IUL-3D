@@ -96,7 +96,7 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
   group.add(model)
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map(gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]))
-  for (const name of ['sit', 'holding-both']) {
+  for (const name of ['sit', 'ride', 'holding-both']) {
     const action = actions.get(name)
     if (action) { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = true }
   }
@@ -135,12 +135,13 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
     },
     /**
      * Advances the animation. `speed` is the ground speed (m/s); `sit` (0–1)
-     * blends into the seated pose; `activity` is an NPC state; `talking` adds
-     * a nod now and then.
+     * blends into the seated pose; `ride` sits the figure astride a motorbike
+     * (actors.js); `activity` is an NPC state; `talking` adds a nod now and then.
      */
-    update(dt, { speed = 0, sprinting = false, sit = 0, activity = null, talking = false } = {}) {
+    update(dt, { speed = 0, sprinting = false, sit = 0, ride = false, activity = null, talking = false } = {}) {
       let name
-      if (sit > .5) name = 'sit'
+      if (ride) name = 'ride'
+      else if (sit > .5) name = 'sit'
       else if (activity && activity !== 'walk' && speed < walkTo) name = activityClip[activity] ?? 'idle'
       else name = locomotionClip(speed, this.clip, sprinting)
       // While talking, nod for one cycle every 3–6 s.

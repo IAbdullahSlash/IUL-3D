@@ -8,6 +8,7 @@ import { createAnimatedCharacter } from './walk-character.js'
 // `groundAt(x, z)` gives the walkable height there (or undefined); the crowd's
 // lanes use one fixed height, which would leave real feet a few centimetres
 // off the paving, so each stand-in samples the ground about five times a second.
+// A student riding a motorbike (`ride` set, actors.js) sits at its bike's height.
 export function createCrowdCharacters(world, models, { limit, groundAt = () => undefined, ground = 0.24, enter = 30, leave = 36 }) {
   const pools = new Map(), assigned = new Map(), last = new Map(), heights = new Map()
   let created = 0
@@ -58,13 +59,13 @@ export function createCrowdCharacters(world, models, { limit, groundAt = () => u
         last.set(actor, { x: actor.x, z: actor.z })
         let height = heights.get(actor)
         if (!height || (height.wait -= dt) <= 0) {
-          const target = groundAt(actor.x, actor.z) ?? actor.y ?? ground
+          const target = (actor.ride ? undefined : groundAt(actor.x, actor.z)) ?? actor.y ?? ground
           height = { y: height?.y ?? target, target, wait: .2 }
           heights.set(actor, height)
         }
         height.y += (height.target - height.y) * Math.min(1, dt * 10)
         character.setPose({ x: actor.x, y: height.y, z: actor.z }, actor.yaw)
-        character.update(dt, { speed })
+        character.update(dt, { speed, ride: actor.ride })
       }
     },
     /** Hands every student back to the instanced crowd. */

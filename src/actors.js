@@ -168,9 +168,12 @@ export function createWalkAvatar(scene) {
   // swing and bob for every update.
   const pose = () => ({ x: 0, z: 0, yaw: 0, swing: 0, bob: 0, sit: 0, locate() {} });
   const player = { ...pose(), parts: student(6) };
-  const rider = { ...pose(), parts: motorbike(1, true) };
+  // The bike and its box rider are separate figures, so an animated character
+  // can take the rider's place.
+  const ridden = { ...pose(), parts: motorbike(1) };
+  const rider = { ...pose(), parts: motorbikeRider(1) };
   const avatar = batchActors(scene, [player]);
-  const bike = batchActors(scene, [rider]);
+  const bike = batchActors(scene, [ridden, rider]);
   for (const actor of [avatar, bike]) {
     actor.group.name = actor === avatar ? 'Walk avatar' : 'Walk bike';
     actor.group.userData.excludeFromExport = true;
@@ -184,10 +187,11 @@ export function createWalkAvatar(scene) {
       last = null;
     },
     update(position, yaw, stride, visible, cycling = false, sit = 0) {
-      const animated = character && !cycling;
+      const animated = !!character;
       avatar.group.visible = visible && !cycling && !animated;
       bike.group.visible = visible && cycling;
-      if (character) character.group.visible = visible && animated;
+      rider.hidden = animated;
+      if (character) character.group.visible = visible;
       if (!visible) { last = null; return; }
       if (animated) {
         const now = performance.now();
@@ -195,14 +199,14 @@ export function createWalkAvatar(scene) {
         const speed = last && dt > 0 ? Math.hypot(position.x - last.x, position.z - last.z) / dt : 0;
         last = { x: position.x, z: position.z, time: now };
         character.setPose(position, yaw);
-        character.update(dt, { speed, sprinting: stride.amount > .5, sit });
-        return;
+        character.update(dt, { speed, sprinting: stride.amount > .5, sit, ride: cycling });
       }
       if (cycling) {
+        Object.assign(ridden, position, { yaw });
         Object.assign(rider, position, { yaw });
         bike.update(0);
-        return;
       }
+      if (animated || cycling) return;
       Object.assign(player, position, {
         yaw, sit,
         swing: Math.sin(stride.phase) * stride.amount,
@@ -267,7 +271,7 @@ function vehicle(type, index) {
   return parts;
 }
 
-function motorbike(index, ridden = false) {
+export function motorbike(index) {
   const parts = [];
   const add = (shape, color, ...args) => addPart(parts, shape, color, ...args);
   const paint = [0x6a3338, 0x405e69, 0x4d5251, 0x9e4d43][index % 4];
@@ -285,19 +289,24 @@ function motorbike(index, ridden = false) {
   add('box', RUBBER, 0, 1.02, 0.50, 0.67, 0.07, 0.09);
   add('round', 0xe1dbc8, 0, 0.89, 0.70, 0.22, 0.17, 0.12);
   add('box', 0xb74639, 0, 0.71, -0.86, 0.2, 0.09, 0.09);
-  if (ridden) {
-    const shirt = BROAD_COLORS[index % BROAD_COLORS.length];
-    const skin = SKIN[index % SKIN.length];
-    add('box', shirt, 0, 1.2, -0.16, 0.4, 0.55, 0.28);
-    add('round', RUBBER, 0, 1.65, -0.08, 0.34, 0.34, 0.36);
-    add('round', 0x59686a, 0, 1.63, 0.06, 0.31, 0.18, 0.16);
-    for (const side of [-1, 1]) {
-      add('box', 0x444d59, side * 0.19, 0.86, -0.08, 0.15, 0.16, 0.44);
-      add('box', 0x444d59, side * 0.21, 0.66, 0.10, 0.14, 0.38, 0.14);
-      add('box', RUBBER, side * 0.21, 0.47, 0.15, 0.15, 0.09, 0.24);
-      add('box', shirt, side * 0.24, 1.15, -0.01, 0.15, 0.34, 0.17);
-      add('box', skin, side * 0.28, 1.04, 0.26, 0.10, 0.11, 0.49);
-    }
+  return parts;
+}
+
+/** A box rider in the bike's frame, until the student figures load (crowd-figures.js). */
+function motorbikeRider(index) {
+  const parts = [];
+  const add = (shape, color, ...args) => addPart(parts, shape, color, ...args);
+  const shirt = BROAD_COLORS[index % BROAD_COLORS.length];
+  const skin = SKIN[index % SKIN.length];
+  add('box', shirt, 0, 1.2, -0.16, 0.4, 0.55, 0.28);
+  add('round', RUBBER, 0, 1.65, -0.08, 0.34, 0.34, 0.36);
+  add('round', 0x59686a, 0, 1.63, 0.06, 0.31, 0.18, 0.16);
+  for (const side of [-1, 1]) {
+    add('box', 0x444d59, side * 0.19, 0.86, -0.08, 0.15, 0.16, 0.44);
+    add('box', 0x444d59, side * 0.21, 0.66, 0.10, 0.14, 0.38, 0.14);
+    add('box', RUBBER, side * 0.21, 0.47, 0.15, 0.15, 0.09, 0.24);
+    add('box', shirt, side * 0.24, 1.15, -0.01, 0.15, 0.34, 0.17);
+    add('box', skin, side * 0.28, 1.04, 0.26, 0.10, 0.11, 0.49);
   }
   return parts;
 }
@@ -387,6 +396,8 @@ function stopped(parts, x, z, yaw) {
 export function createActors(scene, { paths, places }) {
   const pedestrians = [];
   const vehicles = [];
+  // Students riding the campus drives' motorbikes; each follows its bike.
+  const riders = [];
   for (const path of paths) {
     const lane = track(path.points);
     if (lane.length < 9) continue;
@@ -408,9 +419,12 @@ export function createActors(scene, { paths, places }) {
     for (let i = 0; i < trafficCount; i++) {
       const k = vehicles.length;
       const type = i % 7 === 0 ? 'bus' : k % 4 === 1 ? 'auto' : 'car';
-      const parts = external ? vehicle(type, k) : motorbike(k, true);
+      const parts = external ? vehicle(type, k) : motorbike(k);
       const actor = mobile(parts, lane, (i + 0.26) / trafficCount, external ? 6.8 : 2.8, path.width * 0.215, false, k);
-      if (!external) Object.assign(actor, { radius: .33, halfLength: .75 });
+      if (!external) {
+        Object.assign(actor, BIKE_SIZE);
+        riders.push({ parts: motorbikeRider(k), bike: actor, ride: true, x: 0, z: 0, yaw: 0, swing: 0, bob: 0 });
+      }
       vehicles.push(actor);
     }
     if (external && lane.length > 90 && path.width >= 10) {
@@ -523,11 +537,15 @@ export function createActors(scene, { paths, places }) {
   // Instanced box figures until the student figures (crowd-figures.js) load.
   let students = batchActors(scene, studentOrder), population = 1;
   const traffic = batchActors(scene, vehicles);
+  let mounted = batchActors(scene, riders);
   students.group.name = 'Students';
   traffic.group.name = 'Traffic';
+  mounted.group.name = 'Riders';
+  const follow = rider => Object.assign(rider, { x: rider.bike.x, y: rider.bike.y, z: rider.bike.z, yaw: rider.bike.yaw });
   let time = 0;
   students.update(time);
   traffic.update(time);
+  mounted.update(time, follow);
   const collidableVehicles = vehicles.filter(actor => actor.radius);
   function nearbyActors(collection, count, pose) {
     const nearby = [];
@@ -544,22 +562,31 @@ export function createActors(scene, { paths, places }) {
     /** Redraws the crowd with student figures, cycling through `lookIds`. */
     useFigureLooks(looks, lookIds) {
       pedestrians.forEach((actor, i) => { actor.look = lookIds[i % lookIds.length]; });
+      riders.forEach((rider, i) => { rider.look = lookIds[(i * 3 + 1) % lookIds.length]; });
       const next = createFigureBatch(scene, studentOrder, looks, { name: 'Students' });
       next.group.visible = students.group.visible;
       next.setPopulation(population);
       students.dispose();
       students = next;
       students.update(time);
+      if (riders.length) {
+        const seated = createFigureBatch(scene, riders, looks, { name: 'Riders' });
+        seated.group.visible = mounted.group.visible;
+        mounted.dispose();
+        mounted = seated;
+        mounted.update(time, follow);
+      }
     },
-    /** Drawn crowd students within `range` of `pose`, nearest first. */
+    /** Drawn crowd students, walking or riding, within `range` of `pose`, nearest first. */
     studentsNear(pose, range) {
-      if (!pose || !students.group.visible) return [];
+      if (!pose) return [];
       const near = [];
-      for (let i = 0; i < students.count; i++) {
-        const actor = studentOrder[i];
+      const add = (actor) => {
         const distance = Math.hypot(actor.x - pose.x, actor.z - pose.z);
         if (distance <= range) near.push({ actor, distance });
-      }
+      };
+      if (students.group.visible) for (let i = 0; i < students.count; i++) add(studentOrder[i]);
+      if (mounted.group.visible) riders.forEach(add);
       return near.sort((a, b) => a.distance - b.distance);
     },
     /** Drawn figures with a walk footprint within `range` of `pose`, for contact shadows. */
@@ -575,7 +602,7 @@ export function createActors(scene, { paths, places }) {
     },
     /** Figures currently drawn, for frame metrics. */
     get drawnCount() {
-      return (students.group.visible ? students.count : 0) + (traffic.group.visible ? traffic.count : 0);
+      return (students.group.visible ? students.count : 0) + (traffic.group.visible ? traffic.count + riders.length : 0);
     },
     obstaclesNear(pose) {
       if (!pose) return [];
@@ -599,14 +626,16 @@ export function createActors(scene, { paths, places }) {
       };
       students.update(time, place);
       traffic.update(time, place);
+      mounted.update(time, follow);
     },
     setLayer(key, enabled) {
       if (key === 'students') students.group.visible = enabled;
-      if (key === 'traffic' || key === 'vehicles') traffic.group.visible = enabled;
+      if (key === 'traffic' || key === 'vehicles') traffic.group.visible = mounted.group.visible = enabled;
     },
     dispose() {
       students.dispose();
       traffic.dispose();
+      mounted.dispose();
     },
   };
 }

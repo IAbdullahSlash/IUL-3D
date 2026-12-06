@@ -9,13 +9,14 @@
 // colour material baked into vertex colours so a figure is one draw call per
 // body part. The animations go in one GLB per rig (men, women), shared by
 // every figure on that rig: idle, walk and sprint from the pack, plus sit,
-// nod and reading poses built here on the same skeleton.
+// nod, reading and motorbike-riding poses built here on the same skeleton.
 //
 // Student props (bags, lanyards, folders; character-props.mjs) are bound
 // rigidly to bones and merged into the body. For the campus crowd and distant
 // NPCs it also writes crowd-lod.glb: each figure simplified to under a
 // thousand triangles, with its walk cycle baked into morph targets (six
-// frames, then an idle frame) so a whole look draws as one instanced mesh.
+// frames, then an idle frame and a riding frame) so a whole look draws as one
+// instanced mesh.
 import { mkdirSync, copyFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -232,7 +233,7 @@ async function addLod(id, cast, doc) {
     return used.get(index)
   })
 
-  // Skin those vertices for each frame: six through the walk cycle, then idle.
+  // Skin those vertices for each frame: six through the walk cycle, idle, then riding.
   // No normals: GLTFLoader shades a mesh without them flat, as the pack is.
   const animSource = await source(cast.rig, characterPack.animationSource[cast.rig])
   const skeleton = skeletonOf(animSource)
@@ -242,9 +243,10 @@ async function addLod(id, cast, doc) {
   const frames = []
   const matrices = joints.map(() => new THREE.Matrix4()), bind = joints.map((_, i) => new THREE.Matrix4().fromArray(ibm, i * 16))
   const v = new THREE.Vector3(), out = new THREE.Vector3(), acc = new THREE.Vector3()
-  for (let f = 0; f <= lodFrames; f++) {
+  for (let f = 0; f <= lodFrames + 1; f++) {
     if (f < lodFrames) sampleClip(skeleton, walk, duration * f / lodFrames)
     else sampleClip(skeleton, idle, 0)
+    if (f > lodFrames) ridePose(skeleton)
     joints.forEach((name, i) => matrices[i].multiplyMatrices(skeleton.byName.get(name).matrixWorld, bind[i]))
     const positions = new Float32Array(order.length * 3)
     order.forEach((index, k) => {
@@ -267,7 +269,7 @@ async function addLod(id, cast, doc) {
     .setIndices(accessor(indices, 'SCALAR'))
   for (const frame of frames.slice(1))
     prim.addTarget(lodDoc.createPrimitiveTarget().setAttribute('POSITION', accessor(frame.map((value, i) => value - frames[0][i]))))
-  const mesh = lodDoc.createMesh(id).addPrimitive(prim).setWeights(new Array(lodFrames).fill(0))
+  const mesh = lodDoc.createMesh(id).addPrimitive(prim).setWeights(new Array(lodFrames + 1).fill(0))
   const material = lodDoc.getRoot().listMaterials()[0] ?? lodDoc.createMaterial('Crowd').setRoughnessFactor(.85).setMetallicFactor(0)
   prim.setMaterial(material)
   // A full walk cycle covers this many metres at the rig's authored speed.
@@ -387,6 +389,46 @@ function sitPose(s) {
   }
 }
 
+// Where a rider sits on the walk-mode motorbike (actors.js motorbike), in the
+// bike's frame, which is also the rider figure's: seat top 0.855 m at z -0.3,
+// handlebar grips at x ±0.33, y 1.02, z 0.5, footrests at x ±0.21, y 0.47.
+const bikeSeat = { hip: new THREE.Vector3(0, .935, -.2), grip: new THREE.Vector3(.31, 1.03, .47), rest: new THREE.Vector3(.2, .5, .14) }
+
+/** Where the middle joint of a two-bone limb goes, bending towards `hint`; and the reachable end. */
+function bend(start, end, a, b, hint) {
+  const toEnd = end.clone().sub(start), d = THREE.MathUtils.clamp(toEnd.length(), .01, a + b - .002)
+  const dir = toEnd.normalize()
+  const along = (a * a - b * b + d * d) / (2 * d), out = Math.sqrt(Math.max(0, a * a - along * along))
+  const side = hint.clone().addScaledVector(dir, -hint.dot(dir)).normalize()
+  return { joint: start.clone().addScaledVector(dir, along).addScaledVector(side, out), end: start.clone().addScaledVector(dir, d) }
+}
+
+/** Astride a motorbike: on the seat, leaning in, hands on the grips, feet on the rests. */
+function ridePose(s) {
+  const legs = ['L', 'R'].map((side) => legChain(s, side))
+  const arms = ['L', 'R'].map((side) => armChain(s, side))
+  const body = s.byName.get('Body')
+  const hips = worldPos(legs[0].upper).add(worldPos(legs[1].upper)).multiplyScalar(.5)
+  body.position.add(body.parent.worldToLocal(bikeSeat.hip.clone()).sub(body.parent.worldToLocal(hips)))
+  body.updateMatrixWorld(true)
+  turn(s.byName.get('Abdomen'), new THREE.Vector3(1, 0, 0), .2)
+  turn(s.byName.get('Chest'), new THREE.Vector3(1, 0, 0), .12)
+  turn(s.byName.get('Head'), new THREE.Vector3(1, 0, 0), -.2)
+  for (const leg of legs) {
+    const footRotation = worldQuat(leg.foot), hip = worldPos(leg.upper)
+    const { joint: knee, end: ankle } = bend(hip, bikeSeat.rest.clone().setX(leg.sign * bikeSeat.rest.x), leg.thigh, leg.shin, v(leg.sign * .3, .4, 1))
+    aim(leg.upper, leg.upperDir, knee.clone().sub(hip).normalize())
+    aim(leg.lower, leg.lowerDir, ankle.clone().sub(knee).normalize())
+    placeTarget(leg.foot, ankle, footRotation)
+  }
+  for (const arm of arms) {
+    const shoulder = worldPos(arm.upper), elbow = worldPos(arm.lower), wrist = worldPos(arm.wrist)
+    const { joint, end } = bend(shoulder, bikeSeat.grip.clone().setX(arm.sign * bikeSeat.grip.x), shoulder.distanceTo(elbow), elbow.distanceTo(wrist), v(arm.sign, -1, -.3))
+    aim(arm.upper, arm.upperDir, joint.clone().sub(shoulder).normalize())
+    aim(arm.lower, arm.lowerDir, end.clone().sub(joint).normalize())
+  }
+}
+
 /** Holding a book in both hands and looking down at it (walk-character.js adds the book). */
 function readPose(s) {
   for (const arm of ['L', 'R'].map((side) => armChain(s, side))) {
@@ -444,9 +486,10 @@ async function buildAnimations(rig, outfit) {
   const pose = (name, times, poseAt) => poseChannels(doc, doc.createAnimation(name), skeleton, times, (i) => { reset(); poseAt(i) })
   pose('sit', [0, .4], () => sitPose(skeleton))
   pose('holding-both', [0, .4], () => readPose(skeleton))
+  pose('ride', [0, .4], () => ridePose(skeleton))
   const nods = [0, .26, .05, .18, 0]
   pose('emote-yes', [0, .17, .33, .5, .67], (i) => turn(skeleton.byName.get('Head'), new THREE.Vector3(1, 0, 0), nods[i]))
-  for (const animation of r.listAnimations()) if (![...Object.values(keep), 'sit', 'holding-both', 'emote-yes'].includes(animation.getName())) disposeAnimation(animation)
+  for (const animation of r.listAnimations()) if (![...Object.values(keep), 'sit', 'holding-both', 'ride', 'emote-yes'].includes(animation.getName())) disposeAnimation(animation)
 
   await doc.transform(resample({ tolerance: 1e-4 }), prune({ keepLeaves: true }), dedup(), meshopt({ encoder: MeshoptEncoder, level: 'high' }))
   await io.write(join(outDir, animationFile(rig)), doc)

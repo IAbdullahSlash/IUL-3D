@@ -52,7 +52,7 @@ test('the crowd ships its student looks and their instanced walk-cycle figures',
     assert.ok(node, `${id} has a distant figure`)
     assert.equal(node.extras.frames, 6)
     const prim = json.meshes[node.mesh].primitives[0]
-    assert.equal(prim.targets.length, 6, 'five more walk frames and an idle pose')
+    assert.equal(prim.targets.length, 7, 'five more walk frames, an idle pose and a riding pose')
     assert.ok(json.accessors[prim.indices].count / 3 <= 900, `${id} distant figure stays light`)
   }
   assert.ok(bytes < 2e6, `crowd download stays under 2 MB (${bytes} bytes)`)
@@ -62,24 +62,25 @@ test('every cast member carries student props', () => {
   for (const [id, cast] of Object.entries(characterPack.cast)) assert.ok(cast.props?.length, `${id} has props`)
 })
 
-test('instanced student figures walk by distance, idle when still and hide for stand-ins', () => {
+test('instanced student figures walk by distance, idle when still, ride and hide for stand-ins', () => {
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-  geometry.morphAttributes.position = Array.from({ length: 6 }, () => new BufferAttribute(new Float32Array(9), 3))
+  geometry.morphAttributes.position = Array.from({ length: 7 }, () => new BufferAttribute(new Float32Array(9), 3))
   geometry.morphTargetsRelative = true
   const fresh = createFigureBatch(new Scene(), [{ x: 0, z: 0, yaw: 0, look: 'a' }], new Map([['a', { geometry, material: new MeshStandardMaterial(), matrix: new Matrix4(), frames: 6, cycle: 1 }]]))
   assert.ok(fresh.group.children[0].morphTexture, 'drawable before its first update')
   fresh.dispose()
   const looks = new Map([['a', { geometry, material: new MeshStandardMaterial(), matrix: new Matrix4(), frames: 6, cycle: 1.2 }]])
-  const walker = { x: 0, z: 0, yaw: 0, look: 'a' }, still = { x: 5, z: 0, yaw: 0, look: 'a' }
+  const walker = { x: 0, z: 0, yaw: 0, look: 'a' }, still = { x: 5, z: 0, yaw: 0, look: 'a' }, rider = { x: 9, z: 0, yaw: 0, look: 'a', ride: true }
   const scene = new Scene()
-  const batch = createFigureBatch(scene, [walker, still], looks)
-  for (let i = 0; i <= 30; i++) { walker.z = i * .04; batch.update(i / 30, () => {}) }
+  const batch = createFigureBatch(scene, [walker, still, rider], looks)
+  for (let i = 0; i <= 30; i++) { walker.z = rider.z = i * .04; batch.update(i / 30, () => {}) }
   const mesh = batch.group.children[0]
-  const weights = (index) => Array.from(mesh.morphTexture.source.data.data.slice(index * 7 + 1, index * 7 + 7))
+  const weights = (index) => Array.from(mesh.morphTexture.source.data.data.slice(index * 8 + 1, index * 8 + 8))
   assert.ok(weights(0)[5] < .01, 'a walking figure leaves the idle pose')
   assert.ok(Math.abs(weights(0).reduce((a, b) => a + b, 0) - 1) < .5, 'blends at most two frames')
   assert.ok(weights(1)[5] > .99, 'a still figure stands idle')
+  assert.deepEqual(weights(2), [0, 0, 0, 0, 0, 0, 1], 'a rider keeps the riding pose while its bike moves')
   still.hidden = true
   batch.update(2, () => {})
   const matrix = new Matrix4()
