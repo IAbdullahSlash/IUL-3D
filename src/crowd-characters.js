@@ -5,8 +5,11 @@ import { createAnimatedCharacter } from './walk-character.js'
 // nearest `limit()` within 30 m are drawn as full animated characters instead,
 // kept until they pass 36 m so figures do not swap back and forth at the edge.
 // Characters are pooled per look and reused as students come and go.
-export function createCrowdCharacters(world, models, { limit, ground = 0.24, enter = 30, leave = 36 }) {
-  const pools = new Map(), assigned = new Map(), last = new Map()
+// `groundAt(x, z)` gives the walkable height there (or undefined); the crowd's
+// lanes use one fixed height, which would leave real feet a few centimetres
+// off the paving, so each stand-in samples the ground about five times a second.
+export function createCrowdCharacters(world, models, { limit, groundAt = () => undefined, ground = 0.24, enter = 30, leave = 36 }) {
+  const pools = new Map(), assigned = new Map(), last = new Map(), heights = new Map()
   let created = 0
 
   function acquire(look) {
@@ -23,6 +26,7 @@ export function createCrowdCharacters(world, models, { limit, ground = 0.24, ent
     const character = assigned.get(actor)
     assigned.delete(actor)
     last.delete(actor)
+    heights.delete(actor)
     actor.hidden = false
     if (!character) return
     character.group.visible = false
@@ -52,7 +56,14 @@ export function createCrowdCharacters(world, models, { limit, ground = 0.24, ent
         const step = previous ? Math.hypot(actor.x - previous.x, actor.z - previous.z) : 0
         const speed = dt > 0 && step < 2 ? step / dt : 0
         last.set(actor, { x: actor.x, z: actor.z })
-        character.setPose({ x: actor.x, y: actor.y ?? ground, z: actor.z }, actor.yaw)
+        let height = heights.get(actor)
+        if (!height || (height.wait -= dt) <= 0) {
+          const target = groundAt(actor.x, actor.z) ?? actor.y ?? ground
+          height = { y: height?.y ?? target, target, wait: .2 }
+          heights.set(actor, height)
+        }
+        height.y += (height.target - height.y) * Math.min(1, dt * 10)
+        character.setPose({ x: actor.x, y: height.y, z: actor.z }, actor.yaw)
         character.update(dt, { speed })
       }
     },

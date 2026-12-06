@@ -206,7 +206,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     charactersRequested=true
     loadCharacterPack([...characterIds,...characterPack.crowd]).then(async models=>{
       if(disposed)return
-      crowdCharacters=createCrowdCharacters(world,models,{limit:()=>graphics().animatedCrowd})
+      crowdCharacters=createCrowdCharacters(world,models,{limit:()=>graphics().animatedCrowd,groundAt:(x,z)=>walking.groundHeight([x,z])})
       const make=(id,name)=>models.get(id) ? createAnimatedCharacter(models.get(id),{name}) : null
       const player=make(characterPack.player,'Walk character')
       const byNpc=new Map()
@@ -214,11 +214,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         const character=make(characterPack.npcs[npc.id],`NPC ${npc.name}`)
         if(character)byNpc.set(npc,character)
       }
+      // compileAsync takes `world` as the scene they will join (for its lights),
+      // so the group is never drawn at the origin while shaders compile.
       const warm=new THREE.Group()
       for(const character of [player,...byNpc.values()].filter(Boolean))warm.add(character.group)
-      world.add(warm)
       await renderer.compileAsync(warm,walking.camera,world).catch(()=>{})
-      world.remove(warm)
+      for(const character of [player,...byNpc.values()].filter(Boolean))warm.remove(character.group)
       if(disposed)return
       if(player){world.add(player.group);player.group.visible=false;walkAvatar?.useCharacter(player)}
       npcView?.attachCharacters(byNpc,()=>graphics().animatedNpcs)
