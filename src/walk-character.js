@@ -1,30 +1,50 @@
 import * as THREE from 'three'
-import { characterFile, characterPack } from './character-pack.js'
+import { animationFile, characterFile, characterPack, characterRig, figureLodFile } from './character-pack.js'
+import { figureLooks } from './crowd-figures.js'
 
 // Animated characters (see character-pack.js). Loading is lazy and optional:
 // Walk mode starts with the procedural figures and switches each figure over
 // once its model has loaded; a failed load simply keeps the procedural figure.
 
-let loaderPromise = null
-const packs = new Map()
+let toolsPromise = null, cloneSkinned = null
+const packs = new Map(), rigs = new Map()
 
-/** Loads the given character models once; resolves to Map(id → gltf | null). */
+function tools() {
+  toolsPromise ??= Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/libs/meshopt_decoder.module.js'),
+    import('three/addons/utils/SkeletonUtils.js'),
+  ]).then(([{ GLTFLoader }, { MeshoptDecoder }, { clone }]) => {
+    cloneSkinned = clone
+    return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  })
+  return toolsPromise
+}
+
+/**
+ * Loads the given characters once, each with its rig's shared animations;
+ * resolves to Map(id → { scene, animations, rig } | null).
+ */
 export function loadCharacterPack(ids, baseUrl = import.meta.env?.BASE_URL ?? '/') {
-  loaderPromise ??= import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader())
+  const rigClips = (rig) => {
+    if (!rigs.has(rig)) rigs.set(rig, tools().then((loader) => loader.loadAsync(baseUrl + animationFile(rig))).then((gltf) => gltf.animations))
+    return rigs.get(rig)
+  }
   return Promise.all(ids.map((id) => {
-    if (!packs.has(id)) packs.set(id, loaderPromise
-      .then((loader) => loader.loadAsync(baseUrl + characterFile(id)))
-      .then((gltf) => {
-        // The textures are small pixel art: keep their edges crisp.
-        gltf.scene.traverse((node) => {
-          const map = node.material?.map
-          if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapLinearFilter; map.needsUpdate = true }
-        })
-        return gltf
-      })
+    if (!packs.has(id)) packs.set(id, tools()
+      .then((loader) => Promise.all([loader.loadAsync(baseUrl + characterFile(id)), rigClips(characterRig(id))]))
+      .then(([gltf, animations]) => ({ scene: gltf.scene, animations, rig: characterRig(id) }))
       .catch((error) => { console.warn(`Character ${id} could not load`, error); return null }))
     return packs.get(id).then((gltf) => [id, gltf])
   })).then((entries) => new Map(entries))
+}
+
+let looksPromise = null
+/** Loads the crowd's instanced student figures once; resolves to their looks, or null. */
+export function loadFigureLooks(baseUrl = import.meta.env?.BASE_URL ?? '/') {
+  looksPromise ??= tools().then((loader) => loader.loadAsync(baseUrl + figureLodFile)).then(figureLooks)
+    .catch((error) => { console.warn('Crowd figures could not load', error); return null })
+  return looksPromise
 }
 
 const walkFrom = .35, walkTo = .2
@@ -40,21 +60,39 @@ export function locomotionClip(speed, previous, sprinting = false) {
 }
 
 /** Playback rate so feet keep pace with the ground: 0.7–1.8 times the authored speed. */
-export function clipTimeScale(clip, speed) {
-  const nominal = characterPack.clips[clip]
+export function clipTimeScale(clip, speed, rig = 'men') {
+  const nominal = characterPack.clipSpeeds[rig]?.[clip] ?? characterPack.clips[clip]
   return nominal ? THREE.MathUtils.clamp(speed / nominal, .7, 1.8) : 1
 }
 
 /** What an NPC activity looks like (walk-npcs.js states). */
 export const activityClip = { wait: 'idle', idle: 'idle', read: 'holding-both', talk: 'idle' }
 
+// The book a reading figure holds between its hands.
+let bookGeometry = null, bookMaterial = null
+function createBook() {
+  bookGeometry ??= new THREE.BoxGeometry(.16, .025, .22)
+  bookMaterial ??= new THREE.MeshStandardMaterial({ color: '#7b2d26', roughness: .8 })
+  const book = new THREE.Mesh(bookGeometry, bookMaterial)
+  book.name = 'Book'
+  book.visible = false
+  return book
+}
+const wristL = new THREE.Vector3(), wristR = new THREE.Vector3()
+
 export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
   const group = new THREE.Group()
   group.name = name
   group.userData.excludeFromExport = true
-  const model = gltf.scene.clone(true)
-  model.scale.setScalar(characterPack.height / characterPack.unitHeight)
-  model.traverse((node) => { if (node.isMesh) { node.castShadow = false; node.receiveShadow = true } })
+  // Skinned meshes need their skeleton cloned with them.
+  const model = cloneSkinned ? cloneSkinned(gltf.scene) : gltf.scene.clone(true)
+  model.scale.setScalar(characterPack.scale)
+  model.traverse((node) => {
+    if (!node.isMesh) return
+    node.castShadow = false; node.receiveShadow = true
+    // The bind pose is a T-pose; let a figure sitting or reading stay drawn.
+    node.frustumCulled = false
+  })
   group.add(model)
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map(gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]))
@@ -71,6 +109,22 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
     current = action
   }
   play('idle', 0)
+  // GLTFLoader drops the dots from bone names ("Wrist.L" → "WristL").
+  const hands = [model.getObjectByName('WristL'), model.getObjectByName('WristR')]
+  const book = hands.every(Boolean) ? createBook() : null
+  if (book) group.add(book)
+  function placeBook() {
+    const reading = current?.getClip().name === 'holding-both' && current.getEffectiveWeight() > .6
+    book.visible = reading
+    if (!reading) return
+    group.updateWorldMatrix(true, true)
+    group.worldToLocal(hands[0].getWorldPosition(wristL))
+    group.worldToLocal(hands[1].getWorldPosition(wristR))
+    book.position.addVectors(wristL, wristR).multiplyScalar(.5)
+    book.position.y += .03
+    book.position.z += .06
+    book.rotation.set(-.55, 0, 0)
+  }
   return {
     group,
     get clip() { return current?.getClip().name },
@@ -96,8 +150,9 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
         if (gesture > 0) name = 'emote-yes'
       } else gesture = 0
       play(name)
-      if (current) current.timeScale = clipTimeScale(name, speed)
+      if (current) current.timeScale = clipTimeScale(name, speed, gltf.rig)
       mixer.update(dt)
+      if (book) placeBook()
     },
     dispose() {
       mixer.stopAllAction()

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFigureBatch } from './crowd-figures.js';
 import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
 import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
@@ -7,7 +8,7 @@ import { actorFootprint, steerPastWalker } from './walk-traffic.js';
 import { busBay } from './campus-amenities.js';
 import { adminCourtSlots, gateOneParkingSlots } from './onsite-spots.js';
 
-const GROUND = 0.24;
+export const GROUND = 0.24;
 // Walk-mode footprints: a radius plus the straight half-length along the heading.
 const BIKE_SIZE = { radius: .33, halfLength: .75 };
 const CAR_SIZE = { radius: .9, halfLength: 1.22 };
@@ -519,7 +520,8 @@ export function createActors(scene, { paths, places }) {
   // Spread the budget across the whole campus. The remaining students keep their lanes and phase.
   const studentOrder = pedestrians.map((actor, index) => ({ actor, order: Math.imul(index + 1, 0x9e3779b1) >>> 0 }))
     .sort((a, b) => a.order - b.order).map(({ actor }) => actor);
-  const students = batchActors(scene, studentOrder);
+  // Instanced box figures until the student figures (crowd-figures.js) load.
+  let students = batchActors(scene, studentOrder), population = 1;
   const traffic = batchActors(scene, vehicles);
   students.group.name = 'Students';
   traffic.group.name = 'Traffic';
@@ -538,7 +540,28 @@ export function createActors(scene, { paths, places }) {
   }
   return {
     buildingMeshes: traffic.group.children.filter(mesh => mesh.userData.owners),
-    setStudentPopulation(fraction) { students.setPopulation(fraction); },
+    setStudentPopulation(fraction) { population = fraction; students.setPopulation(fraction); },
+    /** Redraws the crowd with student figures, cycling through `lookIds`. */
+    useFigureLooks(looks, lookIds) {
+      pedestrians.forEach((actor, i) => { actor.look = lookIds[i % lookIds.length]; });
+      const next = createFigureBatch(scene, studentOrder, looks, { name: 'Students' });
+      next.group.visible = students.group.visible;
+      next.setPopulation(population);
+      students.dispose();
+      students = next;
+      students.update(time);
+    },
+    /** Drawn crowd students within `range` of `pose`, nearest first. */
+    studentsNear(pose, range) {
+      if (!pose || !students.group.visible) return [];
+      const near = [];
+      for (let i = 0; i < students.count; i++) {
+        const actor = studentOrder[i];
+        const distance = Math.hypot(actor.x - pose.x, actor.z - pose.z);
+        if (distance <= range) near.push({ actor, distance });
+      }
+      return near.sort((a, b) => a.distance - b.distance);
+    },
     /** Drawn figures with a walk footprint within `range` of `pose`, for contact shadows. */
     figures(pose, range = 28) {
       const list = [];

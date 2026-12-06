@@ -30,7 +30,8 @@ import {selectInteractable} from './walk-interactions.js'
 import {seatFromAnchor} from './walk-seats.js'
 import {findApproachPoint,planWalkPath} from './walk-navigation.js'
 import {characterIds,characterPack} from './character-pack.js'
-import {createAnimatedCharacter,loadCharacterPack} from './walk-character.js'
+import {createAnimatedCharacter,loadCharacterPack,loadFigureLooks} from './walk-character.js'
+import {createCrowdCharacters} from './crowd-characters.js'
 import {selectVisibleCells} from './walk-world-budget.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
@@ -140,6 +141,21 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let signage={boards:[],dispose(){}}
   const actors=createActors(world,{places,paths})
   actors.setStudentPopulation(graphics().students)
+  // The crowd and distant NPCs switch from box figures to student figures
+  // (crowd-figures.js) once those load; nearby students animate in Walk mode.
+  // The download starts now; the swap waits for the first frame, so it never
+  // disposes materials the first shader compile is still using.
+  let figureLooks=null, crowdCharacters=null
+  const figureLooksLoading=loadFigureLooks()
+  function useFigureLooks(){
+    figureLooksLoading.then(looks=>{
+      if(!looks||disposed)return
+      figureLooks=looks
+      actors.useFigureLooks(looks,characterPack.crowd)
+      npcView?.useFigureLooks(looks)
+      markDirty()
+    })
+  }
   const walkTargetGroup=new THREE.Group()
   walkTargetGroup.userData.excludeFromExport=true
   const walkTarget=new THREE.Mesh(new THREE.RingGeometry(.29,.44,30).rotateX(-Math.PI/2),
@@ -188,8 +204,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   function loadCharacters(){
     if(charactersRequested)return
     charactersRequested=true
-    loadCharacterPack(characterIds).then(async models=>{
+    loadCharacterPack([...characterIds,...characterPack.crowd]).then(async models=>{
       if(disposed)return
+      crowdCharacters=createCrowdCharacters(world,models,{limit:()=>graphics().animatedCrowd})
       const make=(id,name)=>models.get(id) ? createAnimatedCharacter(models.get(id),{name}) : null
       const player=make(characterPack.player,'Walk character')
       const byNpc=new Map()
@@ -215,6 +232,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     if(npcSim)return
     npcSim=createNpcSimulation(campusNpcs,{snap:point=>walking.findSpawn(point,3)})
     npcView=createNpcPresenter(world,npcSim,{canSee:(a,b)=>walking.canSee(a,b)})
+    if(figureLooks)npcView.useFigureLooks(figureLooks)
   }
   const standing={kind:'stand',id:'stand'}
   // The walker can talk to an NPC ahead, sit on a bench in reach, or stand up.
@@ -496,6 +514,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
             npcSim?.update(Math.min(dt,.12),walkPose)
           }
           npcView?.update(walkPose,t)
+          crowdCharacters?.update(actors.studentsNear(walkPose,40),Math.min(dt,.12))
           setInteractable(conversationId ? null : nearestInteractable(walkPose))
           chaseNpc(t)
           const walker={x:walkPose.x,y:walkPose.y,z:walkPose.z,radius:walkPose.radius+.06}
@@ -549,6 +568,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     onFirstFrame()
     followUp=setTimeout(()=>{
       signage=addCampusSigns(world,places)
+      useFigureLooks()
       renderer.shadowMap.needsUpdate=true
       quality.reset()
       dirty=true
@@ -1114,6 +1134,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       cullCells(null)
       contactShadows.hide()
       npcView?.setVisible(false)
+      crowdCharacters?.clear()
       setInteractable(null)
       conversationId=null
       npcChase=null
@@ -1213,7 +1234,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       reducedMotion.removeEventListener('change',markDirty)
       document.removeEventListener('visibilitychange',onVisibility)
       disposed=true
-      walkAudio.dispose();atmosphere.dispose();contactShadows.dispose();npcView?.dispose()
+      walkAudio.dispose();atmosphere.dispose();contactShadows.dispose();npcView?.dispose();crowdCharacters?.dispose()
       walkTarget.geometry.dispose();walkTarget.material.dispose();walkDebug?.dispose()
       renderer.domElement.removeEventListener('pointerdown',start)
       renderer.domElement.removeEventListener('pointerup',pick)

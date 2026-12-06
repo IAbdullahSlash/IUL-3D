@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { batchActors, student } from './actors.js'
+import { createFigureBatch } from './crowd-figures.js'
 import { stopPoint } from './campus-npcs.js'
 import { actorFootprint } from './walk-traffic.js'
 
@@ -180,7 +181,7 @@ function plate(npc) {
  */
 export function createNpcPresenter(world, sim, { canSee, maxPlates = 3, plateRange = 11 }) {
   const actors = sim.npcs.map((npc) => Object.assign(npc, { parts: student(npc.def.seed), locate() {} }))
-  const figures = batchActors(world, actors)
+  let figures = batchActors(world, actors)
   figures.group.name = 'Campus NPCs'
   figures.group.userData.excludeFromExport = true
   const plates = new THREE.Group()
@@ -223,6 +224,15 @@ export function createNpcPresenter(world, sim, { canSee, maxPlates = 3, plateRan
         world.add(character.group)
       }
     },
+    /** Draws NPCs not given an animated character with their own student figures (crowd-figures.js). */
+    useFigureLooks(looks) {
+      for (const npc of actors) npc.look = npc.id
+      const next = createFigureBatch(world, actors, looks, { name: 'Campus NPCs' })
+      next.group.userData.excludeFromExport = true
+      next.group.visible = figures.group.visible
+      figures.dispose()
+      figures = next
+    },
     setVisible(visible) {
       figures.group.visible = visible
       plates.visible = visible
@@ -232,7 +242,7 @@ export function createNpcPresenter(world, sim, { canSee, maxPlates = 3, plateRan
       const dt = lastTime === null ? 0 : Math.min(.1, (time - lastTime) / 1000)
       lastTime = time
       if (pose && characters.size) updateCharacters(pose, dt)
-      figures.update(0, () => {})
+      figures.update(time / 1000, () => {})
       for (const [npc, sprite] of sprites) sprite.position.set(npc.x, npc.y + 2.15, npc.z)
       if (!pose || time < nextPlates) return
       nextPlates = time + 250

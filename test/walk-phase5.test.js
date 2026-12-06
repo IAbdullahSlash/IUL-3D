@@ -3,7 +3,9 @@ import test from 'node:test'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { Matrix4, Scene } from 'three'
 import { batchActors, student } from '../src/actors.js'
-import { characterFile, characterIds, characterPack } from '../src/character-pack.js'
+import { animationFile, characterFile, characterIds, characterPack, characterRig, figureLodFile } from '../src/character-pack.js'
+import { createFigureBatch } from '../src/crowd-figures.js'
+import { BufferAttribute, BufferGeometry, MeshStandardMaterial } from 'three'
 import { campusNpcs } from '../src/campus-npcs.js'
 import { clipTimeScale, locomotionClip } from '../src/walk-character.js'
 import { qualityProfile } from '../src/walk-quality.js'
@@ -14,23 +16,76 @@ function glbJson(path) {
   return JSON.parse(buffer.subarray(20, 20 + buffer.readUInt32LE(12)).toString('utf8'))
 }
 
-test('every character model the walk uses ships with its texture, clips and licence', () => {
+test('every character the walk uses ships with its rig clips, a modest mesh and its licence', () => {
   assert.ok(existsSync(publicFile(characterPack.licenseFile)), 'licence file')
-  assert.match(readFileSync(publicFile(characterPack.licenseFile), 'utf8'), /Creative Commons Zero/)
+  assert.match(readFileSync(publicFile(characterPack.licenseFile), 'utf8'), /CC0 1\.0/)
   let bytes = 0
+  const rigs = new Set(characterIds.map(characterRig))
+  for (const rig of rigs) {
+    const json = glbJson(animationFile(rig))
+    bytes += statSync(publicFile(animationFile(rig))).size
+    for (const clip of Object.keys(characterPack.clips))
+      assert.ok(json.animations.some((animation) => animation.name === clip), `${rig} rig has ${clip}`)
+  }
   for (const id of characterIds) {
     const json = glbJson(characterFile(id))
     bytes += statSync(publicFile(characterFile(id))).size
-    for (const clip of Object.keys(characterPack.clips))
-      assert.ok(json.animations.some((animation) => animation.name === clip), `${id} has ${clip}`)
+    assert.ok(json.skins?.length >= 1, `${id} is skinned`)
+    assert.ok(!json.images?.length, `${id} needs no textures`)
     const triangles = json.meshes.flatMap((mesh) => mesh.primitives).reduce((sum, p) => sum + json.accessors[p.indices].count / 3, 0)
-    assert.equal(triangles, characterPack.trianglesPerModel)
-    for (const image of json.images) {
-      assert.ok(existsSync(publicFile(characterPack.baseUrl + image.uri)), `${id} texture ${image.uri}`)
-      bytes += statSync(publicFile(characterPack.baseUrl + image.uri)).size
-    }
+    assert.ok(triangles > 2000 && triangles <= characterPack.maxTrianglesPerModel, `${id} has ${triangles} triangles`)
+    assert.ok(json.meshes.every((mesh) => mesh.primitives.length === 1), `${id} draws each part in one call`)
   }
   assert.ok(bytes < 2e6, `character download stays under 2 MB (${bytes} bytes)`)
+})
+
+test('the crowd ships its student looks and their instanced walk-cycle figures', () => {
+  let bytes = statSync(publicFile(figureLodFile)).size
+  for (const id of characterPack.crowd) {
+    assert.ok(characterPack.cast[id], `${id} is cast`)
+    bytes += statSync(publicFile(characterFile(id))).size
+  }
+  const json = glbJson(figureLodFile)
+  const looks = new Map(json.nodes.filter((node) => node.mesh !== undefined).map((node) => [node.name, node]))
+  for (const id of [...characterPack.crowd, ...Object.values(characterPack.npcs)]) {
+    const node = looks.get(id)
+    assert.ok(node, `${id} has a distant figure`)
+    assert.equal(node.extras.frames, 6)
+    const prim = json.meshes[node.mesh].primitives[0]
+    assert.equal(prim.targets.length, 6, 'five more walk frames and an idle pose')
+    assert.ok(json.accessors[prim.indices].count / 3 <= 900, `${id} distant figure stays light`)
+  }
+  assert.ok(bytes < 2e6, `crowd download stays under 2 MB (${bytes} bytes)`)
+})
+
+test('every cast member carries student props', () => {
+  for (const [id, cast] of Object.entries(characterPack.cast)) assert.ok(cast.props?.length, `${id} has props`)
+})
+
+test('instanced student figures walk by distance, idle when still and hide for stand-ins', () => {
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
+  geometry.morphAttributes.position = Array.from({ length: 6 }, () => new BufferAttribute(new Float32Array(9), 3))
+  geometry.morphTargetsRelative = true
+  const fresh = createFigureBatch(new Scene(), [{ x: 0, z: 0, yaw: 0, look: 'a' }], new Map([['a', { geometry, material: new MeshStandardMaterial(), matrix: new Matrix4(), frames: 6, cycle: 1 }]]))
+  assert.ok(fresh.group.children[0].morphTexture, 'drawable before its first update')
+  fresh.dispose()
+  const looks = new Map([['a', { geometry, material: new MeshStandardMaterial(), matrix: new Matrix4(), frames: 6, cycle: 1.2 }]])
+  const walker = { x: 0, z: 0, yaw: 0, look: 'a' }, still = { x: 5, z: 0, yaw: 0, look: 'a' }
+  const scene = new Scene()
+  const batch = createFigureBatch(scene, [walker, still], looks)
+  for (let i = 0; i <= 30; i++) { walker.z = i * .04; batch.update(i / 30, () => {}) }
+  const mesh = batch.group.children[0]
+  const weights = (index) => Array.from(mesh.morphTexture.source.data.data.slice(index * 7 + 1, index * 7 + 7))
+  assert.ok(weights(0)[5] < .01, 'a walking figure leaves the idle pose')
+  assert.ok(Math.abs(weights(0).reduce((a, b) => a + b, 0) - 1) < .5, 'blends at most two frames')
+  assert.ok(weights(1)[5] > .99, 'a still figure stands idle')
+  still.hidden = true
+  batch.update(2, () => {})
+  const matrix = new Matrix4()
+  mesh.getMatrixAt(1, matrix)
+  assert.ok(matrix.elements.slice(0, 11).every((value) => value === 0), 'hidden figure collapses')
+  batch.dispose()
 })
 
 test('each campus NPC has a model assigned', () => {
@@ -47,6 +102,7 @@ test('locomotion switches clips with hysteresis and keeps feet in step', () => {
   assert.equal(clipTimeScale('walk', characterPack.clips.walk), 1)
   assert.equal(clipTimeScale('walk', 10), 1.8)
   assert.equal(clipTimeScale('idle', 3), 1)
+  assert.equal(clipTimeScale('walk', characterPack.clipSpeeds.women.walk, 'women'), 1, 'each rig keeps its own stride')
 })
 
 test('a figure drawn by an animated character collapses in the crowd batch', () => {
