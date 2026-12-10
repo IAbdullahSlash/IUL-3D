@@ -77,9 +77,20 @@ export function drawBlockBInteriorMinimap(canvas, pose, expanded) {
     rect(RECEPTION_AREA.x0, RECEPTION_AREA.x1, RECEPTION_AREA.z0, RECEPTION_AREA.z1, '#d9d6c7', '#5a7064')
     rect(COUNSELLING_PASSAGE.x0, COUNSELLING_PASSAGE.x1, COUNSELLING_PASSAGE.z0, COUNSELLING_PASSAGE.z1, '#c5cfc5', '#5a7064')
     rect(COUNSELLING_HALL.x0, COUNSELLING_HALL.x1, COUNSELLING_HALL.z0, COUNSELLING_HALL.z1, '#9fb6ad', '#dbe6f0')
-    rect(RECEPTION_AREA.desk.x0, RECEPTION_AREA.desk.x1, RECEPTION_AREA.desk.z0, RECEPTION_AREA.desk.z1, '#6f4b32', '#efe7d6')
+    // The curved desk, drawn as its arc.
+    const desk = RECEPTION_AREA.desk
+    ctx.beginPath()
+    for (let i = 0; i <= 12; i++) {
+      const a = desk.a0 + ((desk.a1 - desk.a0) * i) / 12
+      const [px, pz] = xy([desk.cx + Math.sin(a) * (desk.r - desk.depth / 2), desk.cz + Math.cos(a) * (desk.r - desk.depth / 2)])
+      i ? ctx.lineTo(px, pz) : ctx.moveTo(px, pz)
+    }
+    ctx.strokeStyle = '#b8844c'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    const sofaFill = { navy: '#1c3768', orange: '#c26f3d' }
     for (const s of RECEPTION_AREA.sofas) {
-      rect(s.x - s.w / 2, s.x + s.w / 2, s.z - s.d / 2, s.z + s.d / 2, s.color === 'green' ? '#2c754f' : '#dfb02c', null)
+      rect(s.x - s.w / 2, s.x + s.w / 2, s.z - s.d / 2, s.z + s.d / 2, sofaFill[s.color] ?? '#8a8a80', null)
     }
     for (const r of [SECONDARY_ROOMS.B017, SECONDARY_ROOMS.B008, SECONDARY_ROOMS.B009]) {
       rect(r.x0, r.x1, r.z0, r.z1, '#8fa69d', '#dbe6f0')

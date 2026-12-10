@@ -52,9 +52,25 @@ const COLORS = {
   sofaGreenTrim: '#1c4a32',
   sofaYellow: '#e0ae26',
   sofaYellowTrim: '#b38616',
-  deskWalnut: '#5a3a24',
   deskCream: '#e4ddd0',
-  ledBezel: '#1b1e23',
+  // Reception (photos 07–16)
+  lobbyGreen: '#a2c3ad',
+  skirting: '#f4f3ee',
+  sofaNavy: '#1c3768',
+  sofaNavyTrim: '#142a50',
+  sofaOrange: '#c26f3d',
+  sofaOrangeTrim: '#a65a30',
+  deskHoney: '#b8844c',
+  deskSlat: '#9a6a38',
+  goldLeg: '#c9a046',
+  slatWood: '#d9c7a2',
+  slatWoodDark: '#bfa77c',
+  walnut: '#7a4a2c',
+  portalWood: '#5c3524',
+  brass: '#c08a4e',
+  navyPanel: '#1d2f6b',
+  ledWarm: '#ffd98a',
+  coolerBlack: '#24272b',
 }
 
 /**
@@ -173,7 +189,7 @@ export function buildBlockBInteriorData() {
     }
   }
 
-  const addWindow = ({ axis, fixed, center, width, sillY, topY, grille = true, glassColor = COLORS.glassTint }) => {
+  const addWindow = ({ axis, fixed, center, width, sillY, topY, grille = true, glassColor = COLORS.glassTint, frameColor = COLORS.doorFrame }) => {
     const h = topY - sillY
     const ym = (sillY + topY) / 2
     const wx = axis === 'x' ? center : fixed
@@ -190,15 +206,21 @@ export function buildBlockBInteriorData() {
         axis === 'x' ? 0.06 : 0.14,
         h,
         axis === 'x' ? 0.14 : 0.06,
-        COLORS.doorFrame,
+        frameColor,
       )
     }
     for (const py of [sillY + 0.03, topY - 0.03]) {
-      addVisual('box', 'matte', wx, py, wz, axis === 'x' ? width : 0.14, 0.06, axis === 'x' ? 0.14 : width, COLORS.doorFrame)
+      addVisual('box', 'matte', wx, py, wz, axis === 'x' ? width : 0.14, 0.06, axis === 'x' ? 0.14 : width, frameColor)
     }
     // Glazing
     addVisual('box', 'glass', wx, ym, wz, axis === 'x' ? width - 0.08 : 0.04, h - 0.08, axis === 'x' ? 0.04 : width - 0.08, glassColor)
-    if (grille) {
+    if (grille === 'horizontal') {
+      // Horizontal bars every 12 cm and a centre mullion, all in the frame colour.
+      for (let y = sillY + 0.12; y < topY - 0.06; y += 0.12) {
+        addVisual('box', 'matte', wx, y, wz, axis === 'x' ? width - 0.08 : 0.06, 0.018, axis === 'x' ? 0.06 : width - 0.08, frameColor)
+      }
+      addVisual('box', 'matte', wx, ym, wz, axis === 'x' ? 0.05 : 0.1, h - 0.06, axis === 'x' ? 0.1 : 0.05, frameColor)
+    } else if (grille) {
       const bars = Math.max(2, Math.round(width / 0.34))
       for (let i = 1; i < bars; i++) {
         const offset = (i / bars - 0.5) * (width - 0.1)
@@ -288,8 +310,8 @@ export function buildBlockBInteriorData() {
     addVisual('bush', 'matte', x + 0.1 * scale, y + 0.82 * scale, z - 0.06 * scale, 0.42 * scale, 0.44 * scale, 0.42 * scale, COLORS.foliageDark)
   }
 
-  const addCeilingFan = (x, y, z) => {
-    addVisual('cylinder', 'matte', x, y + 0.22, z, 0.06, 0.44, 0.06, COLORS.doorFrame)
+  const addCeilingFan = (x, y, z, rod = COLORS.doorFrame) => {
+    addVisual('cylinder', 'matte', x, y + 0.22, z, 0.06, 0.44, 0.06, rod)
     addVisual('cylinder', 'matte', x, y, z, 0.24, 0.1, 0.24, '#e6e8ea')
     fans.push({ x, y: y - 0.02, z, radius: 0.68 })
   }
@@ -364,6 +386,39 @@ export function buildBlockBInteriorData() {
     }
   }
 
+  // A rounded tub sofa, channel-tufted, on gold legs (reception photos 08, 15):
+  // seat, a back and arms of one height `h`, with rounded caps and corners.
+  const addLoungeSofa = ({ x, z, w, d, h, color, facing }) => {
+    const main = color === 'navy' ? COLORS.sofaNavy : COLORS.sofaOrange
+    const trim = color === 'navy' ? COLORS.sofaNavyTrim : COLORS.sofaOrangeTrim
+    addCollider(x, h / 2, z, w, h, d, 0)
+    // Facing ±z only: f is +1 when the seat faces +z (south).
+    const f = facing === 'south' ? 1 : -1
+    const cap = 0.2, top = h - cap / 2
+    const back = z - f * (d / 2 - 0.12)
+    const seatTop = 0.44
+    addVisual('box', 'matte', x, 0.18, z, w - 0.06, 0.1, d - 0.06, trim)
+    addVisual('box', 'matte', x, (0.23 + seatTop) / 2, z + f * 0.05, w - 0.36, seatTop - 0.23, d - 0.26, main)
+    // Back: a panel with a rounded top, wrapping round the corners.
+    addVisual('box', 'matte', x, (0.23 + top) / 2, back, w - 0.24, top - 0.23, cap, main)
+    addVisual('cylinder', 'matte', x, top, back, cap, w - 0.24, cap, main, 0, 0, Math.PI / 2)
+    for (const side of [-1, 1]) {
+      const ax = x + side * (w / 2 - cap / 2)
+      addVisual('cylinder', 'matte', ax, (0.23 + top) / 2, back, cap, top - 0.23, cap, main)
+      addVisual('bush', 'matte', ax, top, back, cap, cap, cap, main)
+      // Arm: a slightly lower rounded roll forward from the back corner.
+      addVisual('box', 'matte', ax, (0.23 + top - 0.08) / 2, z + f * 0.06, cap, top - 0.31, d - 0.3, main)
+      addVisual('cylinder', 'matte', ax, top - 0.08, z + f * 0.06, cap, d - 0.3, cap, main, 0, Math.PI / 2)
+    }
+    // Vertical channel tufting on the back's inner face.
+    const channels = Math.round((w - 0.3) / 0.075)
+    for (let i = 1; i < channels; i++) addVisual('box', 'matte', x - (w - 0.3) / 2 + (i * (w - 0.3)) / channels, (seatTop + top) / 2, back + f * (cap / 2 + 0.004), 0.014, top - seatTop - 0.04, 0.008, trim)
+    // Tapered gold legs.
+    for (const lx of [-w / 2 + 0.12, w / 2 - 0.12]) {
+      for (const lz of [-d / 2 + 0.12, d / 2 - 0.12]) addVisual('cylinder', 'matte', x + lx, 0.065, z + lz, 0.03, 0.13, 0.03, COLORS.goldLeg)
+    }
+  }
+
   // ===========================================================================
   // 1. GROUND FLOOR RECEPTION AREA, COUNSELLING HALL & CORRIDORS (y = 0)
   // ===========================================================================
@@ -417,16 +472,11 @@ export function buildBlockBInteriorData() {
   }
 
   // Reception Area floor, ceiling slab & roof parapet (z = 14.2..23.2, single-storey portico height)
-  addSlab('corridorFloor', RECEPTION_AREA.x0, RECEPTION_AREA.x1, RECEPTION_AREA.z0, RECEPTION_AREA.z1, -0.3, groundY, '#ffffff', { surface: true })
+  // Polished white marble in large tiles, no border strips (photos 14, 16).
+  addSlab('lobbyFloor', RECEPTION_AREA.x0, RECEPTION_AREA.x1, RECEPTION_AREA.z0, RECEPTION_AREA.z1, -0.3, groundY, '#ffffff', { surface: true })
   addSlab('matte', RECEPTION_AREA.x0, RECEPTION_AREA.x1, RECEPTION_AREA.z0, RECEPTION_AREA.z1, L1SlabBase, L1Y, COLORS.wallWhite, { surface: false })
   addVisual('box', 'matte', 0, L1Y + 0.14, RECEPTION_AREA.z1 - 0.12, 36.2, 0.28, 0.24, COLORS.wallWhite)
   addVisual('box', 'matte', 0, L1Y + 0.08, RECEPTION_AREA.z1 + 0.02, 36.2, 0.12, 0.08, COLORS.blueBand)
-  for (const bz of [RECEPTION_AREA.z0 + 0.18, RECEPTION_AREA.z1 - 0.18]) {
-    addVisual('box', 'matte', 0, 0.005, bz, 35.6, 0.01, 0.28, COLORS.floorBorder)
-  }
-  for (const bx of [RECEPTION_AREA.x0 + 0.18, RECEPTION_AREA.x1 - 0.18]) {
-    addVisual('box', 'matte', bx, 0.005, (RECEPTION_AREA.z0 + RECEPTION_AREA.z1) / 2, 0.28, 0.01, 8.6, COLORS.floorBorder)
-  }
 
   // Reception South Exterior Wall (z = 23.2) with twin portals (-4.35, +3.10) & glazed bays
   const southOpenings = [
@@ -436,7 +486,9 @@ export function buildBlockBInteriorData() {
       end: p.interior.spawn.x + 1.55,
       headY: 2.65,
     })),
-    { start: 8.0, end: 13.5, headY: 2.65, sillY: 0.95 },
+    // Two white-framed windows with horizontal bars over the coolers (photo 14).
+    { start: 8.4, end: 10.55, headY: 2.65, sillY: 0.95 },
+    { start: 11.05, end: 13.2, headY: 2.65, sillY: 0.95 },
   ]
   addWallRun({
     axis: 'x',
@@ -449,7 +501,7 @@ export function buildBlockBInteriorData() {
     openings: southOpenings,
   })
   addWindow({ axis: 'x', fixed: RECEPTION_AREA.z1, center: -11.0, width: 5.0, sillY: 0.95, topY: 2.65, grille: true })
-  addWindow({ axis: 'x', fixed: RECEPTION_AREA.z1, center: 10.75, width: 5.5, sillY: 0.95, topY: 2.65, grille: true })
+  for (const center of [9.475, 12.125]) addWindow({ axis: 'x', fixed: RECEPTION_AREA.z1, center, width: 2.15, sillY: 0.95, topY: 2.65, grille: 'horizontal', frameColor: '#f4f4f0' })
 
   // Entrance vestibules, open glazed doors, and exit thresholds at Reception South Wall
   for (const p of portals) {
@@ -500,7 +552,6 @@ export function buildBlockBInteriorData() {
   for (const wz of [16.5, 20.5]) {
     addWindow({ axis: 'z', fixed: RECEPTION_AREA.x0, center: wz, width: 2.1, sillY: 2.55, topY: 3.22, grille: true, glassColor: COLORS.glassDark })
   }
-  addWallPlaque(RECEPTION_AREA.x0 + 0.18, 1.9, 18.6, Math.PI / 2, 'STUDENT INFORMATION', 'Welcome to Integral University Academic Block B', 2.2, 0.84)
 
   addWallRun({
     axis: 'z',
@@ -537,46 +588,321 @@ export function buildBlockBInteriorData() {
     style: 'room',
   })
 
-  // Reception Structural Pillars (aligned clear of entrances, desk, and sofas)
-  for (const [cx, cz] of [[-13.9, 18.6], [-5.6, 16.0], [5.2, 16.0], [13.9, 18.6]]) {
-    addSolidBox('matte', cx, L1SlabBase / 2, cz, 0.48, L1SlabBase, 0.48, COLORS.wallWhite)
+  // ---------------------------------------------------------------------------
+  // Reception lobby (photos 07–16): green walls, coffered ceiling, curved desk,
+  // lounge, column, glass office, glass doors to the corridors.
+  // ---------------------------------------------------------------------------
+  const R = RECEPTION_AREA
+  const ceilY = R.ceilingY
+
+  // Sage-green paint on the room side of every wall, over a white skirting.
+  // (The walls are shared with the corridors, which keep their marble dado.)
+  const paintRun = (axis, fixed, inward, from, to, gaps = []) => {
+    const off = fixed + inward * 0.155
+    let cursor = from
+    const runs = []
+    for (const g of [...gaps].sort((p, q) => p.start - q.start)) {
+      if (g.start > cursor) runs.push([cursor, g.start, 0, ceilY])
+      if (g.sillY) runs.push([g.start, g.end, 0, g.sillY])
+      if (g.headY < ceilY) runs.push([g.start, g.end, g.headY, ceilY])
+      cursor = Math.max(cursor, g.end)
+    }
+    if (cursor < to) runs.push([cursor, to, 0, ceilY])
+    for (const [s0, s1, y0, y1] of runs) {
+      const len = s1 - s0, c = (s0 + s1) / 2
+      if (len < 0.02 || y1 - y0 < 0.02) continue
+      const at = (y, h, depth, color) => addVisual('box', 'matte', axis === 'x' ? c : off + inward * depth / 2, y, axis === 'x' ? off + inward * depth / 2 : c, axis === 'x' ? len : depth, h, axis === 'x' ? depth : len, color)
+      const paintBase = y0 === 0 ? 0.12 : y0
+      at((paintBase + y1) / 2, y1 - paintBase, 0.02, COLORS.lobbyGreen)
+      if (y0 === 0) at(0.06, 0.12, 0.035, COLORS.skirting)
+    }
+  }
+  paintRun('x', R.z0, 1, R.x0, R.x1, [
+    { start: R.leftPath.x0, end: R.leftPath.x1, headY: 3.15 },
+    { start: R.rightPath.x0, end: R.rightPath.x1, headY: 3.15 },
+    // The glass office front stands here instead of paint.
+    { start: R.office.x0, end: R.office.x1, headY: 3.15 },
+  ])
+  paintRun('x', R.z1, -1, R.x0, R.x1, southOpenings)
+  paintRun('z', R.x0, 1, R.z0, R.z1, [16.5, 20.5].map((wz) => ({ start: wz - 1.05, end: wz + 1.05, headY: 3.22, sillY: 2.55 })))
+  paintRun('z', R.x1, -1, R.z0, R.z1, [
+    { start: 14.7, end: 17.7, headY: 2.65, sillY: 1.0 },
+    { start: COUNSELLING_PASSAGE.doorZ0, end: COUNSELLING_PASSAGE.doorZ1, headY: 2.85 },
+  ])
+
+  // White false ceiling with crown-moulded coffers, recessed downlights, a warm
+  // cove over the desk and white ceiling fans.
+  addVisual('box', 'matte', 0, ceilY + 0.03, (R.z0 + R.z1) / 2, R.x1 - R.x0, 0.06, R.z1 - R.z0, COLORS.ceilingWhite)
+  const coffers = [
+    { x0: -17.2, x1: -1.2, z0: 14.9, z1: 22.5 },
+    { x0: 1.2, x1: 17.2, z0: 14.9, z1: 22.5, cove: true },
+  ]
+  for (const k of coffers) {
+    const cx = (k.x0 + k.x1) / 2, cz = (k.z0 + k.z1) / 2, kw = k.x1 - k.x0, kd = k.z1 - k.z0
+    // Dropped border beams with a stepped crown moulding (three small steps) on their inner edge.
+    const steps = [[0.2, 0.3, 0.06, 0.14], [0.31, 0.22, 0.05, 0.08], [0.37, 0.15, 0.04, 0.05]]
+    for (const z of [k.z0, k.z1]) {
+      const sign = z === k.z0 ? 1 : -1
+      addVisual('box', 'matte', cx, ceilY - 0.14, z, kw + 0.5, 0.28, 0.5, '#fafaf7')
+      for (const [o, y, h, d] of steps) addVisual('box', 'matte', cx, ceilY - y, z + sign * o, kw + 0.1 - 2 * o, h, d, '#ecebe5')
+    }
+    for (const x of [k.x0, k.x1]) {
+      const sign = x === k.x0 ? 1 : -1
+      addVisual('box', 'matte', x, ceilY - 0.14, cz, 0.5, 0.28, kd + 0.5, '#fafaf7')
+      for (const [o, y, h, d] of steps) addVisual('box', 'matte', x + sign * o, ceilY - y, cz, d, h, kd + 0.1 - 2 * o, '#ecebe5')
+    }
+    // A cross beam halves each coffer, as in the photos.
+    addVisual('box', 'matte', cx, ceilY - 0.12, cz, 0.42, 0.24, kd, '#fafaf7')
+    if (k.cove) {
+      // Warm LED tucked in a recess just inside the beams.
+      for (const z of [k.z0 + 0.3, k.z1 - 0.3]) addVisual('box', 'emissive', cx, ceilY - 0.015, z, kw - 0.7, 0.02, 0.05, COLORS.ledWarm)
+      for (const x of [k.x0 + 0.3, k.x1 - 0.3]) addVisual('box', 'emissive', x, ceilY - 0.015, cz, 0.05, 0.02, kd - 0.7, COLORS.ledWarm)
+    }
+    // Recessed round downlights on a 2.2 m grid.
+    for (let x = k.x0 + 1.4; x < k.x1 - 0.6; x += 2.2) {
+      for (const z of [k.z0 + 1.6, cz + (cz - k.z0 > 2.4 ? 1.1 : 0), k.z1 - 1.6]) {
+        if (Math.abs(x - cx) < 0.5) continue
+        addVisual('cylinder', 'matte', x, ceilY - 0.005, z, 0.22, 0.015, 0.22, '#d9dad6')
+        addVisual('cylinder', 'emissive', x, ceilY - 0.012, z, 0.15, 0.01, 0.15, '#fffdf4')
+      }
+    }
+  }
+  for (const [fx, fz] of [[-12.4, 18.7], [-5.6, 18.7], [5.2, 20.2]]) addCeilingFan(fx, ceilY - 0.42, fz, '#ecece8')
+
+  // Structural pillars, white (photo 08).
+  for (const [px, pz] of R.pillars) addSolidBox('matte', px, ceilY / 2, pz, 0.52, ceilY, 0.52, '#f6f5f1')
+
+  // Fluted column with a rounded, leafy capital and a moulded base, ringed by
+  // potted plants (photos 14, 16).
+  {
+    const { x: colX, z: colZ, r } = R.column
+    addSolidCylinder('matte', colX, 0.12, colZ, r * 2 + 0.34, 0.24, '#f1efe9')
+    addVisual('cylinder', 'matte', colX, 0.29, colZ, r * 2 + 0.16, 0.1, r * 2 + 0.16, '#f4f2ec')
+    addSolidCylinder('matte', colX, ceilY / 2, colZ, r * 2, ceilY, '#f7f6f2')
+    const flutes = 24
+    for (let i = 0; i < flutes; i++) {
+      const a = (i / flutes) * Math.PI * 2
+      addVisual('box', 'matte', colX + Math.sin(a) * (r + 0.004), 1.66, colZ + Math.cos(a) * (r + 0.004), 0.03, 2.7, 0.022, '#e1dfd6', a)
+    }
+    // Capital: a ring of rounded acanthus-like lobes under a square abacus.
+    addVisual('cylinder', 'matte', colX, ceilY - 0.42, colZ, r * 2 + 0.08, 0.1, r * 2 + 0.08, '#f1efe9')
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      addVisual('bush', 'matte', colX + Math.sin(a) * (r + 0.05), ceilY - 0.3, colZ + Math.cos(a) * (r + 0.05), 0.2, 0.18, 0.2, '#f3f1ea')
+    }
+    addVisual('box', 'matte', colX, ceilY - 0.13, colZ, r * 2 + 0.44, 0.16, r * 2 + 0.44, '#f4f2ec')
+    for (let i = 0; i < 5; i++) {
+      const a = 0.4 + (i / 5) * Math.PI * 2
+      const px = colX + Math.sin(a) * 0.8, pz = colZ + Math.cos(a) * 0.8
+      addPlantPot(px, groundY, pz, 0.62)
+      // Taller, broader leaves than the standard pot.
+      addVisual('bush', 'matte', px, 0.98, pz, 0.34, 0.5, 0.34, COLORS.foliageMid)
+    }
   }
 
-  // Reception Desk, Backdrop Crest, Digital Clock, Yellow & Green Sofas, Tables
-  const rd = RECEPTION_AREA.desk
-  const rdCx = (rd.x0 + rd.x1) / 2
-  const rdCz = (rd.z0 + rd.z1) / 2
-  const rdW = rd.x1 - rd.x0
-  const rdD = rd.z1 - rd.z0
-  addCollider(rdCx, rd.height / 2, rdCz, rdW, rd.height, rdD, 0)
-  addVisual('box', 'matte', rdCx, 0.46, rdCz, rdW, 0.92, rdD - 0.12, COLORS.deskWalnut)
-  addVisual('box', 'matte', rdCx, 0.96, rdCz + 0.04, rdW + 0.12, 0.08, rdD + 0.08, COLORS.deskCream)
-  addVisual('box', 'matte', rdCx, 0.56, rd.z1 - 0.04, rdW - 0.4, 0.14, 0.04, COLORS.blueBand)
-  addVisual('box', 'matte', rdCx, 1.11, rd.z1 - 0.12, rdW - 0.25, 0.22, 0.22, COLORS.deskCream)
-  for (const mx of [-1.4, 0.6]) {
-    addVisual('box', 'matte', rdCx + mx, 1.18, rdCz - 0.14, 0.54, 0.36, 0.05, COLORS.darkMetal)
-    addVisual('box', 'emissive', rdCx + mx, 1.18, rdCz - 0.17, 0.48, 0.3, 0.02, '#80b8e8')
-    addSolidBox('matte', rdCx + mx, 0.45, rd.z0 - 0.48, 0.5, 0.9, 0.5, COLORS.darkMetal)
+  // Curved reception desk: honey-brown vertical slats with warm LED strips at the
+  // top and the foot and a cream top; a staff worktop behind carries the
+  // monitors (photos 08, 16).
+  {
+    const d = R.desk
+    const pieces = 9
+    const span = (d.a1 - d.a0) / pieces
+    for (let i = 0; i < pieces; i++) {
+      const a = d.a0 + (i + 0.5) * span
+      const chord = 2 * d.r * Math.sin(span / 2) + 0.02
+      const mid = d.r - d.depth / 2
+      const x = d.cx + Math.sin(a) * mid, z = d.cz + Math.cos(a) * mid
+      const ox = Math.sin(a), oz = Math.cos(a)
+      addSolidBox('matte', x, 0.5, z, chord, 1.0, d.depth, COLORS.deskHoney, { yaw: a })
+      // Slats on the visitor face.
+      for (let j = -2; j <= 2; j++) {
+        const t = (j / 5) * chord
+        addVisual('box', 'matte', x + ox * (d.depth / 2 + 0.01) + oz * t, 0.52, z + oz * (d.depth / 2 + 0.01) - ox * t, 0.05, 0.84, 0.03, COLORS.deskSlat, a)
+      }
+      addVisual('box', 'emissive', x + ox * (d.depth / 2 + 0.02), 0.06, z + oz * (d.depth / 2 + 0.02), chord, 0.035, 0.02, COLORS.ledWarm, a)
+      addVisual('box', 'emissive', x + ox * (d.depth / 2 + 0.03), 0.97, z + oz * (d.depth / 2 + 0.03), chord, 0.03, 0.02, COLORS.ledWarm, a)
+      addVisual('box', 'matte', x + ox * 0.04, 1.04, z + oz * 0.04, chord + 0.02, 0.06, d.depth + 0.12, COLORS.deskCream, a)
+    }
+    const wz = d.cz + d.r - d.depth - 0.36
+    addSolidBox('matte', d.cx, 0.38, wz, 3.0, 0.76, 0.6, COLORS.deskCream)
+    for (const mx of [-0.7, 0.9]) {
+      addVisual('box', 'matte', d.cx + mx, 0.775, wz, 0.24, 0.02, 0.16, COLORS.darkMetal)
+      addVisual('box', 'matte', d.cx + mx, 0.95, wz - 0.02, 0.05, 0.34, 0.04, COLORS.darkMetal)
+      addVisual('box', 'matte', d.cx + mx, 1.26, wz + 0.02, 0.5, 0.32, 0.04, COLORS.darkMetal)
+      addVisual('box', 'emissive', d.cx + mx, 1.26, wz + 0.045, 0.44, 0.26, 0.01, '#9cc4e6')
+      addSolidBox('matte', d.cx + mx, 0.45, wz - 0.65, 0.5, 0.9, 0.5, COLORS.darkMetal)
+    }
   }
-  signs.push({ x: rdCx, y: 0.62, z: rd.z1 + 0.02, w: 2.2, h: 0.42, yaw: 0, title: 'RECEPTION', subtitle: 'Academic Block B · Help Desk', style: 'room' })
-  addWallPlaque(rdCx, 2.08, CORRIDORS.south.z1 + 0.18, 0, 'INTEGRAL UNIVERSITY · BLOCK B', 'Reception & Visitor Information Lounge', 3.1, 0.92)
-  signs.push({ x: 3.1, y: 2.86, z: CORRIDORS.south.z1 + 0.18, w: 1.05, h: 0.46, yaw: 0, title: '11:45', subtitle: 'INTEGRAL TIME', style: 'clock' })
 
-  for (const sofa of RECEPTION_AREA.sofas) {
-    addReceptionSofa(sofa)
+  // Navy backdrop with the gold university panel, the NAAC badge and the three
+  // accreditation blocks, framed by slatted wood pilasters and a slatted header
+  // (photos 08, 16).
+  {
+    const { x0, x1 } = R.backdrop
+    const bz = R.z0 + 0.2
+    const cx = (x0 + x1) / 2, w = x1 - x0
+    const top = ceilY - 0.32
+    addSolidBox('matte', cx, top / 2, bz, w, top, 0.08, COLORS.navyPanel)
+    for (const px of [x0 - 0.22, x1 + 0.22]) {
+      addSolidBox('matte', px, top / 2, bz, 0.44, top, 0.14, COLORS.slatWood)
+      for (let j = -1; j <= 1; j++) addVisual('box', 'matte', px + j * 0.12, top / 2, bz + 0.075, 0.04, top - 0.1, 0.02, COLORS.slatWoodDark)
+    }
+    addVisual('box', 'matte', cx, (top + ceilY) / 2, bz, w + 0.88, ceilY - top, 0.14, COLORS.slatWood)
+    for (let j = 0; j < Math.round((w + 0.88) / 0.12); j++) addVisual('box', 'matte', x0 - 0.44 + 0.06 + j * 0.12, (top + ceilY) / 2, bz + 0.075, 0.035, ceilY - top - 0.04, 0.02, COLORS.slatWoodDark)
+    addVisual('box', 'emissive', cx, top - 0.02, bz + 0.05, w, 0.03, 0.02, COLORS.ledWarm)
+    signs.push({ x: cx - 0.55, y: 2.3, z: bz + 0.05, w: 3.4, h: 0.95, yaw: 0, title: 'INTEGRAL\nUNIVERSITY', subtitle: '', style: 'goldPanel' })
+    signs.push({ x: x1 - 0.72, y: 2.3, z: bz + 0.05, w: 0.95, h: 0.95, yaw: 0, title: 'A+', subtitle: 'ACCREDITED BY NAAC', style: 'brandSmall' })
+    signs.push({ x: cx, y: 1.32, z: bz + 0.05, w: w - 0.4, h: 0.82, yaw: 0, title: 'NABH|NABL|ICAR', subtitle: '820 BEDDED HOSPITAL|LABS|', style: 'brandStrip' })
   }
-  for (const tbl of RECEPTION_AREA.coffeeTables) {
-    addSolidBox('matte', tbl.x, 0.2, tbl.z, tbl.w, 0.4, tbl.d, COLORS.deskWalnut)
-    addVisual('box', 'glass', tbl.x, 0.43, tbl.z, tbl.w + 0.08, 0.04, tbl.d + 0.08, COLORS.glassTint)
+
+  // Glass-walled office front on the north wall: brown mullions, a transom and
+  // a dark room behind the glass, with chairs and a desk (photos 07, 15).
+  {
+    const { x0, x1 } = R.office
+    const cx = (x0 + x1) / 2, w = x1 - x0
+    const back = R.z0 + 0.15, glass = R.z0 + 0.3
+    addVisual('box', 'matte', cx, 1.6, back, w, 3.1, 0.02, '#46555a')
+    addVisual('box', 'matte', cx, 0.38, back + 0.07, w - 0.4, 0.76, 0.1, '#3a3330')
+    for (const ox of [x0 + 1.3, x0 + 3.1, x1 - 1.6]) {
+      addVisual('box', 'matte', ox, 0.5, glass - 0.08, 0.5, 0.08, 0.04, '#24292c')
+      addVisual('box', 'matte', ox, 0.78, glass - 0.1, 0.48, 0.5, 0.03, '#24292c')
+    }
+    addVisual('box', 'glass', cx, 1.6, glass, w, 3.1, 0.03, '#a9c8c2')
+    const bays = Math.round(w / 1.25)
+    for (let i = 0; i <= bays; i++) addVisual('box', 'matte', x0 + (i * w) / bays, 1.6, glass + 0.02, 0.07, 3.1, 0.07, COLORS.portalWood)
+    for (const y of [0.08, 2.35, 3.12]) addVisual('box', 'matte', cx, y, glass + 0.02, w + 0.07, 0.08, 0.07, COLORS.portalWood)
   }
-  for (const [px, pz] of [[-13.5, 22.5], [13.5, 22.5], [-6.1, 22.5], [5.4, 22.5], [-3.8, 14.8], [2.8, 14.8]]) {
-    addPlantPot(px, groundY, pz, 0.85)
+
+  // Frameless glass doors with long brass pull bars in brown wood portals at the
+  // Left and Right Paths, leaves swung open into the lobby against the jambs
+  // (photos 07, 09). Each leaf blocks like a thin wall; the lanes at x = ±16 stay clear.
+  for (const p of [R.leftPath, R.rightPath]) {
+    const cx = (p.x0 + p.x1) / 2, w = p.x1 - p.x0
+    const fz = R.z0 + 0.2
+    for (const jx of [p.x0 - 0.12, p.x1 + 0.12]) addVisual('box', 'matte', jx, 1.66, fz, 0.24, 3.32, 0.12, COLORS.portalWood)
+    addVisual('box', 'matte', cx, 3.27, fz, w + 0.48, 0.2, 0.12, COLORS.portalWood)
+    for (const side of [-1, 1]) {
+      const hinge = side < 0 ? p.x0 + 0.06 : p.x1 - 0.06
+      const leaf = w / 2 - 0.1
+      const lx = hinge, lz = fz + 0.08 + leaf / 2
+      // Floor to just under the header, as photographed.
+      addVisual('box', 'glass', lx, 1.58, lz, 0.03, 3.08, leaf, '#c4ddd7')
+      addCollider(lx, 1.55, lz, 0.05, 3.0, leaf)
+      addVisual('box', 'matte', lx, 0.06, lz - leaf / 2 + 0.03, 0.06, 0.06, 0.06, '#b9b9b0')
+      addVisual('box', 'matte', lx, 3.08, lz - leaf / 2 + 0.03, 0.06, 0.06, 0.06, '#b9b9b0')
+      // Two brass pull bars, one each side of the glass, near the free edge.
+      for (const face of [-1, 1]) {
+        addVisual('cylinder', 'matte', lx + face * 0.06, 1.15, lz + leaf / 2 - 0.16, 0.035, 1.7, 0.035, COLORS.brass)
+        for (const by of [0.42, 1.88]) addVisual('box', 'matte', lx + face * 0.035, by, lz + leaf / 2 - 0.16, 0.06, 0.03, 0.03, COLORS.brass)
+      }
+      // Frosted X manifestation.
+      for (const tilt of [-0.55, 0.55]) addVisual('box', 'matte', lx + 0.018, 1.05, lz, 0.004, 1.1, 0.025, '#eef2f0', 0, tilt)
+    }
   }
-  for (const [lx, lz] of [[-9.2, 18.2], [-0.5, 19.6], [9.0, 18.2]]) {
-    addCeilingFan(lx, L1SlabBase - 0.44, lz)
-    addTubeLight(lx, L1SlabBase - 0.04, lz - 2.1)
-    addTubeLight(lx, L1SlabBase - 0.04, lz + 2.1)
+
+  // Lounge: rounded channel-tufted sofas on gold legs (photos 08, 15, 16).
+  for (const sofa of R.sofas) addLoungeSofa(sofa)
+  for (const t of R.coffeeTables) {
+    addCollider(t.x, t.h / 2, t.z, t.w, t.h, t.d)
+    for (const side of [-1, 1]) {
+      addVisual('box', 'matte', t.x + side * (t.w / 2 - 0.06), t.h / 2, t.z, 0.12, t.h, t.d, COLORS.walnut)
+      // The white band runs across each walnut end panel.
+      addVisual('box', 'matte', t.x + side * (t.w / 2 + 0.002), t.h * 0.34, t.z, 0.01, 0.05, t.d + 0.004, '#f2f1ec')
+    }
+    addVisual('box', 'matte', t.x, t.h * 0.3, t.z, t.w - 0.2, 0.04, t.d - 0.06, COLORS.walnut)
+    addVisual('box', 'glass', t.x, t.h - 0.02, t.z, t.w - 0.06, 0.03, t.d - 0.04, '#bcd3d4')
   }
+  // Mostly white flower sprays among broad leaves, with pink, yellow, red and
+  // purple accents, at varied heights.
+  const accents = ['#eaa6c0', '#f3cf43', '#e2553e', '#9c3f90']
+  for (const pl of R.planters) {
+    addSolidBox('matte', pl.x, pl.h / 2, pl.z, pl.w, pl.h, pl.d, COLORS.slatWood)
+    const slats = Math.round(pl.w / 0.09)
+    for (const face of [-1, 1]) {
+      for (let i = 1; i < slats; i += 2) addVisual('box', 'matte', pl.x - pl.w / 2 + (i * pl.w) / slats, pl.h / 2, pl.z + face * (pl.d / 2 + 0.005), 0.035, pl.h - 0.04, 0.012, COLORS.slatWoodDark)
+    }
+    const tufts = Math.max(3, Math.round(pl.w / 0.32))
+    for (let i = 0; i < tufts; i++) {
+      const fx = pl.x - pl.w / 2 + ((i + 0.5) * pl.w) / tufts
+      const j = ((i * 37) % 11) / 11 - 0.5
+      const lift = ((i * 53) % 7) / 7
+      // Broad leaves: flattened, tilted plates.
+      addVisual('box', 'matte', fx, pl.h + 0.16, pl.z + j * 0.12, 0.34, 0.02, 0.16, i % 2 ? COLORS.foliageMid : '#4f8a45', i, 0.5 + j, 0.3)
+      addVisual('bush', 'matte', fx, pl.h + 0.12, pl.z, 0.36, 0.22, 0.34, '#3f6f3b')
+      // A white spray, sometimes two, and every fourth an accent bloom.
+      addVisual('bush', 'matte', fx + 0.06, pl.h + 0.3 + lift * 0.22, pl.z - j * 0.1, 0.22, 0.2 + lift * 0.1, 0.2, '#f5f2ea')
+      if (i % 2 === 0) addVisual('bush', 'matte', fx - 0.1, pl.h + 0.24 + lift * 0.12, pl.z + 0.08, 0.16, 0.15, 0.16, '#fbf6e6')
+      if (i % 4 === 1) addVisual('bush', 'matte', fx + 0.12, pl.h + 0.26 + lift * 0.16, pl.z + 0.05, 0.17, 0.16, 0.17, accents[(i >> 2) % accents.length])
+    }
+  }
+
+  // The AI@INTEGRAL standee beside the pillar (photo 08).
+  {
+    const { x, z, yaw } = R.standee
+    const dx = Math.sin(yaw), dz = Math.cos(yaw)
+    addVisual('box', 'matte', x - dx * 0.03, 1.05, z - dz * 0.03, 0.88, 1.9, 0.03, '#2a2d31', yaw)
+    addCollider(x, 0.95, z, 0.9, 1.9, 0.35, yaw)
+    for (const side of [-1, 1]) addVisual('box', 'matte', x + dz * side * 0.4 - dx * 0.18, 0.04, z - dx * side * 0.4 - dz * 0.18, 0.04, 0.04, 0.5, '#3a3c3f', yaw)
+    signs.push({ x: x + dx * 0.001, y: 1.05, z: z + dz * 0.001, w: 0.84, h: 1.86, yaw, title: 'AI@INTEGRAL', subtitle: 'IUCARE', style: 'standee' })
+  }
+
+  // South wall, east of the entrance (photo 14): two slatted wood portals on two
+  // shallow steps, the left with closed slatted doors, the right an open dark
+  // doorway, slatted panels above both; then a water dispenser, a bin and two
+  // air coolers under the windows.
+  {
+    const { x0, x1 } = R.portals
+    const wallZ = R.z1 - 0.14
+    const cx = (x0 + x1) / 2, w = x1 - x0
+    addSolidBox('matte', cx, 0.04, wallZ - 0.35, w + 0.5, 0.08, 0.7, '#e9e7e1')
+    addSolidBox('matte', cx, 0.12, wallZ - 0.2, w + 0.3, 0.08, 0.4, '#e4e2dc')
+    for (const [y, depth, len] of [[0.08, 0.7, w + 0.5], [0.16, 0.4, w + 0.3]]) addVisual('box', 'matte', cx, y + 0.003, wallZ - depth, len, 0.006, 0.03, '#8d8a83')
+    const unit = w / 2, doorTop = 2.35
+    for (let u = 0; u < 2; u++) {
+      const ux = x0 + unit * (u + 0.5)
+      // Slatted surround: pilasters and a header panel up to the ceiling.
+      for (const side of [-1, 1]) addSolidBox('matte', ux + side * (unit / 2 - 0.09), (doorTop + 0.16) / 2 + 0.04, wallZ - 0.09, 0.18, doorTop - 0.08, 0.18, COLORS.slatWood)
+      addVisual('box', 'matte', ux, (doorTop + ceilY) / 2 + 0.08, wallZ - 0.09, unit, ceilY - doorTop - 0.16, 0.18, COLORS.slatWood)
+      for (let j = 0; j < Math.round(unit / 0.11); j++) addVisual('box', 'matte', ux - unit / 2 + 0.055 + j * 0.11, (doorTop + ceilY) / 2 + 0.08, wallZ - 0.19, 0.035, ceilY - doorTop - 0.2, 0.02, COLORS.slatWoodDark)
+      if (u === 0) {
+        // Closed double doors of vertical slats with long pulls.
+        for (const side of [-1, 1]) {
+          const lx = ux + side * (unit / 4 - 0.045)
+          addSolidBox('matte', lx, 0.16 + (doorTop - 0.16) / 2, wallZ - 0.05, unit / 2 - 0.2, doorTop - 0.16, 0.06, COLORS.slatWood)
+          for (let j = -2; j <= 2; j++) addVisual('box', 'matte', lx + j * 0.1, 0.16 + (doorTop - 0.16) / 2, wallZ - 0.085, 0.03, doorTop - 0.24, 0.015, COLORS.slatWoodDark)
+          addVisual('box', 'matte', ux + side * 0.06, 1.2, wallZ - 0.1, 0.025, 0.9, 0.025, '#7c5a3c')
+        }
+      } else {
+        // An open doorway onto a dark lift lobby (the wall behind stays solid).
+        // In front of the wall paint, set back between the slatted pilasters.
+        addVisual('box', 'matte', ux, 0.16 + (doorTop - 0.16) / 2, wallZ - 0.06, unit - 0.36, doorTop - 0.16, 0.02, '#16191c')
+        addCollider(ux, 1.2, wallZ - 0.06, unit - 0.36, 2.4, 0.1)
+      }
+    }
+    const dx = x1 + 0.55, dz = R.z1 - 0.4
+    addSolidBox('matte', dx, 0.5, dz, 0.36, 1.0, 0.36, '#f3f4f2')
+    addVisual('box', 'matte', dx, 1.1, dz, 0.34, 0.2, 0.34, '#1f2225')
+    addVisual('box', 'matte', dx, 0.8, dz - 0.19, 0.22, 0.1, 0.02, '#2b2f33')
+    addSolidBox('matte', x1 + 1.05, 0.3, R.z1 - 0.38, 0.4, 0.6, 0.4, '#2f62b5')
+    addVisual('box', 'matte', x1 + 1.05, 0.62, R.z1 - 0.38, 0.43, 0.05, 0.43, '#2a58a3')
+    for (const cx2 of R.coolers) {
+      const cz = R.z1 - 0.43
+      addSolidBox('matte', cx2, 0.68, cz, 1.0, 1.3, 0.56, COLORS.coolerBlack)
+      // Radial grille: concentric rings and spokes on the front.
+      // Discs stacked forward, largest at the back, in alternating shades: they read as rings.
+      ;[0.72, 0.6, 0.48, 0.36, 0.24, 0.12].forEach((ring, k) => addVisual('cylinder', 'matte', cx2, 0.72, cz - 0.285 - k * 0.004, ring, 0.004, ring, k === 5 ? '#6e757b' : k % 2 ? '#2a2e32' : '#454b51', 0, Math.PI / 2))
+      for (let g = 0; g < 4; g++) addVisual('box', 'matte', cx2, 0.72, cz - 0.3, 0.7, 0.014, 0.012, '#5b6166', 0, 0, (g * Math.PI) / 4)
+      addVisual('box', 'matte', cx2, 1.24, cz - 0.15, 0.5, 0.03, 0.2, '#383d42')
+      for (const kx of [-0.12, 0.12]) addVisual('cylinder', 'matte', cx2 + kx, 1.26, cz - 0.15, 0.05, 0.03, 0.05, '#c9ced2')
+      for (const wx of [-0.38, 0.38]) addVisual('cylinder', 'matte', cx2 + wx, 0.04, cz, 0.08, 0.08, 0.08, '#111315')
+    }
+    addPlantPot(R.coolers[1] + 1.5, groundY, R.z1 - 0.42, 0.7)
+  }
+  for (const [px, pz] of [[-13.5, 22.78], [-6.1, 22.78]]) addPlantPot(px, groundY, pz, 0.8)
+
+  // The maroon direction sign facing anyone coming through the Left Path doors (photo 11).
+  addVisual('box', 'matte', CORRIDORS.west.x0 + 0.17, 2.0, 12.4, 0.03, 0.66, 2.28, '#1c1412')
+  signs.push({ x: CORRIDORS.west.x0 + 0.19, y: 2.0, z: 12.4, w: 2.2, h: 0.6, yaw: Math.PI / 2, title: 'IQAC  |  Bosch Centre  |  IUCAT', subtitle: 'Department of Computer Application\nDepartment of Electrical Engineering', style: 'maroon' })
 
   // Counselling Hall Connecting Passage (x = 18.0..22.8, z = 17.8..21.8)
   addSlab('corridorFloor', COUNSELLING_PASSAGE.x0, COUNSELLING_PASSAGE.x1, COUNSELLING_PASSAGE.z0, COUNSELLING_PASSAGE.z1, -0.3, groundY, '#ffffff', { surface: true })
@@ -1427,10 +1753,111 @@ function createInteriorTextures() {
     ctx.strokeRect(330, 62, 140, 88)
   })
 
-  return { corridorFloor, galleryFloor, marble, courtyardPave, court, whiteboard }
+  // Reception: polished white marble in 1.2 m tiles with soft grey veins.
+  const lobbyFloor = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#eeeeea'
+    ctx.fillRect(0, 0, w, h)
+    // Soft, cloudy grey veins running mostly one way, as polished vitrified tile.
+    ctx.lineCap = 'round'
+    for (let i = 0; i < 7; i++) {
+      const y0 = (i * 83) % h
+      ctx.strokeStyle = `rgba(160, 162, 160, ${0.07 + (i % 3) * 0.04})`
+      ctx.lineWidth = 6 + (i % 3) * 5
+      ctx.beginPath()
+      ctx.moveTo(0, y0)
+      ctx.bezierCurveTo(w * 0.35, y0 + 18, w * 0.65, y0 - 14, w, y0 + 10)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(150, 152, 150, 0.16)'
+      ctx.lineWidth = 1.2
+      ctx.stroke()
+    }
+    ctx.strokeStyle = 'rgba(190, 190, 186, 0.9)'
+    ctx.lineWidth = 2
+    for (const p of [0, w / 2]) {
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke()
+    }
+  }, true)
+
+  return { corridorFloor, galleryFloor, marble, courtyardPave, court, whiteboard, lobbyFloor }
+}
+
+// Reception signage (photos 08, 11): drawn at the plane's own aspect ratio.
+const brandStyles = new Set(['goldPanel', 'brandSmall', 'brandStrip', 'standee', 'maroon'])
+function drawBrandSign(ctx, cw, ch, title, subtitle, style) {
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const fit = (text, weight, size, max) => {
+    let px = size
+    do { ctx.font = `${weight} ${px}px sans-serif`; px -= 2 } while (ctx.measureText(text).width > max && px > 10)
+  }
+  if (style === 'goldPanel') {
+    ctx.fillStyle = '#d2ad3c'; ctx.fillRect(0, 0, cw, ch)
+    ctx.strokeStyle = '#8a6a1c'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, cw - 16, ch - 16)
+    // A plain roundel standing in for the crest, then the name in two lines.
+    ctx.fillStyle = '#1d2f6b'; ctx.beginPath(); ctx.arc(ch * 0.5, ch / 2, ch * 0.33, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#d2ad3c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(ch * 0.5, ch / 2, ch * 0.23, 0, Math.PI * 2); ctx.stroke()
+    ctx.fillStyle = '#1d2f6b'
+    const lines = title.split('\n')
+    lines.forEach((line, i) => {
+      fit(lines.reduce((a, b) => (a.length > b.length ? a : b)), 800, ch * 0.38, cw - ch * 1.15)
+      ctx.textAlign = 'left'
+      ctx.fillText(line, ch * 0.95, ch * (0.5 + (i - (lines.length - 1) / 2) * 0.38))
+    })
+  } else if (style === 'brandSmall') {
+    ctx.fillStyle = '#1d2f6b'; ctx.fillRect(0, 0, cw, ch)
+    ctx.fillStyle = '#e1bf4f'; fit(title, 800, ch * 0.5, cw - 20); ctx.fillText(title, cw / 2, ch * 0.4)
+    ctx.fillStyle = '#f2f2ee'; fit(subtitle, 600, ch * 0.13, cw - 16); ctx.fillText(subtitle, cw / 2, ch * 0.8)
+  } else if (style === 'brandStrip') {
+    // Three accreditation blocks: name, ACCREDITED, and a smaller line.
+    ctx.fillStyle = '#1d2f6b'; ctx.fillRect(0, 0, cw, ch)
+    const names = title.split('|'), notes = subtitle.split('|'), col = cw / names.length
+    names.forEach((name, i) => {
+      const cx = col * (i + 0.5)
+      if (i) { ctx.fillStyle = '#c9a440'; ctx.fillRect(col * i - 1, ch * 0.15, 2, ch * 0.7) }
+      ctx.fillStyle = '#e8c65a'; fit(name, 800, ch * 0.3, col - 24); ctx.fillText(name, cx, ch * 0.28)
+      ctx.fillStyle = '#f2f2ee'; fit('ACCREDITED', 700, ch * 0.15, col - 30); ctx.fillText('ACCREDITED', cx, ch * 0.55)
+      if (notes[i]) { ctx.fillStyle = '#e8c65a'; fit(notes[i], 700, ch * 0.12, col - 30); ctx.fillText(notes[i], cx, ch * 0.78) }
+    })
+  } else if (style === 'standee') {
+    ctx.fillStyle = '#f7f7f4'; ctx.fillRect(0, 0, cw, ch)
+    ctx.fillStyle = '#1d2f6b'; fit('INTEGRAL UNIVERSITY', 800, cw * 0.09, cw - 40); ctx.fillText('INTEGRAL UNIVERSITY', cw / 2, ch * 0.06)
+    ctx.fillStyle = '#25336e'; fit(title, 800, cw * 0.14, cw - 40); ctx.fillText(title, cw / 2, ch * 0.17)
+    ctx.fillStyle = '#d6322e'; ctx.fillRect(cw * 0.08, ch * 0.23, cw * 0.84, ch * 0.07)
+    ctx.fillStyle = '#ffffff'; fit(subtitle, 800, ch * 0.05, cw * 0.8); ctx.fillText(subtitle, cw / 2, ch * 0.265)
+    ctx.fillStyle = '#4a5563'
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(cw * (0.14 + i * 0.18), ch * 0.36, cw * 0.06, 0, Math.PI * 2); ctx.fill() }
+    // Middle bands: a heading and partner tiles, as on the photographed standee.
+    ctx.fillStyle = '#25336e'; ctx.fillRect(cw * 0.08, ch * 0.43, cw * 0.84, ch * 0.025)
+    ctx.fillStyle = '#ffffff'; fit('STRONG INDUSTRY COLLABORATION', 700, ch * 0.016, cw * 0.8); ctx.fillText('STRONG INDUSTRY COLLABORATION', cw / 2, ch * 0.443)
+    ctx.fillStyle = '#e6e8ec'
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) ctx.fillRect(cw * (0.1 + i * 0.28), ch * (0.48 + r * 0.06), cw * 0.24, ch * 0.045)
+    ctx.fillStyle = '#2b2f36'; ctx.fillRect(0, ch * 0.62, cw, ch * 0.38)
+    ctx.fillStyle = '#e7c75a'; fit('Learn · Innovate · Integrate', 600, ch * 0.03, cw - 40); ctx.fillText('Learn · Innovate · Integrate', cw / 2, ch * 0.7)
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(cw * 0.36, ch * 0.76, cw * 0.28, cw * 0.28)
+  } else {
+    // Maroon wood-effect direction sign with gold lettering.
+    ctx.fillStyle = '#5e1a1d'; ctx.fillRect(0, 0, cw, ch)
+    ctx.fillStyle = 'rgba(30, 6, 8, 0.35)'
+    for (let i = 0; i < 12; i++) ctx.fillRect(0, (i * ch) / 12, cw, ch / 30)
+    // A large left arrow spanning all three rows, then the lines of text.
+    ctx.fillStyle = '#e2b54a'
+    ctx.beginPath(); ctx.moveTo(cw * 0.03, ch * 0.5); ctx.lineTo(cw * 0.11, ch * 0.12); ctx.lineTo(cw * 0.09, ch * 0.5); ctx.lineTo(cw * 0.11, ch * 0.88); ctx.closePath(); ctx.fill()
+    const lines = [title, ...subtitle.split('\n')]
+    ctx.textAlign = 'left'
+    lines.forEach((line, i) => { fit(line, 700, ch * 0.2, cw * 0.84); ctx.fillText(line, cw * 0.14, ch * (0.22 + i * 0.28)) })
+  }
 }
 
 function createSignMesh({ x, y, z, w, h, yaw, title, subtitle, style }) {
+  if (brandStyles.has(style)) {
+    const cw = 512, ch = Math.max(64, Math.min(1280, Math.round((512 * h) / w)))
+    const tex = makeCanvasTexture(cw, ch, (ctx) => drawBrandSign(ctx, cw, ch, title, subtitle, style))
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }))
+    mesh.position.set(x, y, z)
+    mesh.rotation.y = yaw
+    return { mesh, tex }
+  }
   const tex = makeCanvasTexture(512, 192, (ctx, cw, ch) => {
     if (style === 'exit') {
       ctx.fillStyle = '#174e38'
@@ -1552,6 +1979,8 @@ export function buildBlockBInteriorScene() {
     corridorFloor: applyWorldTiling(new THREE.MeshLambertMaterial({ map: textures.corridorFloor }), 0.45),
     galleryFloor: applyWorldTiling(new THREE.MeshLambertMaterial({ map: textures.galleryFloor }), 0.72),
     marble: applyWorldTiling(new THREE.MeshLambertMaterial({ map: textures.marble }), 0.55),
+    // Two 1.2 m tiles per texture repeat.
+    lobbyFloor: applyWorldTiling(new THREE.MeshStandardMaterial({ map: textures.lobbyFloor, roughness: 0.28, metalness: 0 }), 1 / 2.4),
     courtyardPave: applyWorldTiling(new THREE.MeshLambertMaterial({ map: textures.courtyardPave }), 0.42),
     court: new THREE.MeshLambertMaterial({ map: textures.court }),
     whiteboard: new THREE.MeshLambertMaterial({ map: textures.whiteboard }),
@@ -1572,7 +2001,7 @@ export function buildBlockBInteriorScene() {
   const tint = new THREE.Color()
   for (const { shape, mat, items } of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometries[shape], materials[mat], items.length)
-    mesh.castShadow = mat !== 'glass' && mat !== 'emissive' && mat !== 'corridorFloor' && mat !== 'galleryFloor' && mat !== 'courtyardPave' && mat !== 'court'
+    mesh.castShadow = mat !== 'glass' && mat !== 'emissive' && mat !== 'corridorFloor' && mat !== 'lobbyFloor' && mat !== 'galleryFloor' && mat !== 'courtyardPave' && mat !== 'court'
     mesh.receiveShadow = mat !== 'emissive'
     items.forEach((it, idx) => {
       dummy.position.set(it.x, it.y, it.z)
@@ -1597,7 +2026,8 @@ export function buildBlockBInteriorScene() {
   }
 
   // Animated ceiling fans
-  const fanBladeGeo = new THREE.BoxGeometry(1.36, 0.02, 0.14)
+  // Three blades reaching out from the hub (not three bars through it).
+  const fanBladeGeo = new THREE.BoxGeometry(0.62, 0.02, 0.14).translate(0.4, 0, 0)
   const fanBladeMat = new THREE.MeshLambertMaterial({ color: '#e8eaec' })
   const fanHubs = data.fans.map((f) => {
     const hub = new THREE.Group()

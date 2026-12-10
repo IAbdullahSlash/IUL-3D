@@ -99,7 +99,7 @@ test('both Block B exterior portals map cleanly to valid exterior and interior s
 test('walking from both interior spawns enters Reception Area, reaches Counselling Hall, traverses Left & Right paths to Courtyard, and exits cleanly', () => {
   const portals = getBlockBPortals()
   const sofaColors = new Set(RECEPTION_AREA.sofas.map((s) => s.color))
-  assert.ok(sofaColors.has('green') && sofaColors.has('yellow'), 'Reception has both green and yellow sofas')
+  assert.ok(sofaColors.has('navy') && sofaColors.has('orange'), 'Reception has navy and orange sofas, as photographed')
 
   for (const portal of portals) {
     const start = interiorSpace.restore(portal.interior.spawn)
@@ -277,20 +277,39 @@ test('collision blocks walls, pillars, railings, reception desk, sofas, and tier
   const pushedDivider = tryAdvanceStraight(interiorSpace, nearDivider, 0, -2.0)
   assert.ok(pushedDivider.z > 14.3, `Center wall at z=14.2 must block straight through, got z=${pushedDivider.z}`)
 
-  // 1c. Cannot walk through Reception Desk or Yellow/Green sofas
-  const inFrontDesk = interiorSpace.restore({ x: -0.5, y: 0, z: 18.4 })
+  // 1c. Cannot walk through the curved Reception Desk, a sofa or the planters
+  const desk = RECEPTION_AREA.desk
+  const deskFront = desk.cz + desk.r
+  const inFrontDesk = interiorSpace.restore({ x: desk.cx, y: 0, z: deskFront + 1.2 })
   const pushedDeskRec = tryAdvanceStraight(interiorSpace, inFrontDesk, 0, -2.0)
-  assert.ok(pushedDeskRec.z > 17.6, `Should be blocked by Reception Desk, got z=${pushedDeskRec.z}`)
+  assert.ok(pushedDeskRec.z > deskFront, `Should be blocked by Reception Desk, got z=${pushedDeskRec.z}`)
+  // Round the end of the arc as well.
+  const deskEnd = { x: desk.cx + Math.sin(desk.a1) * (desk.r + 1.0), z: desk.cz + Math.cos(desk.a1) * (desk.r + 1.0) }
+  const nearEnd = interiorSpace.restore({ x: deskEnd.x, y: 0, z: deskEnd.z })
+  const pushedEnd = tryAdvanceStraight(interiorSpace, nearEnd, -Math.sin(desk.a1) * 2, -Math.cos(desk.a1) * 2)
+  assert.ok(Math.hypot(pushedEnd.x - desk.cx, pushedEnd.z - desk.cz) > desk.r - 0.05, 'the desk end blocks too')
 
-  const greenSofa = RECEPTION_AREA.sofas.find((s) => s.color === 'green' && s.id === 'west-green')
-  const nearGreen = interiorSpace.restore({ x: -12.6, y: 0, z: greenSofa.z })
-  const pushedGreen = tryAdvanceStraight(interiorSpace, nearGreen, 2.0, 0)
-  assert.ok(pushedGreen.x < greenSofa.x - greenSofa.w / 2, `Should be blocked by green sofa, got x=${pushedGreen.x}`)
+  const navySofa = RECEPTION_AREA.sofas.find((s) => s.id === 'navy-west')
+  const nearNavy = interiorSpace.restore({ x: navySofa.x - navySofa.w / 2 - 0.6, y: 0, z: navySofa.z })
+  const pushedNavy = tryAdvanceStraight(interiorSpace, nearNavy, 2.0, 0)
+  assert.ok(pushedNavy.x < navySofa.x - navySofa.w / 2, `Should be blocked by navy sofa, got x=${pushedNavy.x}`)
 
-  const yellowSofa = RECEPTION_AREA.sofas.find((s) => s.color === 'yellow' && s.id === 'east-yellow')
-  const nearYellow = interiorSpace.restore({ x: 12.6, y: 0, z: yellowSofa.z })
-  const pushedYellow = tryAdvanceStraight(interiorSpace, nearYellow, -2.0, 0)
-  assert.ok(pushedYellow.x > yellowSofa.x + yellowSofa.w / 2, `Should be blocked by yellow sofa, got x=${pushedYellow.x}`)
+  const planter = RECEPTION_AREA.planters[0]
+  const nearPlanter = interiorSpace.restore({ x: planter.x, y: 0, z: planter.z + 1.0 })
+  const pushedPlanter = tryAdvanceStraight(interiorSpace, nearPlanter, 0, -2.0)
+  assert.ok(pushedPlanter.z > planter.z + planter.d / 2, `Should be blocked by the planter, got z=${pushedPlanter.z}`)
+
+  // The front lane is clear wall to wall, from z 20.6 to z 21.9.
+  for (const laneZ of [20.6, 21.4, 21.9]) {
+    const west = interiorSpace.restore({ x: -13.5, y: 0, z: laneZ })
+    const east = tryAdvanceStraight(interiorSpace, west, 27, 0, 200)
+    assert.ok(east.x > 13.4 && Math.abs(east.z - laneZ) < 0.02, `lane z=${laneZ} reaches x=${east.x.toFixed(2)}, z=${east.z.toFixed(2)}`)
+  }
+
+  // The open glass door leaves at the paths block like thin walls, but the lanes at x = ±16 stay open.
+  const besideLeaf = interiorSpace.restore({ x: -13.6, y: 0, z: 15.3 })
+  const pushedLeaf = tryAdvanceStraight(interiorSpace, besideLeaf, -2.0, 0)
+  assert.ok(pushedLeaf.x > -14.3, `the inner door leaf blocks, got x=${pushedLeaf.x}`)
 
   // 2. Cannot walk through Elevated Gallery red railing off the north open edge
   const onGallery = interiorSpace.restore({ x: 0.0, y: INTERIOR_DIMS.floorHeight, z: -17.5 })

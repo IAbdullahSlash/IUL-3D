@@ -64,6 +64,16 @@ export const CORRIDORS = {
  * Ground-floor Reception Area immediately inside both Academic Block B exterior doors.
  * Connects northward to the covered courtyard corridors exclusively via the Left Path
  * (west) and Right Path (east), and eastward to the Counselling Hall.
+ *
+ * Furnished from the site owner's photographs (references/onsite photos 07–16,
+ * December 2026): sage-green walls over a white marble floor under a white
+ * coffered ceiling; a curved slatted-wood desk with an LED strip before a navy
+ * backdrop carrying the gold INTEGRAL UNIVERSITY panel; a lounge of navy and
+ * orange channel-tufted sofas on gold legs with glass-topped walnut tables and
+ * slatted planters of flowers; a fluted column ringed with pots; a glass-walled
+ * office; frameless glass doors with brass pulls in brown frames at both paths.
+ * Everything stays clear of the walk lanes: z 20.6–21.9 across the front, the
+ * Left and Right Paths (|x| 14.2–17.8) and the way east to the Counselling Hall.
  */
 export const RECEPTION_AREA = {
   x0: -18.0,
@@ -71,23 +81,45 @@ export const RECEPTION_AREA = {
   z0: 14.2,
   z1: 23.2,
   y: INTERIOR_DIMS.groundY,
+  // False ceiling under the slab.
+  ceilingY: 3.22,
   leftPath: { x0: -17.8, x1: -14.2, z: 14.2 },
   rightPath: { x0: 14.2, x1: 17.8, z: 14.2 },
-  desk: { x0: -3.2, x1: 2.2, z0: 16.5, z1: 17.65, height: 1.08 },
+  // Curved desk: an arc of radius r about (cx, cz) from angle a0 to a1 (radians
+  // from +Z toward +X), in front of the backdrop on the north wall.
+  desk: { cx: 8.2, cz: 14.4, r: 2.7, a0: -1.05, a1: 1.05, depth: 0.62, height: 1.08 },
+  backdrop: { x0: 5.0, x1: 11.4 },
   sofas: [
-    // West waiting lounge
-    { id: 'west-green', color: 'green', x: -11.4, z: 17.8, w: 0.92, d: 2.4, h: 0.84, facing: 'east' },
-    { id: 'west-yellow-north', color: 'yellow', x: -9.0, z: 15.6, w: 1.85, d: 0.88, h: 0.84, facing: 'south' },
-    { id: 'west-yellow-south', color: 'yellow', x: -9.0, z: 20.0, w: 1.85, d: 0.88, h: 0.84, facing: 'north' },
-    // East waiting lounge
-    { id: 'east-yellow', color: 'yellow', x: 11.4, z: 17.8, w: 0.92, d: 2.4, h: 0.84, facing: 'west' },
-    { id: 'east-green-north', color: 'green', x: 8.9, z: 15.6, w: 1.85, d: 0.88, h: 0.84, facing: 'south' },
-    { id: 'east-green-south', color: 'green', x: 8.9, z: 20.0, w: 1.85, d: 0.88, h: 0.84, facing: 'north' },
+    // Lounge: navy sofas with their backs to the glass office, orange ones facing them.
+    { id: 'navy-west', color: 'navy', x: -11.6, z: 15.25, w: 1.75, d: 0.86, h: 0.82, facing: 'south' },
+    { id: 'navy-east', color: 'navy', x: -8.5, z: 15.25, w: 1.75, d: 0.86, h: 0.82, facing: 'south' },
+    { id: 'orange-west', color: 'orange', x: -11.6, z: 17.85, w: 1.75, d: 0.86, h: 0.82, facing: 'north' },
+    { id: 'orange-east', color: 'orange', x: -8.5, z: 17.85, w: 1.75, d: 0.86, h: 0.82, facing: 'north' },
+    // Behind the planters, facing the entrance (photo 16).
+    { id: 'orange-front', color: 'orange', x: -10.0, z: 19.85, w: 1.75, d: 0.86, h: 0.82, facing: 'south' },
+    // Beside the column, facing the desk.
+    { id: 'navy-desk', color: 'navy', x: 1.0, z: 19.4, w: 1.75, d: 0.86, h: 0.82, facing: 'north' },
   ],
   coffeeTables: [
-    { x: -9.0, z: 17.8, w: 1.25, d: 0.85, h: 0.45 },
-    { x: 8.9, z: 17.8, w: 1.25, d: 0.85, h: 0.45 },
+    { x: -11.6, z: 16.55, w: 1.15, d: 0.62, h: 0.42 },
+    { x: -8.5, z: 16.55, w: 1.15, d: 0.62, h: 0.42 },
   ],
+  // Slatted wood planter boxes of flowers: centre, length along x, depth.
+  planters: [
+    // Two shorter boxes with a gap between them (photo 16).
+    { x: -11.7, z: 18.85, w: 2.5, d: 0.5, h: 0.72 },
+    { x: -8.4, z: 18.85, w: 2.5, d: 0.5, h: 0.72 },
+    { x: -3.6, z: 14.72, w: 2.6, d: 0.5, h: 0.72 },
+  ],
+  pillars: [[-5.6, 16.0], [2.6, 16.0]],
+  column: { x: 12.0, z: 19.2, r: 0.32 },
+  standee: { x: 3.55, z: 16.9, yaw: -0.5 },
+  // Glass-walled office front on the north wall, west of the desk.
+  office: { x0: -13.8, x1: -6.4 },
+  // Slatted wood portals on a step (south wall, east of the entrance) and the
+  // coolers and water dispenser under the east windows.
+  portals: { x0: 5.0, x1: 7.9 },
+  coolers: [9.75, 11.2],
 }
 
 export const COUNSELLING_PASSAGE = {
