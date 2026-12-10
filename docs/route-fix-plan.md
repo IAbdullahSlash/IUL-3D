@@ -2,6 +2,8 @@
 
 Checkup on 2026-12-04 by Claude and Codex (`gpt-6-astra`, read-only review). Findings below were reproduced in Node against the real collision space; UI findings are traced through the code's state flows.
 
+> **Note, 2026-12-10:** Block B's side door by Yuba Coffee is now kept shut. It is no longer an entrance or a portal, so what this document says about arriving by it describes the plan at the time.
+
 ## Progress
 
 - **Phase 1 (done, b42162d):**
@@ -206,7 +208,7 @@ States: preview → starting → navigating, then off-route → re-routing, susp
 4. Routes from any point match the true best route.
 5. The Canteen route completes with no contradictory messages.
 6. No route mixes worlds, and a failed switch keeps the previous state.
-7. The Block B side door works for arriving and is never offered as an exit.
+7. The Block B side door works for arriving and is never offered as an exit. (Superseded 10 December 2026: the side door is kept shut; routes arrive by the front doors.)
 8. Guidance reaches arrival without dropping turns, and splitting a segment doesn't change it.
 9. Re-routing is bounded and never installs a stale route.
 10. The route list, guidance, map and minimap all show the same route.

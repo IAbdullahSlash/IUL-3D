@@ -43,20 +43,18 @@ test('named routes are the true shortest over every allowed pair of entrances', 
   }
 })
 
-test('Block B\'s side entrance is a way in, never a way out, and has a step', () => {
-  const blockB = placeById.get('block-b'), side = blockB.entrances.find(e => e.id === 'side')
-  assert.ok(side && side.arrive && !side.depart && side.stairs)
-  // From right outside it, the route goes in at the side, not round to the front.
-  const outside = [side.point[0] + 1.6, side.point[1] + 0.4]
-  const inSide = router.route({ from: { point: outside }, to: { placeId: 'block-b' } })
-  assert.ok(inSide.ok && inSide.entranceId === 'side' && inSide.distance < 10, `${inSide.entranceId} ${inSide.distance}`)
-  for (const other of places) {
-    if (other.id === 'block-b') continue
-    const out = router.route({ from: { placeId: 'block-b' }, to: { placeId: other.id } })
-    const [x, z] = out.points[0]
-    assert.ok(Math.hypot(x - side.point[0], z - side.point[1]) > 1, `leaving for ${other.id} does not use the side door`)
-  }
-  assert.equal(router.route({ from: { point: outside }, to: { placeId: 'block-b' }, options: { stairsFree: true, stepFreeEdge: () => true } }).code, 'stair-entrance')
+test('Block B\'s side door is shut, so routes arrive at a front door even from right outside it', async () => {
+  const { blockBSideDoor } = await import('../src/block-b-layout.js')
+  const blockB = placeById.get('block-b')
+  assert.ok(!blockB.entrances.some((e) => e.id === 'side'), 'no side entrance')
+  const c = Math.cos(blockB.rotation), s = Math.sin(blockB.rotation)
+  const lx = blockBSideDoor.x + 2.4, lz = blockBSideDoor.z
+  const outside = [blockB.x + c * lx + s * lz, blockB.z - s * lx + c * lz]
+  const route = router.route({ from: { point: outside }, to: { placeId: 'block-b' } })
+  assert.ok(route.ok, route.code)
+  const front = blockB.entrances.find((e) => e.id === route.entranceId)
+  assert.ok(front && front.id !== 'side', `arrives by ${route.entranceId}`)
+  assert.ok(route.distance > 40, `walks round to the front (${Math.round(route.distance)} m)`)
 })
 
 test('the router answers unusable requests with a reason', () => {

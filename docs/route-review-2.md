@@ -2,6 +2,8 @@
 
 Codex (`gpt-6-astra`) reviewed `main` at 088a133 on 2026-12-04 (read-only). Claude re-ran the headline reproductions; all of them hold.
 
+> **Note, 2026-12-10:** Block B's side door by Yuba Coffee is now kept shut. It is no longer an entrance or a portal, so what this document says about arriving by it describes the plan at the time.
+
 **Verdict:** a big improvement, but phases 1–5 are not complete. Three regressions came in with phases 4 and 5.
 
 ## Fix round (after this review)
@@ -76,7 +78,7 @@ Each item has a test with the review's own fixture, mostly in `test/route-review
   - Original defect 3: interior coordinates.
   - Original defect 9: the turn dropped early.
   - Original defect 14: the stale NPC origin.
-  - The Block B side door. It is chosen for arriving, never for leaving, and its end point sits outside the portal trigger.
+  - The Block B side door. It is chosen for arriving, never for leaving, and its end point sits outside the portal trigger. (Superseded 10 December 2026: the side door is now kept shut and is no entrance at all.)
 
 ## Regressions
 

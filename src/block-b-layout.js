@@ -7,9 +7,9 @@ export const frontEdge = frontWing.z + frontWing.d / 2
 export const balconyFloor = 4.05
 export const entryDoors = [-4.35, 3.1]
 export const blockBEntrance = [frontWing.x + entryDoors[1], frontEdge + 1.35]
-// Side entrance on the east face of the east wing, by Yuba Coffee and the Library
-// walk (site owner, December 2026). Building-local metres: the door is centred at
-// z on the x face. It is an entry into the Block B interior only.
+// Side door on the east face of the east wing, by Yuba Coffee and the Library walk
+// (site owner, December 2026). Building-local metres: the door is centred at z on
+// the x face. It is kept shut: drawn closed, with no way in and no route to it.
 export const blockBSideDoor = { x: 66, z: 9.4, width: 2.4, height: 2.7 }
 export const porchCars = [[frontWing.x + 17.25, frontEdge - 1.65], [frontWing.x + 22.35, frontEdge - 1.9]]
 

@@ -806,7 +806,7 @@ function clearWalkGuidance(restoreMap) {
   scene.setRoute(restoreMap && state.route ? state.route.points : null)
 }
 // Block B's front doors lead back out to the campus: a route asked for from inside
-// starts at their campus side. The side door is a way in only.
+// starts at their campus side. They are also the only way in: the side door is shut.
 router.setPortals({
   'block-b': getBlockBPortals().map(p => ({ id: p.id, label: p.label, exit: p.exterior.exitSpawn, worldName: 'Block B' })),
 })

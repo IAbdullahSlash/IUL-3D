@@ -91,14 +91,16 @@ test('one-way paths are walked only forwards', () => {
   assert.ok(router.route({ from: { point: [45, 1] }, to: { point: [5, 1] } }).distance > 90, 'backwards goes round the loop')
 })
 
-test('written directions name every turn, and a side door is part of arriving', async () => {
+test('written directions name every turn, and Block B is reached by its front door now the side door is shut', async () => {
   const { getRoute, routingGraph, placeById } = await import('../src/places.js')
   const { itinerary } = await import('../src/navigation-session.js')
   const isJunction = point => { const id = routingGraph.nodeAt(point); return !!id && routingGraph.adjacency.get(id).length >= 3 }
-  const steps = itinerary(buildNavigation(getRoute('block-d', 'block-b'), { isJunction }), placeById.get('block-b').name, 'Side entrance')
+  const route = getRoute('block-d', 'block-b')
+  assert.equal(route.entranceId, 'main')
+  const steps = itinerary(buildNavigation(route, { isJunction }), placeById.get('block-b').name, 'Main entrance')
   assert.deepEqual(steps, [
-    'Follow Block D approach for 30 m.', 'Turn left onto Main avenue.', 'Follow Main avenue for 18 m.',
-    'Turn right onto Library walk.', 'Follow Library walk for 59 m.', 'Turn left.', 'Arrive at Academic Block B by the side entrance.',
+    'Follow Block D approach for 30 m.', 'Turn left onto Main avenue.', 'Follow Main avenue for 68 m.',
+    'Turn right towards Block B.', 'Follow Block B approach for 17 m.', 'Arrive at Academic Block B by the main entrance.',
   ])
 })
 

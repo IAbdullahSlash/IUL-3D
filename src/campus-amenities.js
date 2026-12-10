@@ -1,6 +1,6 @@
 import { campusPaths } from './campus-site.js'
 import { placeById } from './places.js'
-import { blockBSideDoor } from './block-b-interior-layout.js'
+import { blockBSideDoor } from './block-b-layout.js'
 
 // Small campus features documented in 2026 Instagram reels. World metres unless
 // noted. Positions combine OSM, Esri imagery and what each reel shows around them.
@@ -26,7 +26,7 @@ export const lawnKiosks = {
 }
 
 // Yuba Coffee (YNCC, a Coffee Day counter) wraps the south-east corner of Academic
-// Block B's east wing, at the side entrance toward Blocks C to F where the Library
+// Block B's east wing, by the (shut) side door toward Blocks C to F where the Library
 // walk passes (site owner, December 2026; phone video WA0020). A glass counter over
 // orange and white bands sits on a raised plinth with a turf edge, under a deep flat
 // canopy with an orange fascia; a red cooler stands at its west end. The walk west
@@ -396,9 +396,10 @@ function buildYubaCafe(k) {
   f.box(-w / 2 - 0.25, p + 1.1, d / 2 + 0.01, 0.48, 1.3, 0.02, '#7aa5ad')
 }
 
-// Block B side entrance on the east wing's face toward the Library walk: a framed
-// glazed double door under a slim canopy, with a step. The door is an entry into
-// the Block B interior (block-b-interior-layout.js).
+// Block B side door on the east wing's face toward the Library walk: a framed
+// glazed double door under a slim canopy, with a step. It is kept shut (site
+// owner, December 2026): both leaves closed, the pull handles chained and
+// padlocked. The front doors are the way into Block B.
 function buildBlockBSideDoor(k) {
   const b = placeById.get('block-b'), c = Math.cos(b.rotation), s = Math.sin(b.rotation)
   const { x: lx, z: lz, width: w, height: h } = blockBSideDoor
@@ -409,6 +410,10 @@ function buildBlockBSideDoor(k) {
   f.box(0.17, h / 2 + 0.05, 0, 0.03, h - 0.1, w - 0.1, '#33464d')
   f.box(0.19, h / 2 + 0.05, 0, 0.03, h - 0.1, 0.06, '#1c2022')
   for (const side of [-1, 1]) f.box(0.2, 1.1, side * 0.22, 0.05, 0.4, 0.04, '#c9ccc8')
+  // A chain looped through both pulls, and a padlock.
+  for (const y of [1.0, 1.2]) f.box(0.235, y, 0, 0.02, 0.025, 0.5, '#55595c')
+  f.box(0.25, 0.97, 0, 0.05, 0.09, 0.07, '#b38a3a')
+  f.box(0.25, 1.03, 0, 0.015, 0.05, 0.045, '#8d8f8f')
   f.box(0.55, h + 0.45, 0, 1.1, 0.12, w + 1.2, '#e9e7df')
   f.box(1.1, h + 0.45, 0, 0.04, 0.2, w + 1.2, '#2f68b5')
   k.layer('terrain')

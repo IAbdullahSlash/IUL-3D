@@ -1,4 +1,4 @@
-import { blockBEntrance, blockBSideDoor, rearRoofHeight } from './block-b-layout.js'
+import { blockBEntrance, rearRoofHeight } from './block-b-layout.js'
 import { buildRoutingGraph } from './routing/graph.js'
 import { createRouter } from './routing/query.js'
 import { dist, projectOntoSegment } from './routing/geometry.js'
@@ -275,13 +275,7 @@ for (const [id, through] of Object.entries(courtLinks)) {
   const start = paths.find(p => p.name === item.shortName + ' approach').points.at(-1);
   connectors.push({ name: item.shortName + ' court', points: [start, ...through.map(p => entranceFromOffset(frame, p)), item.entrance] });
 }
-{
-  // Block B side door: arrive only (it leads into the interior, not out), over its step.
-  const blockB = placeById.get('block-b');
-  const point = entranceFromOffset(blockB, [blockBSideDoor.x + 1.2, blockBSideDoor.z]);
-  blockB.entrances.push({ id: 'side', label: 'Side entrance', point, arrive: true, depart: false, stairs: true });
-  connectors.push({ name: 'Block B side entrance', points: [nearestPoint(point, paths.find(p => p.name === 'Library walk')), point] });
-}
+// Block B's side door by Yuba Coffee is kept shut, so it is not an entrance.
 
 export const routingGraph = buildRoutingGraph({ paths, connectors, terminals: places.flatMap(p => p.entrances.map(e => e.point)) });
 export const router = createRouter(routingGraph, { places });

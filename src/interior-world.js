@@ -9,7 +9,6 @@ import {
   SECONDARY_ROOMS,
   TIERED_CLASSROOM,
   getBlockBPortals,
-  getBlockBSidePortal,
 } from './block-b-interior-layout.js'
 import { buildBlockBInteriorScene } from './block-b-interior.js'
 
@@ -51,8 +50,9 @@ export function blockBZoneLabel(pose) {
 
 export function createBlockBInteriorWorld() {
   const portals = getBlockBPortals()
-  // Entry-only doors: they lead in, and the front doors lead back out.
-  const entries = [...portals, getBlockBSidePortal()]
+  // The front doors are the only way in and out. The side door by Yuba Coffee
+  // is kept shut (site owner, December 2026): it is drawn, but not a portal.
+  const entries = portals
   let built = null
   let active = false
 
