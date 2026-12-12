@@ -166,20 +166,22 @@ $('#app').innerHTML = `<header class="topbar">
         <div class="walk-location">
           <div class="walk-origin">${icon('footprints', 19)}<div><span class="walk-campus">Integral University</span><strong id="walk-place">Campus</strong><span id="walk-origin" hidden></span></div></div>
           <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button><button data-action="open-walk-find" aria-haspopup="dialog" aria-keyshortcuts="F" title="Find on campus (F)">${icon('search', 16)} Find</button></div>
+          <!-- One column, one row each: the place, Route and Find, a guide or companion, then directions. -->
+          <div id="walk-escort" class="walk-escort" hidden><span></span><button type="button" data-action="end-escort">End</button></div>
+          <section class="walk-wayfinding" aria-label="Walk directions">
+            <div id="walk-guidance-panel" class="walk-card" hidden>
+              <strong id="walk-instruction"></strong><span id="walk-remaining"></span>
+              <button id="walk-arrival-details" data-action="walk-arrival-details" aria-haspopup="dialog" hidden>Place details</button>
+              <button id="walk-next-stop" data-action="next-walk-stop" hidden>Next stop</button>
+              <button data-action="clear-walk-guidance">End directions</button>
+            </div>
+            <div class="walk-buttons">
+              <button id="walk-recover" data-action="walk-recover" title="Return to the last point on the route" aria-label="Return to path" hidden>${icon('compass', 16)}<span>Return to path</span></button>
+            </div>
+          </section>
         </div>
         <div class="walk-buttons"><span id="walk-clock" class="walk-clock" role="img"></span><button data-action="walk-view" aria-keyshortcuts="V" title="Switch camera (V)">${icon('box', 16)}<span>First person</span></button><button data-action="walk-pause" aria-keyshortcuts="Escape" aria-haspopup="dialog">${icon('list', 17)}<span>Pause</span></button></div>
       </div>
-      <section class="walk-wayfinding" aria-label="Walk directions">
-        <div id="walk-guidance-panel" class="walk-card" hidden>
-          <strong id="walk-instruction"></strong><span id="walk-remaining"></span>
-          <button id="walk-arrival-details" data-action="walk-arrival-details" aria-haspopup="dialog" hidden>Place details</button>
-          <button id="walk-next-stop" data-action="next-walk-stop" hidden>Next stop</button>
-          <button data-action="clear-walk-guidance">End directions</button>
-        </div>
-        <div class="walk-buttons">
-          <button id="walk-recover" data-action="walk-recover" title="Return to the last point on the route" aria-label="Return to path" hidden>${icon('compass', 16)}<span>Return to path</span></button>
-        </div>
-      </section>
       <div class="walk-minimap">
         <canvas id="walk-minimap" width="384" height="384" role="img" aria-label="North-up minimap with your position and walking route"></canvas>
         <button class="walk-map-toggle" data-action="walk-minimap" aria-expanded="false" aria-controls="walk-minimap" aria-label="Expand minimap">${icon('maximize', 14)}</button>
@@ -197,7 +199,6 @@ $('#app').innerHTML = `<header class="topbar">
     <span id="walk-recording-badge" class="walk-recording-badge" hidden>Recording walk</span>
     <div id="walk-message" role="status" hidden></div>
     <div id="walk-speech" class="walk-speech" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
-    <div id="walk-escort" class="walk-escort" hidden><span></span><button type="button" data-action="end-escort">End</button></div>
     <div id="announcer" role="status" class="sr"></div>
   </section>
 </main>
@@ -916,6 +917,7 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
     drawBlockBInteriorMinimap($('#walk-minimap'), pose, minimapExpanded)
     const originText = activeZoneLabel ? `Block B · ${activeZoneLabel}` : 'Academic Block B'
     if ($('#walk-origin').textContent !== originText) $('#walk-origin').textContent = originText
+    $('#walk-origin').hidden = false
     // Campus directions pause indoors and pick up again outside.
     $('#walk-guidance-panel').hidden = !walkNav
     if (walkNav && !walkNav.arrived) {
@@ -1299,7 +1301,7 @@ function changeViewpoints(next) {
   return true
 }
 async function shareWalkSpot() {
-  const encoded = encodeWalkView(scene.walking.snapshot)
+  const encoded = encodeWalkView(scene.walkView)
   if (!encoded) return
   const url = new URL(location.href)
   url.hash = new URLSearchParams({ walk: encoded }).toString()
@@ -1656,7 +1658,8 @@ document.addEventListener('click', (ev) => {
       walkRoutePicker.close()
       break
     case 'walk-here':
-      startWalking({ placeId: state.selected }, byId(state.selected).shortName)
+      // The chosen place's entrance ring turns gold, as a route's destination does.
+      if (startWalking({ placeId: state.selected }, byId(state.selected).shortName)) scene.setWalkDestination(state.selected)
       break
     case 'open-walk-jump':
       if (walkPauseDialog.open) walkPauseDialog.close()
@@ -1781,7 +1784,8 @@ document.addEventListener('click', (ev) => {
 $('#walk-viewpoint-form').addEventListener('submit', ev => {
   ev.preventDefault()
   const name = $('#walk-viewpoint-name').value.trim()
-  const view = scene.walking.snapshot
+  // The view keeps its world, so a spot inside Block B reopens there.
+  const view = scene.walkView
   if (!name || !encodeWalkView(view)) return
   if (viewpoints.length >= viewpointLimit) {
     $('#walk-spots-status').textContent = 'Remove a saved viewpoint to make room for another.'

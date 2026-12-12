@@ -3,6 +3,15 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { places } from './places.js'
 import { copyInstances } from './model-kit.js'
 
+const probe = new THREE.Matrix4()
+/**
+ * Whether an instance transform can be written to glTF: finite, and not
+ * collapsed (a zero or near-zero scale has no rotation to decompose).
+ */
+export function usableTransform(matrix) {
+  return matrix.elements.every(Number.isFinite) && Math.abs(matrix.determinant()) > 1e-12
+}
+
 /** Freeze a portable snapshot. Each named landmark can be selected independently in a 3D editor. */
 export async function exportCampusModel(world, { sourceHash } = {}) {
   const result = new THREE.Scene()
@@ -73,6 +82,10 @@ export async function exportCampusModel(world, { sourceHash } = {}) {
     }
     const sets = new Map()
     for (let i = 0; i < obj.count; i++) {
+      // A figure hidden at runtime (a crowd student drawn by an animated stand-in)
+      // has a zero-scale matrix: it has no valid rotation, so it stays out.
+      obj.getMatrixAt(i, probe)
+      if (!usableTransform(probe)) continue
       const owner = obj.userData.owners?.[i]
       const name =
         places.find((p) => p.id === owner)?.name ||

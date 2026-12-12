@@ -202,6 +202,19 @@ export const buildingProfiles = {
     [],
     [photograph],
   ),
+  'yuba-coffee': profile(
+    ['Yuba Coffee', 'Yuba Cafe', 'Yuba Café', 'YNCC', 'Coffee Day', 'Café Coffee Day', 'Cafe Coffee Day', 'Coffee'],
+    [],
+    [],
+  ),
+  'food-le-cafe': profile(
+    ['Food Le Cafe', 'Food Le Café', 'Food le cafe', 'Juice bar', 'Juice', 'Cafe'],
+    [],
+    [
+      reference('Fast-food building · OpenStreetMap way 1095686048', 'https://www.openstreetmap.org/way/1095686048'),
+      reference('Food Le Cafe · campus photographs on Instagram', 'https://www.instagram.com/p/COaHkv_F6Nx/'),
+    ],
+  ),
   gym: profile(
     ['Campus Gym', 'University Gymnasium', 'IUSA', 'Integral University Sports Academy'],
     [],

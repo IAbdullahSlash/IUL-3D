@@ -68,6 +68,8 @@ export const landmarkZones = [
 // Indoor areas take the label of the room the walker is in (see walkInteriorAt).
 export const interiorLabels = {
   auditorium: 'Central Auditorium',
+  // Block B's walk-in interior is its own world (interior-world.js).
+  'block-b-interior': 'Academic Block B',
   'examination-cell': 'Examination Cell',
   library: 'Central Library',
   'opd-atrium': 'OPD Building',

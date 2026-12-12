@@ -9,6 +9,9 @@ import { paths, placeById } from './places.js'
 // out along its approach walk (negative goes inward), `side` to the right of
 // that direction. { local: [u, v] } is in the place's own frame instead. The
 // scene snaps every stop to clear, walkable ground before an NPC appears.
+// Both of an NPC's stops lie on one level, with level ground round each and on
+// the line between them: off the striped kerbs, which a stop would otherwise
+// snap onto, and never one on the lawn below a kerb with the other on paving.
 //
 // activities weight what an NPC does on reaching a stop: wait (3–12 s),
 // idle (3–8 s), read (15–45 s) or talk (15–45 s, with its partner).
@@ -17,12 +20,12 @@ import { paths, placeById } from './places.js'
 export const campusNpcs = [
   {
     id: 'aisha', name: 'Aisha', role: 'Student guide', seed: 41, place: 'gate', guide: true,
-    stops: [{ local: [2.5, 12] }, { local: [-2.5, 17] }],
+    stops: [{ local: [-0.35, 12.6] }, { local: [-2.5, 17] }],
     activities: { wait: 3, idle: 1 },
   },
   {
     id: 'rohan', name: 'Rohan', role: 'Library helper', seed: 42, place: 'library', guide: true,
-    stops: [{ along: 2.5, side: 1.6 }, { along: 6.5, side: 1.6 }],
+    stops: [{ along: 5.1, side: -0.2 }, { along: 6.6, side: 1.95 }],
     activities: { wait: 2, idle: 1 },
   },
   {
@@ -47,12 +50,12 @@ export const campusNpcs = [
   },
   {
     id: 'meera', name: 'Meera', role: 'Sports regular', seed: 47, place: 'ground', companion: true,
-    stops: [{ along: 3, side: 1.8 }, { along: 9, side: -1.8 }],
+    stops: [{ along: 3, side: 1.8 }, { along: 3.9, side: -1.45 }],
     activities: { idle: 2, wait: 1 },
   },
   {
     id: 'farhan', name: 'Farhan', role: 'Help desk volunteer', seed: 48, place: 'opd', guide: true,
-    stops: [{ along: 3, side: 2 }, { along: 6.5, side: -2 }],
+    stops: [{ along: 5.15, side: 0.55 }, { along: 6.5, side: -2 }],
     activities: { wait: 3, idle: 1 },
   },
   {
@@ -62,7 +65,8 @@ export const campusNpcs = [
   },
   {
     id: 'nandini', name: "Nandini Ma'am", role: 'Lecturer', seed: 50, place: 'block-b', guide: true,
-    stops: [{ along: 4, side: 2.2 }, { along: 8, side: 2.2 }],
+    // On the paved apron east of the porch, not the sunken lawn beside the walk.
+    stops: [{ along: 0.75, side: 3.3 }, { along: 0.6, side: 6.6 }],
     activities: { wait: 2, read: 1 },
   },
   {

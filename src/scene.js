@@ -5,7 +5,7 @@ import {createBuildingView} from './building-view.js'
 import {gateTwoStations} from './architecture.js'
 import {assembleCampus} from './campus-model.js'
 import {createActors,createWalkAvatar} from './actors.js'
-import {places} from './places.js'
+import {places,doorStretchStart} from './places.js'
 import {campusPaths as paths,siteGroundY,siteOutline} from './campus-site.js'
 import {addCampusSigns, facadeViews, localPosition} from './campus-signs.js'
 import {setWalkSolid,walkSpaceFromScene} from './walk-space.js'
@@ -65,6 +65,9 @@ function walkEntry(place, points) {
     return { point: [origin[0] + 0.25 * dx, origin[1] + 0.25 * dz], yaw: Math.atan2(dx, -dz) }
   }
   const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`)
+  // Block A's approach stops at the court: start near its door, not by the avenue.
+  const nearDoor = doorStretchStart(place)
+  if (nearDoor) return nearDoor
   if (approach?.points.length > 2) {
     const point = approach.points.at(-2)
     return { point, yaw: Math.atan2(origin[0] - point[0], point[1] - origin[1]) }
@@ -223,7 +226,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       await renderer.compileAsync(warm,walking.camera,world).catch(()=>{})
       for(const character of [player,...byNpc.values()].filter(Boolean))warm.remove(character.group)
       if(disposed){for(const character of [player,...byNpc.values()])character?.dispose();crowdCharacters?.dispose();return}
-      if(player){world.add(player.group);player.group.visible=false;walkAvatar?.useCharacter(player)}
+      // A walk that is already inside Block B gets its character there.
+      const host=activeWorld==='block-b' && blockBInterior.scene ? blockBInterior.scene : world
+      if(player){host.add(player.group);player.group.visible=false;walkAvatar?.useCharacter(player)}
       npcView?.attachCharacters(byNpc,()=>graphics().animatedNpcs)
       markDirty()
     })
@@ -306,7 +311,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const worldTransition=createWorldTransition({host,reducedMotion})
   let activeWorld='campus'
   const attachWalkExtras=targetScene=>{
-    for(const name of ['Walk avatar','Walk bike','Walk collision overlay']){
+    // The animated Walk character goes too: it is the figure you see once loaded.
+    for(const name of ['Walk avatar','Walk bike','Walk character','Walk collision overlay']){
       const obj=world.getObjectByName(name) || blockBInterior.scene?.getObjectByName(name)
       if(obj && obj.parent!==targetScene)targetScene.add(obj)
     }
@@ -722,7 +728,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     dirty=true
   }
   function updateWalkSigns(pose){
-    walkSigns.update(pose,walkDestination,point=>walking.groundHeight(point)??.24)
+    walkSigns.update(pose,walkDestination,point=>walking.groundHeight(point)??.24,walking.camera)
   }
   function setWalkDestination(id){
     walkDestination=id
@@ -1079,6 +1085,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     model:world,
     walking,jumpWalk,startWalkReplay,stopWalkReplay,
     get activeWorld(){return activeWorld},
+    /** The walker's pose and camera with the world it is in, for saving or sharing a viewpoint. */
+    get walkView(){
+      const snapshot=walking.snapshot
+      return snapshot && (activeWorld==='campus' ? snapshot : {...snapshot,world:activeWorld})
+    },
     get roomDirectory(){return blockBInterior.portals},
     setWalkDebug(enabled){
       walkDebug?.setEnabled(enabled)
@@ -1147,7 +1158,27 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       cancelGroundPick()
       const start=view ? null : point ? {point,yaw} : walkEntry(byId.get(placeId),points)
       const radius=point?2.5:9
-      if(activeWorld==='block-b'){
+      const indoors=view?.world==='block-b'
+      if(indoors){
+        // A saved spot inside Block B opens there, at its own floor: the interior
+        // must have room for the walker at that exact position.
+        const wasCampus=activeWorld!=='block-b'
+        const instance=blockBInterior.activateNow()
+        if(!walking.startViewIn(view,{space:instance.space,interior:'block-b-interior'})){
+          if(wasCampus)blockBInterior.deactivate()
+          return false
+        }
+        if(wasCampus){
+          const escort=npcSim?.escort
+          if(escort?.escort.kind==='guide'){npcSim.dismiss(escort.id);escortTalk.end()}
+          walkSigns.hide()
+          walkTarget.visible=false
+        }
+        activeWorld='block-b'
+        attachWalkExtras(instance.scene)
+        renderer.shadowMap.needsUpdate=true
+        onWorldChange({world:'block-b',zone:blockBInterior.zoneLabel(walking.pose)})
+      }else if(activeWorld==='block-b'){
         // Leave the interior only once the outdoor start is known to be clear, so a
         // failed start keeps the walker, the view and collisions in Block B.
         const campus=walking.campusSpace
@@ -1158,7 +1189,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         attachWalkExtras(world)
         onWorldChange({world:'campus',zone:null})
       }
-      if(view){
+      if(indoors){
+        // Already placed in Block B above.
+      }else if(view){
         if(!walking.startView(view))return false
       }else if(!walking.start(start.point,start.yaw,radius))return false
       walkFlight=null
@@ -1201,7 +1234,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       npcView?.setVisible(false)
       npcSim?.resetEscorts()
       escortTalk.end()
-      crowdCharacters?.clear()
+      // Students handed back from their animated stand-ins are drawn again now:
+      // with reduced motion nothing else would redraw them before a download.
+      if(crowdCharacters?.active){crowdCharacters.clear();actors.redraw()}
       setInteractable(null)
       conversationId=null
       npcChase=null

@@ -8,6 +8,10 @@ import { figureLooks } from './crowd-figures.js'
 
 let toolsPromise = null, cloneSkinned = null
 const packs = new Map(), rigs = new Map()
+// The standalone preview (scripts/export-preview.mjs) carries every character file
+// as a data URL here, keyed by its path under the site; the site itself serves them.
+const embeddedFiles = {}
+const fileUrl = (path, baseUrl) => embeddedFiles[path] ?? baseUrl + path
 
 function tools() {
   toolsPromise ??= Promise.all([
@@ -27,12 +31,12 @@ function tools() {
  */
 export function loadCharacterPack(ids, baseUrl = import.meta.env?.BASE_URL ?? '/') {
   const rigClips = (rig) => {
-    if (!rigs.has(rig)) rigs.set(rig, tools().then((loader) => loader.loadAsync(baseUrl + animationFile(rig))).then((gltf) => gltf.animations))
+    if (!rigs.has(rig)) rigs.set(rig, tools().then((loader) => loader.loadAsync(fileUrl(animationFile(rig), baseUrl))).then((gltf) => gltf.animations))
     return rigs.get(rig)
   }
   return Promise.all(ids.map((id) => {
     if (!packs.has(id)) packs.set(id, tools()
-      .then((loader) => Promise.all([loader.loadAsync(baseUrl + characterFile(id)), rigClips(characterRig(id))]))
+      .then((loader) => Promise.all([loader.loadAsync(fileUrl(characterFile(id), baseUrl)), rigClips(characterRig(id))]))
       .then(([gltf, animations]) => ({ scene: gltf.scene, animations, rig: characterRig(id) }))
       .catch((error) => { console.warn(`Character ${id} could not load`, error); return null }))
     return packs.get(id).then((gltf) => [id, gltf])
@@ -42,7 +46,7 @@ export function loadCharacterPack(ids, baseUrl = import.meta.env?.BASE_URL ?? '/
 let looksPromise = null
 /** Loads the crowd's instanced student figures once; resolves to their looks, or null. */
 export function loadFigureLooks(baseUrl = import.meta.env?.BASE_URL ?? '/') {
-  looksPromise ??= tools().then((loader) => loader.loadAsync(baseUrl + figureLodFile)).then(figureLooks)
+  looksPromise ??= tools().then((loader) => loader.loadAsync(fileUrl(figureLodFile, baseUrl))).then(figureLooks)
     .catch((error) => { console.warn('Crowd figures could not load', error); return null })
   return looksPromise
 }

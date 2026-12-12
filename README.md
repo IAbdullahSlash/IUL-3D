@@ -33,7 +33,7 @@ npm run preview  # Serve the production build locally
 
 After changing buildings, signs, students or vehicles, run `npm run export:model` to rebuild `public/models/integral-university-phase-1.glb`, then commit it. The script opens the atlas in a locally installed Edge or Chrome without a window and takes a minute or two. Set `CAMPUS_EXPORT_BROWSER` to another Chromium executable if neither is installed. `npm test` reports when the file is out of date.
 
-To make a standalone preview, run `npm run export:preview` and open `dist/campus-atlas-preview.html` in your browser. The file includes the model and assets for offline use. You can pass a different output path after `--`.
+To make a standalone preview, run `npm run export:preview`. It writes one file, `dist/campus-atlas-preview.html` (about 22 MB), with the campus model, the Walk mode characters and every other asset inside it, so it needs no server and no network. Copy that file anywhere and open it in Chrome, Edge or Firefox by double-clicking it or dragging it into a window. You can pass a different output path after `--`.
 
 ## Walk the campus
 
@@ -43,7 +43,7 @@ Use **Return to path** to recover your last position on the route. **Settings** 
 
 **Jump to…** takes you to another campus entrance with a short fly-over. With reduced motion enabled, the jump is immediate. Inside the library, auditorium, and OPD, the camera moves closer and overhead covers are hidden where they would obscure the interior.
 
-Walk through the entrance passages to the courtyards of Blocks B, D, E and F, or enter the University Gymnasium, Medical Academic Block N, the hospital and Medical Block lobbies, and the Girls Hostel entrance. Block A shares the Administration Block’s avenue doorway. The model also includes the Examination Cell’s separate entrance at the west library tower. **Departments & offices** shows published building and floor addresses. Routes to those addresses end at the modeled entrance.
+Walk through the entrance passages to the courtyards of Blocks B, D, E and F, or enter the University Gymnasium, Medical Academic Block N, the hospital and Medical Block lobbies, and the Girls Hostel entrance. Block A has its own door on the paved court beside the Administration Block; walks and directions end outside it, since its interior is not modeled. The model also includes the Examination Cell’s separate entrance at the west library tower. **Departments & offices** shows published building and floor addresses. Routes to those addresses end at the modeled entrance.
 
 The **Atmosphere** controls in **Walk settings** let you choose the time of day. Street lamps, floodlights, and building lights come on at dusk. **Campus sounds** are off by default. Turn them on for quiet ambience, the canteen crowd, and footsteps that change with the surface.
 

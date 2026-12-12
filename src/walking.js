@@ -364,6 +364,19 @@ export function createWalkingView({
       placeWalker(spawn, view.heading, view)
       return true
     },
+    /**
+     * Starts `view` in an interior world's collision space (Block B): the view's
+     * own position must be standable there. `interior` names it for the camera.
+     */
+    startViewIn(view, { space: worldSpace, interior: worldName }) {
+      if (!validWalkView(view) || !worldSpace) return false
+      const spawn = worldSpace.restore(view)
+      if (!spawn) return false
+      space = worldSpace
+      worldInterior = worldName
+      placeWalker(spawn, view.heading, view)
+      return true
+    },
     replayHeight(pose, desired) {
       if (!space.clear(pose.x, pose.y + 1.37, pose.z, .16, .24)) return 1.35
       let height = 1.62

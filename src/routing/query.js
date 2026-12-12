@@ -24,7 +24,19 @@ export const OFF_PATH_WEIGHT = 1.5
 const DIRECT_HOP = 2.5
 /** Waypoint distances tried to walk round an obstacle onto a path. */
 const DETOUR_RADII = [3, 6, 10]
+/**
+ * The last resort out of a pocket (a lawn sunk below kerbs, a porch behind
+ * planters): the ground is walked outward in steps of SEARCH_STEP metres, up to
+ * SEARCH_RADIUS away and SEARCH_CELLS steps in all, until a path join within
+ * SEARCH_JOIN metres is in straight reach. A start boxed in so tightly that
+ * hardly any step fits (a nook between porch columns) is searched again in
+ * half steps.
+ */
+const SEARCH_STEP = 1, SEARCH_RADIUS = 30, SEARCH_CELLS = 2400, SEARCH_JOIN = 6
+const searchMoves = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
 const validPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+/** The off-path points a join is reached through, outward from its point: none, one detour waypoint, or a searched way out. */
+const waypointsOf = join => join.waypoints ?? (join.waypoint ? [join.waypoint] : [])
 function insideRing([x, z], ring) {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -132,7 +144,52 @@ export function createRouter(graph, { places }) {
       }
       if (found.length) return { joins: found.sort((p, q) => p.gap - q.gap).slice(0, 4), code: null, detour: true }
     }
-    return { joins: [], code: 'no-reachable-connector' }
+    let out = searchOut(point, reachVia, SEARCH_STEP)
+    if (!out.join && out.explored < 30) out = searchOut(point, reachVia, SEARCH_STEP / 2)
+    return out.join ? { joins: [out.join], code: null, detour: true } : { joins: [], code: 'no-reachable-connector' }
+  }
+
+  /**
+   * Walks outward from `point` over a grid (breadth first, so the fewest steps
+   * win) until a cell reaches a path join straight; the steps there are then
+   * pulled taut into a few straight legs. Returns { join } with the join's
+   * `waypoints` (outward from the point) and `gap` as the walked length, or
+   * { explored } with how many cells were reached.
+   */
+  function searchOut(point, reachVia, size) {
+    const key = (i, j) => i + ',' + j
+    const start = { i: 0, j: 0, at: point, parent: null }
+    const seen = new Set([key(0, 0)]), queue = [start]
+    let goal = null
+    for (let head = 0; head < queue.length && !goal && seen.size < SEARCH_CELLS; head++) {
+      const cell = queue[head]
+      for (const [di, dj] of searchMoves) {
+        const i = cell.i + di, j = cell.j + dj, k = key(i, j)
+        if (seen.has(k) || Math.hypot(i, j) * size > SEARCH_RADIUS) continue
+        const at = [point[0] + i * size, point[1] + j * size]
+        if (!reachVia.step(cell.at, at)) continue
+        seen.add(k)
+        const next = { i, j, at, parent: cell }
+        queue.push(next)
+        const join = graph.edgesNear(at, SEARCH_JOIN).slice(0, 3).find(candidate => reachVia.fromWaypoint(at, candidate.on))
+        if (join) { goal = { cell: next, join }; break }
+      }
+    }
+    if (!goal) return { explored: seen.size }
+    const trail = []
+    for (let cell = goal.cell; cell; cell = cell.parent) trail.unshift(cell.at)
+    // Pull taut: from each kept point, jump to the farthest later step in straight reach.
+    const waypoints = []
+    for (let from = 0; from < trail.length - 1;) {
+      let to = from + 1
+      for (let far = Math.min(trail.length - 1, from + 16); far > from + 1; far--) {
+        if (reachVia.step(trail[from], trail[far])) { to = far; break }
+      }
+      waypoints.push(trail[to])
+      from = to
+    }
+    const walked = [point, ...waypoints].reduce((total, p, n, all) => total + (n ? dist(all[n - 1], p) : 0), 0)
+    return { join: { ...goal.join, gap: walked + goal.join.gap, waypoints } }
   }
 
   // An end of the request as links into the graph: [{ node, score, distance, via }].
@@ -174,6 +231,9 @@ export function createRouter(graph, { places }) {
     const reachVia = options.canReach && {
       toWaypoint: w => offPathAllowed(point, w) && (role === 'start' ? canReach(w, point) && stepFree(point, w) : canReach(point, w) && stepFree(w, point)),
       fromWaypoint: (w, on) => offPathAllowed(w, on) && (role === 'start' ? canReach(on, w) && stepFree(w, on) : canReach(w, on) && stepFree(on, w)),
+      // One step of the outward search: `inner` is nearer the point, and the walker
+      // goes inner → outer when leaving it, outer → inner when arriving.
+      step: (inner, outer) => offPathAllowed(inner, outer) && (role === 'start' ? canReach(outer, inner) && stepFree(inner, outer) : canReach(inner, outer) && stepFree(outer, inner)),
     }
     const { joins, code } = joinsFor(point, reach, reachVia, options.maxDistance ?? MAX_JOIN, slack)
     if (!joins.length) return { error: fail(code) }
@@ -309,7 +369,7 @@ export function createRouter(graph, { places }) {
     if (found) best = { score: found.score, found }
     // Both ends join the same edge: walk straight along it.
     if (start.joins && finish.joins) for (const a of start.joins) for (const b of finish.joins) {
-      if (a.edge !== b.edge || a.waypoint || b.waypoint || !partialAllowed(a.on, b.on, options)) continue
+      if (a.edge !== b.edge || waypointsOf(a).length || waypointsOf(b).length || !partialAllowed(a.on, b.on, options)) continue
       // Along a one-way edge only forwards: the finish must lie beyond the start.
       if (a.edge.oneway && (a.edge.oneway.from === a.edge.node ? b.t < a.t : b.t > a.t)) continue
       const score = (a.gap + b.gap) * OFF_PATH_WEIGHT + dist(a.on, b.on)
@@ -328,12 +388,12 @@ export function createRouter(graph, { places }) {
     const head = [], tail = [], headLegs = [], tailLegs = []
     if (first.via.join) {
       const { join } = first.via
-      head.push(first.via.origin ?? start.point, ...(join.waypoint ? [join.waypoint] : []), join.on)
+      head.push(first.via.origin ?? start.point, ...waypointsOf(join), join.on)
       headLegs.push({ name: null, distance: join.gap }, { name: join.edge.name, distance: first.distance - join.gap, width: join.edge.width })
     }
     if (last.via.join) {
       const { join } = last.via
-      tail.push(join.on, ...(join.waypoint ? [join.waypoint] : []), finish.point)
+      tail.push(join.on, ...waypointsOf(join).reverse(), finish.point)
       tailLegs.push({ name: join.edge.name, distance: last.distance - join.gap, width: join.edge.width }, { name: null, distance: join.gap })
     }
     const legs = [...headLegs, ...edges.map(edge => ({ name: edge.name, distance: edge.distance, kind: edge.kind, width: edge.width })), ...tailLegs]

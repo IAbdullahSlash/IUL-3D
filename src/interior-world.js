@@ -107,6 +107,12 @@ export function createBlockBInteriorWorld() {
       active = true
       return instance
     },
+    /** Activates the interior at once, building it if need be, for a start that cannot wait (a saved view). */
+    activateNow() {
+      if (!built) built = buildBlockBInteriorScene()
+      active = true
+      return built
+    },
     deactivate() {
       active = false
     },

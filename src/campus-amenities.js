@@ -1,19 +1,14 @@
 import { campusPaths } from './campus-site.js'
 import { placeById } from './places.js'
 import { blockBSideDoor } from './block-b-layout.js'
+import { foodLeCafe, yubaKiosk } from './cafe-layouts.js'
+
+export { foodLeCafe }
 
 // Small campus features documented in 2026 Instagram reels. World metres unless
 // noted. Positions combine OSM, Esri imagery and what each reel shows around them.
 
-// Food Le Cafe: a single-storey glazed prefab under a blue roof, with a white
-// board lettered in red script over its door and red drinks panels beside it
-// (@integraluniversity_up32 COaHkv_F6Nx, CLys3_jl3Yl, CMCSFt8FJu7). It takes the
-// OSM fast-food building (way 1095686048, cuisine juice) on Overture footprint
-// 63a72316 at the canteen's south-east corner. The door faces Block D.
-export const foodLeCafe = {
-  footprint: '63a72316-4239-431a-9586-8c596cd1d96f',
-  x: -79.65, z: 80.7, yaw: -0.514, length: 11.5, width: 7.9, wall: 3.3, plinth: 0.4,
-}
+// Food Le Cafe (cafe-layouts.js): a glazed prefab at the canteen's south-east corner.
 
 // A blue snack kiosk stands on red paving beside a lawn, with the Administration
 // Block's board across it (CjXpU8DJIbH, Cj5LCq9JFoK). The model sets it at the
@@ -33,15 +28,11 @@ export const lawnKiosks = {
 // from it runs along the wing with the lawn before Block B's front wing on the left.
 // Block B local metres (+x toward the library, +z toward the lawn): the kiosk's
 // back is against the wing's south face and its east side is flush with the wing.
+// Its position and size are in cafe-layouts.js.
 export const yubaCafe = (() => {
   const b = placeById.get('block-b')
-  const lx = 63, lz = 18.05, c = Math.cos(b.rotation), s = Math.sin(b.rotation)
-  return {
-    x: b.x + c * lx + s * lz, z: b.z - s * lx + c * lz, yaw: b.rotation,
-    width: 4.8, depth: 3.1, plinth: 0.3, canopy: 3.05,
-    // Kiosk-local extent of the walk west along the wing, stopping at the front wing's return.
-    walk: { u0: -31.5, u1: 2.7, v0: 2.35, v1: 4.9 },
-  }
+  const { lx, lz } = yubaKiosk, c = Math.cos(b.rotation), s = Math.sin(b.rotation)
+  return { ...yubaKiosk, x: b.x + c * lx + s * lz, z: b.z - s * lx + c * lz, yaw: b.rotation }
 })()
 
 // A white gantry lettered UNIVERSITY SPORTS ACADEMY, with athlete posters on its

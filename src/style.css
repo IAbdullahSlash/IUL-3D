@@ -1242,6 +1242,10 @@ dialog::backdrop {
 .walk-location {
   min-width: 0;
   display: grid;
+  /* The column shrinks to what the top row leaves beside the clock and buttons:
+     the place card fits it, while the rows below (Route and Find, a guide's bar,
+     directions) keep their own widths beneath the buttons. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 6px;
 }
@@ -1402,21 +1406,21 @@ dialog::backdrop {
   font-size: 14px;
   line-height: 1.4;
 }
+/* A guide's or companion's bar: its own row in the left column, under Route and Find. */
 .walk-escort {
-  position: absolute;
-  z-index: 5;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: calc(100% - 24px);
+  width: max-content;
+  max-width: min(320px, calc(100vw - 205px));
   padding: 6px 6px 6px 13px;
+  border: 1px solid #d3e8da42;
   border-radius: 8px;
   background: var(--walk-panel, #1e352c);
+  box-shadow: 0 2px 12px #1930263b;
   color: #fff;
   font-size: 13px;
+  pointer-events: auto;
 }
 .walk-escort button {
   min-height: 32px;
@@ -1427,15 +1431,6 @@ dialog::backdrop {
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-/* On narrow screens the top row is full: sit below the Route and Find buttons, left of the minimap. */
-@media (max-width: 720px) {
-  .walk-escort {
-    top: 120px;
-    left: 12px;
-    transform: none;
-    max-width: calc(100% - 150px);
-  }
 }
 .walk-speech strong {
   display: block;
@@ -1523,15 +1518,40 @@ dialog::backdrop {
     padding: 8px;
   }
 }
+/* On a phone the clock, camera and pause buttons share the top row with the
+   place: the two buttons keep their 44px targets but show only their icons
+   (their names stay for screen readers), so the row fits beside the place. */
+@media (max-width: 560px) {
+  .walk-top > .walk-buttons button {
+    min-width: 44px;
+    padding: 0;
+  }
+  .walk-top > .walk-buttons button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  .walk-clock {
+    padding: 0 8px;
+  }
+  .walk-clock small {
+    display: none;
+  }
+}
 
+/* Directions flow in the left column under Route and Find (and a guide's bar),
+   so they can never cover them. The width stops short of the minimap
+   (22px from the right, 135px wide). */
 .walk-wayfinding {
-  position: absolute;
-  top: 120px;
-  left: 22px;
   display: grid;
   justify-items: start;
   gap: 6px;
-  width: min(265px, calc(100% - 205px));
+  width: min(265px, calc(100vw - 205px));
 }
 .walk-card,
 .walk-minimap {
@@ -1626,10 +1646,12 @@ dialog::backdrop {
   padding-left: 20px;
 }
 @media (max-width: 700px) {
+  /* Left of the 108px minimap, 12px from the right. */
   .walk-wayfinding {
-    top: 117px;
-    left: 12px;
-    width: min(220px, calc(100% - 138px));
+    width: min(220px, calc(100vw - 138px));
+  }
+  .walk-escort {
+    max-width: calc(100vw - 138px);
   }
   .walk-minimap {
     top: 66px;
@@ -1639,8 +1661,9 @@ dialog::backdrop {
   .walk-minimap.expanded {
     width: min(175px, calc(100% - 174px));
   }
-  .walk-hud:has(.walk-minimap.expanded) .walk-wayfinding {
-    width: min(200px, calc(100% - 202px));
+  .walk-hud:has(.walk-minimap.expanded) .walk-wayfinding,
+  .walk-hud:has(.walk-minimap.expanded) .walk-escort {
+    width: min(200px, calc(100vw - 205px));
   }
   .walk-wayfinding .walk-buttons {
     flex-wrap: wrap;

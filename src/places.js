@@ -10,6 +10,7 @@ import { hospitalLayout, medicalLayout, outpatientLayout } from './clinical-layo
 import { gymLayout, laundryLayout } from './service-buildings.js'
 import { adminLayout } from './admin-block.js'
 import { barrelHall, boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel, hostelPorchDepth } from './hostel-layouts.js'
+import { foodLeCafe, yubaKiosk } from './cafe-layouts.js'
 
 // Metric campus frame centered at 26.95803° N, 81.00008° E. See SOURCES.md.
 export function projectGeo(lon, lat) {
@@ -26,14 +27,15 @@ function place(id, name, shortName, category, kind, style, center, size, footpri
 }
 
 const libraryPlacement = { x: -15, z: 24, rotation: -0.466 };
+const blockBPlacement = { x: -88, z: -48, rotation: -0.466 };
 
 export const places = [
   place("block-a", "Academic Block A", "Block A", "Academic", "academic", "studio",
     blockALayout.center, blockALayout.size, "69dca083-9bfe-4604-8b47-b1cae7d5e8a4", [80.998045, 26.957889], "Main avenue",
-    "The narrow three-storey wing beside the Administration Block, with blue pointed-arch bays. It houses the Scholarship Cell, whose door faces the paved court shared with the Administration Block. It has its own entrance, separate from the Administration Block's.",
+    "The narrow three-storey wing beside the Administration Block, with blue pointed-arch bays. It houses the Scholarship Cell, whose door faces the paved court shared with the Administration Block. It has its own entrance, separate from the Administration Block's. Walks and directions end outside that door: the interior is not modeled.",
     blockALayout.yaw),
   place("block-b", "Academic Block B", "Block B", "Academic", "academic", "courtyard",
-    [-88, -48], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
+    [blockBPlacement.x, blockBPlacement.z], [119, 63, rearRoofHeight], "806c2ed5-6846-45e8-b806-b8bc32b90954", [80.999044, 26.958108], "Main avenue",
     "Two short stairways lead through the lawn-side wing into the palm courtyard. The rear of the block has rooftop solar arrays and a curved, stepped terrace."),
   place("block-d", "Academic Block D", "Block D", "Academic", "academic", "courtyard",
     [-37, 86], [54, 41, 17.7], "1edf92fe-8cea-41e7-a33c-82a0519f0c2f", [80.999438, 26.957193], "Main avenue",
@@ -68,6 +70,16 @@ export const places = [
   place("cafeteria", "Central Canteen", "Central Canteen", "Amenities", "cafe", "terrace",
     [-92, 66], [18, 43, 6], "23abece5-89f2-4cf2-a517-c22a9236435a", [80.999202, 26.957452], "Main avenue",
     "The single-storey canteen between the lawn and Academic Block D, run as The Lucknow Canteen, has green-tinted glazing over a white dado under a curved blue metal roof. Enter by the north doors under the teal sign at the end of the avenue footpath. Inside, steel tables with green chairs face the serving counters. Glass doors and red steps also face Block D."),
+  // Two small cafés modeled with the campus amenities (cafe-layouts.js): spots
+  // reached by routing-only links (see cafeLinks), so no walk is drawn for them.
+  place("yuba-coffee", "Yuba Coffee", "Yuba Coffee", "Amenities", "spot", "entrance",
+    entranceFromOffset(blockBPlacement, [yubaKiosk.lx, yubaKiosk.lz]), [yubaKiosk.width, yubaKiosk.depth, yubaKiosk.canopy], null, null, "Library walk",
+    "A Coffee Day counter at the south-east corner of Academic Block B's east wing, with a glass counter under a deep canopy with an orange fascia. Order from the paved walk in front of it, a few steps off the Library walk. Block B's side door beside it is kept shut: enter Block B by its front doors on the lawn side.",
+    blockBPlacement.rotation),
+  place("food-le-cafe", "Food Le Cafe", "Food Le Cafe", "Amenities", "spot", "entrance",
+    [foodLeCafe.x, foodLeCafe.z], [foodLeCafe.length, foodLeCafe.width, foodLeCafe.wall + foodLeCafe.plinth], null, null, "Block D approach",
+    "A small glazed café under a blue roof at the Central Canteen's south-east corner, with its name in red script on a white board over the door. The door faces Block D across the paved forecourt.",
+    foodLeCafe.yaw),
   place("admin-block", "Administration Block", "Admin Block", "Academic", "admin", "admin",
     [-193, 24], adminLayout.size, "1fcf6b71-eee6-4577-979c-b3a6ada42b6c", [80.998064, 26.957747], "West walk",
     "White walls and a curved canopy face the Campus Lawn. The building houses university administration and the campus masjid. Walk inside from the lawn side or from its own door on the avenue."),
@@ -191,6 +203,9 @@ const entranceOffsets = {
   'boys-hall-4': [boysHall4.entrance[0], boysHall4.entrance[1] + hostelPorchDepth + 2.9],
   'girls-hostel': [girlsHostel.entrance[0], girlsHostel.entrance[1] + 5],
   'girls-old-hostel': [girlsOldHostel.entrance[0], girlsOldHostel.entrance[1] + 5],
+  // At Yuba Coffee's counter (Block B frame), and on the paving outside Food Le Cafe's door.
+  'yuba-coffee': [yubaKiosk.lx + yubaKiosk.counter.u, yubaKiosk.lz + yubaKiosk.counter.v],
+  'food-le-cafe': [foodLeCafe.door.u, foodLeCafe.door.v],
 };
 function entranceFromOffset(place, [x,z]) {
   const c = Math.cos(place.rotation), s = Math.sin(place.rotation);
@@ -211,7 +226,7 @@ function nearestPoint(target, path) {
 }
 // The Block N crossing starts on North drive itself (exactly, so it splits the drive).
 paths.push(lane('Block N crossing','walk',3,[nearestPoint([28.2,-39.19], paths.find(p => p.name === 'North drive')),[33.708,-49.467]]));
-const entranceBuildings = { auditorium: 'library', 'examination-cell': 'library' };
+const entranceBuildings = { auditorium: 'library', 'examination-cell': 'library', 'yuba-coffee': 'block-b' };
 const approachBends = {
   // To the court's mouth beyond Block A's end (Administration Block frame, see
   // approachBendFrames); the court itself is crossed by a routing-only link below.
@@ -229,6 +244,15 @@ const approachBendFrames = { 'block-a': 'admin-block' };
 // the approach's last bend through these points (same frame) to the entrance, as a
 // routing-only link. Block A: up the court between its wall and the parked cars.
 const courtLinks = { 'block-a': [[-17.6, -12]] };
+// The cafés are reached over paving that is already drawn, by routing-only links
+// (from the named path's nearest point, or its end, through any bends given in the
+// café's own frame, to the entrance). Yuba Coffee: straight off the Library walk,
+// never through Block B's shut side door beside it. Food Le Cafe: from the end of
+// the Block D approach, across the forecourt and round the café's corner.
+const cafeLinks = {
+  'yuba-coffee': { from: 'nearest', bends: [] },
+  'food-le-cafe': { from: 'end', bends: [[8.87, -2.59]] },
+};
 for (const item of places) {
   const path = paths.find(p => p.name === item.approach);
   const offset = entranceOffsets[item.id];
@@ -242,6 +266,7 @@ for (const item of places) {
   const u = dx*c-dz*s, v = dx*s+dz*c;
   const scale = Math.min(1,(item.w/2)/Math.abs(u),(item.d/2)/Math.abs(v));
   item.entrance = knownEntrance ?? [item.x+dx*scale,item.z+dz*scale];
+  if (cafeLinks[item.id]) continue;
   if (Math.hypot(item.entrance[0]-roadPoint[0],item.entrance[1]-roadPoint[1])>0.01) {
     // An approach that ends at a court (courtLinks) stops at its last bend.
     const points = courtLinks[item.id] ? [roadPoint, ...bends] : [roadPoint, ...bends, item.entrance];
@@ -275,11 +300,40 @@ for (const [id, through] of Object.entries(courtLinks)) {
   const start = paths.find(p => p.name === item.shortName + ' approach').points.at(-1);
   connectors.push({ name: item.shortName + ' court', points: [start, ...through.map(p => entranceFromOffset(frame, p)), item.entrance] });
 }
+for (const [id, { from, bends }] of Object.entries(cafeLinks)) {
+  const item = placeById.get(id), path = paths.find(p => p.name === item.approach);
+  const start = from === 'end' ? path.points.at(-1) : nearestPoint(item.entrance, path);
+  connectors.push({ name: item.shortName + ' link', points: [start, ...bends.map(p => entranceFromOffset(item, p)), item.entrance] });
+}
 // Block B's side door by Yuba Coffee is kept shut, so it is not an entrance.
 
 export const routingGraph = buildRoutingGraph({ paths, connectors, terminals: places.flatMap(p => p.entrances.map(e => e.point)) });
 export const router = createRouter(routingGraph, { places });
 export { projectOntoSegment };
+
+/**
+ * Where Walk here starts for a place whose drawn approach stops short of its door
+ * (Block A's ends at the court it shares with the Administration Block, so its
+ * last bend is out by the avenue): on the last stretch, `back` metres from the
+ * door and facing it, as { point, yaw } in walk-mode terms. Null for other places.
+ */
+export function doorStretchStart(place, back = 6) {
+  const approach = paths.find(p => p.kind === 'walk' && p.name === `${place.shortName} approach`);
+  const end = approach?.points.at(-1);
+  if (!end || dist(end, place.entrance) <= back) return null;
+  const route = router.route({ from: { point: end }, to: { placeId: place.id } });
+  if (!route.ok) return null;
+  let left = back;
+  for (let i = route.points.length - 1; i > 0; i--) {
+    const a = route.points[i], b = route.points[i - 1], length = dist(a, b);
+    if (length >= left) {
+      const point = [a[0] + (b[0] - a[0]) * left / length, a[1] + (b[1] - a[1]) * left / length];
+      return { point, yaw: Math.atan2(a[0] - point[0], point[1] - a[1]) };
+    }
+    left -= length;
+  }
+  return null;
+}
 
 export function hasStairEntrance(id) {
   return stairEntrances.has(id);

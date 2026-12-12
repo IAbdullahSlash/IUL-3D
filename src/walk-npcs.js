@@ -86,18 +86,19 @@ function walkPath(npc, escort, speed, dt) {
   return escort.index >= escort.path.length
 }
 /**
- * Keeps a walking escort on the ground it is crossing: `groundAt(x, z, y)` is
+ * Keeps a walking NPC on the ground it is crossing: `groundAt(x, z, y)` is
  * the walkable height near y there (or undefined), sampled five times a
- * second and eased, so steps and kerbs between route corners are followed.
+ * second and eased, so steps and kerbs between route corners or stops are
+ * followed. `track` holds the sampling state: the escort's, or the NPC's own
+ * `ground` while it roams between its stops.
  */
-function followGround(npc, dt, groundAt) {
-  const escort = npc.escort
-  if ((escort.sample = (escort.sample ?? 0) - dt) <= 0) {
-    escort.sample = .2
+function followGround(npc, dt, groundAt, track = npc.escort) {
+  if ((track.sample = (track.sample ?? 0) - dt) <= 0) {
+    track.sample = .2
     const y = groundAt?.(npc.x, npc.z, npc.y)
-    if (Number.isFinite(y)) escort.groundY = y
+    if (Number.isFinite(y)) track.groundY = y
   }
-  if (Number.isFinite(escort.groundY)) npc.y += (escort.groundY - npc.y) * Math.min(1, dt * 10)
+  if (Number.isFinite(track.groundY)) npc.y += (track.groundY - npc.y) * Math.min(1, dt * 10)
 }
 
 /**
@@ -184,8 +185,11 @@ export function updateEscort(npc, dt, walker, { snapBehind, groundAt } = {}) {
   return null
 }
 
-/** Advances one NPC by `dt` seconds. `walker` is the visitor's pose or null. */
-export function updateNpcState(npc, dt, walker, random, time) {
+/**
+ * Advances one NPC by `dt` seconds. `walker` is the visitor's pose or null;
+ * `groundAt(x, z, y)` (as for followGround) keeps a roaming NPC on the ground.
+ */
+export function updateNpcState(npc, dt, walker, random, time, groundAt) {
   if (npc.talkingTo === 'walker' && walker) {
     npc.yaw = turn(npc.yaw, angleTo(npc, walker.x, walker.z), 6, dt)
     npc.swing = .12 * Math.sin(time * 2.3 + npc.phase)
@@ -202,6 +206,7 @@ export function updateNpcState(npc, dt, walker, random, time) {
       npc.x = tx
       npc.z = tz
       npc.y = npc.anchors[npc.stop][1]
+      npc.ground = null
       Object.assign(npc, chooseActivity(npc, random))
     } else if (!blocked) {
       const step = Math.min(gap, npc.speed * dt)
@@ -209,6 +214,8 @@ export function updateNpcState(npc, dt, walker, random, time) {
       npc.z += dz / gap * step
       npc.yaw = turn(npc.yaw, Math.atan2(dx, dz), 10, dt)
       npc.phase += npc.speed * dt * 5.2
+      // Between stops the ground rises and falls (kerbs, ramps, steps): follow it.
+      if (groundAt) followGround(npc, dt, groundAt, npc.ground ??= {})
     }
     npc.swing = blocked ? 0 : Math.sin(npc.phase) * .41
     npc.bob = blocked ? 0 : .035 * Math.abs(Math.cos(npc.phase))
@@ -243,7 +250,7 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
       def, id: def.id, name: def.name, role: def.role, anchors: resolved,
       x, y, z, yaw: random() * Math.PI * 2, stop: 0, state: 'idle', timer: 1 + random() * 4,
       speed: .9 + random() * .5, phase: random() * 6, swing: 0, bob: 0,
-      partner: null, talkingTo: null, radius: .3, halfLength: 0, sleep: 0, escort: null,
+      partner: null, talkingTo: null, radius: .3, halfLength: 0, sleep: 0, escort: null, ground: null,
     })
   }
   const byId = new Map(npcs.map((npc) => [npc.id, npc]))
@@ -315,7 +322,7 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
         const far = walker && Math.hypot(npc.x - walker.x, npc.z - walker.z) > farDistance
         npc.sleep += dt
         if (far && npc.sleep < .5) continue
-        updateNpcState(npc, npc.sleep, walker, random, time)
+        updateNpcState(npc, npc.sleep, walker, random, time, groundAt)
         npc.sleep = 0
       }
     },

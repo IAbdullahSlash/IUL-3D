@@ -3,22 +3,34 @@ import { angleDelta } from './walk-motion.js'
 const viewFields = ['x', 'y', 'z', 'heading', 'pitch', 'zoom']
 const viewpointKey = 'campus-atlas:walk-viewpoints'
 export const viewpointLimit = 40
+/**
+ * The worlds a view can be in. A view without `world` (every link and saved spot
+ * made before interiors had their own world) is on the campus. The height `y`
+ * already says which floor of a world the view is on.
+ */
+export const walkWorlds = ['campus', 'block-b']
+const viewWorld = view => view.world ?? 'campus'
 
 export function validWalkView(view) {
   return !!view && viewFields.every(key => Number.isFinite(view[key])) &&
     Math.abs(view.x) <= 1200 && Math.abs(view.z) <= 1200 && view.y >= -.191 && view.y <= 45 &&
-    Math.abs(view.pitch) <= 1.48 && view.zoom >= 0 && view.zoom <= 7.2
+    Math.abs(view.pitch) <= 1.48 && view.zoom >= 0 && view.zoom <= 7.2 && walkWorlds.includes(viewWorld(view))
 }
 
+/** Six numbers for a campus view; an interior view adds its world as a seventh field. */
 export function encodeWalkView(view) {
-  return validWalkView(view) ? viewFields.map(key => String(view[key])).join(',') : ''
+  if (!validWalkView(view)) return ''
+  const numbers = viewFields.map(key => String(view[key]))
+  return [...numbers, ...(viewWorld(view) === 'campus' ? [] : [view.world])].join(',')
 }
 
 export function decodeWalkView(value) {
   if (typeof value !== 'string' || value.length > 180) return null
   const fields = value.split(',')
+  const world = fields.length === viewFields.length + 1 ? fields.pop() : 'campus'
   if (fields.length !== viewFields.length || fields.some(field => !/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(field))) return null
   const view = Object.fromEntries(viewFields.map((key, i) => [key, Number(fields[i])]))
+  if (world !== 'campus') view.world = world
   return validWalkView(view) ? view : null
 }
 

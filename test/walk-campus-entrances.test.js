@@ -75,7 +75,7 @@ const throughDoors = [
   ['block-e', 'Block E courtyard', [[39.05, 0], [7.4, 0]]],
   ['block-f', 'Block F courtyard', [[.4, 22], [.4, 3.3]]],
   ['block-n', 'Medical Academic Block N entrance lobby', [[0, -15.35], [0, -8.1]]],
-  ['admin-block', 'the Administration Block avenue entrance shared by Block A', [[0, -24.65], [0, -17.85]]],
+  ['admin-block', 'the Administration Block avenue entrance', [[0, -24.65], [0, -17.85]]],
   ['hospital', 'Integral Hospital public entrance lobby', [[-19.5, 33.15], [-19.5, 25.8]]],
   ['medical', 'the Medical Block entrance lobby', [[-2.4, 15.65], [-2.4, 10.1]]],
   ['gym', 'University Gymnasium training floor', [[gymLayout.entryX, 7.1], [gymLayout.entryX, -.4], [-1.4, -.4]]],
