@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Matrix4, PerspectiveCamera, Scene } from 'three'
+import { Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { assembleCampus } from '../src/campus-model.js'
 import { siteOutline } from '../src/campus-site.js'
 import { buildingProfiles } from '../src/campus-directory.js'
@@ -41,13 +41,13 @@ function canReach([x, z], from) {
 const ringAround = ({ x, z }) => [1.5, 3].flatMap(r => Array.from({ length: 8 }, (_, i) =>
   [x + Math.cos(i * Math.PI / 4) * r, z + Math.sin(i * Math.PI / 4) * r]))
 
-test('01: the walk HUD stacks the place, Route and Find, a guide and directions in one column', () => {
+test('01: the walk HUD groups the place, Route and Find, a guide and directions in reading order', () => {
   const main = readFileSync('src/main.js', 'utf8')
   const column = main.slice(main.indexOf('<div class="walk-location">'), main.indexOf('<div class="walk-buttons"><span id="walk-clock"'))
   const order = ['class="walk-origin"', 'data-action="choose-walk-route"', 'id="walk-escort"', 'id="walk-guidance-panel"', 'id="walk-recover"']
   const at = order.map(marker => column.indexOf(marker))
   assert.ok(at.every(i => i >= 0), 'every control is in the left column')
-  assert.deepEqual([...at].sort((a, b) => a - b), at, 'in that order, one row each')
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'in that order')
   const css = readFileSync('src/style.css', 'utf8')
   const rule = selector => css.slice(css.indexOf(selector + ' {'), css.indexOf('}', css.indexOf(selector + ' {')))
   for (const selector of ['.walk-wayfinding', '.walk-escort']) assert.doesNotMatch(rule(selector), /position: absolute/, `${selector} flows instead of floating over Route and Find`)
@@ -107,10 +107,17 @@ test('05: an entrance label fades near the camera and never spans the whole view
   const portrait = new PerspectiveCamera(70, 390 / 844)
   assert.equal(labelFit(2, 1.9, portrait).opacity, 0)
   assert.equal(labelFit(12, 1.9, portrait).opacity, 1)
-  for (const distance of [3.5, 5, 8, 12]) {
-    const { scale } = labelFit(distance, 1.9, portrait)
-    const share = 1.9 * scale / (2 * distance * Math.tan(35 * Math.PI / 180) * portrait.aspect)
-    assert.ok(share <= maxScreenWidth + 1e-9, `${distance} m: ${share.toFixed(2)} of the view`)
+  for (const zoom of [1, 1.5]) {
+    portrait.zoom = zoom
+    portrait.updateProjectionMatrix()
+    for (const depth of [3.5, 5, 8, 12]) {
+      const { scale } = labelFit(depth, 1.9, portrait)
+      const halfWidth = 1.9 * scale / 2
+      const left = new Vector3(.5 - halfWidth, 0, -depth).project(portrait)
+      const right = new Vector3(.5 + halfWidth, 0, -depth).project(portrait)
+      const share = (right.x - left.x) / 2
+      assert.ok(share <= maxScreenWidth + 1e-9, `${depth} m at zoom ${zoom}: ${share.toFixed(2)} of the view`)
+    }
   }
   const source = readFileSync('src/walk-signposts.js', 'utf8')
   assert.doesNotMatch(source.slice(source.indexOf('function fit'), source.indexOf('function update')), /marker/, 'the ground ring stays')

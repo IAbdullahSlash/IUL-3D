@@ -166,7 +166,6 @@ $('#app').innerHTML = `<header class="topbar">
         <div class="walk-location">
           <div class="walk-origin">${icon('footprints', 19)}<div><span class="walk-campus">Integral University</span><strong id="walk-place">Campus</strong><span id="walk-origin" hidden></span></div></div>
           <div class="walk-buttons"><button data-action="choose-walk-route" aria-haspopup="dialog" aria-keyshortcuts="R" title="Choose a walking route (R)">${icon('route', 16)} Route</button><button data-action="open-walk-find" aria-haspopup="dialog" aria-keyshortcuts="F" title="Find on campus (F)">${icon('search', 16)} Find</button></div>
-          <!-- One column, one row each: the place, Route and Find, a guide or companion, then directions. -->
           <div id="walk-escort" class="walk-escort" hidden><span></span><button type="button" data-action="end-escort">End</button></div>
           <section class="walk-wayfinding" aria-label="Walk directions">
             <div id="walk-guidance-panel" class="walk-card" hidden>
@@ -174,9 +173,7 @@ $('#app').innerHTML = `<header class="topbar">
               <button id="walk-arrival-details" data-action="walk-arrival-details" aria-haspopup="dialog" hidden>Place details</button>
               <button id="walk-next-stop" data-action="next-walk-stop" hidden>Next stop</button>
               <button data-action="clear-walk-guidance">End directions</button>
-            </div>
-            <div class="walk-buttons">
-              <button id="walk-recover" data-action="walk-recover" title="Return to the last point on the route" aria-label="Return to path" hidden>${icon('compass', 16)}<span>Return to path</span></button>
+              <button id="walk-recover" data-action="walk-recover" title="Return to the last point on the route">Return to path</button>
             </div>
           </section>
         </div>
@@ -800,7 +797,6 @@ function clearWalkGuidance(restoreMap) {
   walkNav = null
   activeTour = null
   $('#walk-guidance-panel').hidden = true
-  $('#walk-recover').hidden = true
   setWalkDestination('')
   scene.setWalkTurn(null)
   scene.setWalkDestination(null)
@@ -829,7 +825,6 @@ function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = 
   walkNav = { to, route, stairsFree, session, safe, arrived: false }
   setWalkDestination(`To ${byId(to).shortName}`)
   $('#walk-guidance-panel').hidden = false
-  $('#walk-recover').hidden = false
   scene.setWalkTurn(null)
   scene.setWalkDestination(to)
   scene.setRoute(route.points.length > 1 ? route.points : null)

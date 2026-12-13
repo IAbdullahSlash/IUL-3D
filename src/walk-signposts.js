@@ -9,13 +9,14 @@ export const maxScreenWidth = .34
 const labelPosition = new THREE.Vector3()
 
 /**
- * How a label of `width` metres shows from `distance` metres with `camera`:
+ * How a label of `width` metres shows at camera-space `depth` in metres:
  * { opacity, scale } multiply its own. The ground ring is not affected.
  */
-export function labelFit(distance, width, camera) {
-  const opacity = THREE.MathUtils.smoothstep(distance, nearHidden, nearShown)
+export function labelFit(depth, width, camera) {
+  const opacity = THREE.MathUtils.smoothstep(depth, nearHidden, nearShown)
   if (!camera?.isPerspectiveCamera) return { opacity, scale: 1 }
-  const viewWidth = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect
+  // The horizontal projection includes aspect ratio, zoom and view offsets.
+  const viewWidth = 2 * depth / camera.projectionMatrix.elements[0]
   const share = width / Math.max(viewWidth, 1e-3)
   return { opacity, scale: share > maxScreenWidth ? maxScreenWidth / share : 1 }
 }
@@ -72,10 +73,13 @@ export function createWalkSignposts(world, places) {
   // below changes only as the walker moves.
   function fit(camera) {
     if (!camera) return
+    camera.updateWorldMatrix(true, false)
     for (const entry of active) {
       const { label } = entry
-      label.getWorldPosition(labelPosition)
-      const { opacity, scale } = labelFit(camera.position.distanceTo(labelPosition), label.userData.size.x, camera)
+      // Sprites face the camera plane. Radial distance overestimates the
+      // available width for a sign near the side of the screen.
+      label.getWorldPosition(labelPosition).applyMatrix4(camera.matrixWorldInverse)
+      const { opacity, scale } = labelFit(-labelPosition.z, label.userData.size.x, camera)
       label.material.opacity = entry.opacity * opacity
       label.scale.copy(label.userData.size).multiplyScalar(scale)
       label.visible = label.material.opacity > .01

@@ -1423,7 +1423,7 @@ dialog::backdrop {
   pointer-events: auto;
 }
 .walk-escort button {
-  min-height: 32px;
+  min-height: 40px;
   padding: 4px 12px;
   border: 1px solid #a5dcc466;
   border-radius: 6px;
@@ -1521,7 +1521,7 @@ dialog::backdrop {
 /* On a phone the clock, camera and pause buttons share the top row with the
    place: the two buttons keep their 44px targets but show only their icons
    (their names stay for screen readers), so the row fits beside the place. */
-@media (max-width: 560px) {
+@media (max-width: 560px), (max-height: 520px) {
   .walk-top > .walk-buttons button {
     min-width: 44px;
     padding: 0;
@@ -1539,8 +1539,18 @@ dialog::backdrop {
   .walk-clock {
     padding: 0 8px;
   }
+  .walk-origin svg,
+  .walk-origin .walk-campus,
   .walk-clock small {
     display: none;
+  }
+  .walk-origin {
+    min-height: 44px;
+    padding: 5px 8px;
+  }
+  .walk-origin #walk-place {
+    font-size: 13px;
+    white-space: normal;
   }
 }
 
@@ -1548,9 +1558,6 @@ dialog::backdrop {
    so they can never cover them. The width stops short of the minimap
    (22px from the right, 135px wide). */
 .walk-wayfinding {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
   width: min(265px, calc(100vw - 205px));
 }
 .walk-card,
@@ -1561,11 +1568,19 @@ dialog::backdrop {
   box-shadow: 0 2px 12px #1930263b;
 }
 .walk-card {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   width: 100%;
-  padding: 10px;
+  padding: 8px;
   gap: 6px;
   font-size: 13px;
+}
+.walk-card strong,
+.walk-card span {
+  width: 100%;
+}
+.walk-card button {
+  flex: 1 0 45%;
 }
 .walk-card span {
   color: var(--walk-muted);
@@ -1581,7 +1596,7 @@ dialog::backdrop {
   color: #fff;
   border: 1px solid #d3e8da42;
   border-radius: 5px;
-  min-height: 38px;
+  min-height: 44px;
   font-size: 11px;
   font-weight: 650;
 }
@@ -1654,22 +1669,86 @@ dialog::backdrop {
     max-width: calc(100vw - 138px);
   }
   .walk-minimap {
-    top: 66px;
+    top: 84px;
     right: 12px;
     width: 108px;
   }
   .walk-minimap.expanded {
-    width: min(175px, calc(100% - 174px));
+    /* Leave room for both Route and Find, even at 320px. */
+    width: min(175px, calc(100% - 190px));
   }
-  .walk-hud:has(.walk-minimap.expanded) .walk-wayfinding,
-  .walk-hud:has(.walk-minimap.expanded) .walk-escort {
-    width: min(200px, calc(100vw - 205px));
+  :where(.walk-hud:has(.walk-minimap.expanded)) .walk-wayfinding,
+  :where(.walk-hud:has(.walk-minimap.expanded)) .walk-escort {
+    width: clamp(160px, 100vw - 205px, 200px);
   }
-  .walk-wayfinding .walk-buttons {
-    flex-wrap: wrap;
+}
+/* On short screens, share a row for the place and its actions. Reserve the
+   bottom corners for attribution and movement, even with the map expanded. */
+@media (max-height: 520px) {
+  .walking .topbar {
+    display: none;
   }
-  .walk-wayfinding .walk-buttons button {
-    padding: 0 8px;
+}
+@media (max-height: 520px) and (min-width: 480px) {
+  .walk-hud {
+    --directions-width: min(42vw, 265px);
+  }
+  .walk-top {
+    inset: 10px 12px auto;
+  }
+  .walk-location {
+    width: min(350px, calc(100vw - 220px));
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .walk-origin {
+    padding: 5px 8px;
+    min-height: 44px;
+  }
+  .walk-origin .walk-campus {
+    display: none;
+  }
+  .walk-location .walk-escort,
+  .walk-location .walk-wayfinding {
+    grid-column: 1 / -1;
+    width: var(--directions-width);
+  }
+  .walk-escort {
+    padding-block: 3px;
+  }
+  .walk-card {
+    gap: 4px;
+    padding: 6px;
+  }
+  .walk-minimap {
+    top: 62px;
+    right: 12px;
+    max-width: calc(100dvh - 126px);
+  }
+  .walk-touch {
+    bottom: 12px;
+  }
+  .walk-touch-hint,
+  .walk-hint {
+    bottom: 12px;
+    left: auto;
+    right: 12px;
+    transform: none;
+  }
+  .walk-touch-hint {
+    right: 126px;
+    max-width: calc(100vw - var(--directions-width) - 146px);
+    white-space: normal;
+    text-align: center;
+  }
+  .walk-hint {
+    max-width: calc(100vw - var(--directions-width) - 32px);
+    gap: 8px;
+  }
+}
+@media (max-width: 420px) and (max-height: 700px), (max-height: 520px) {
+  .walk-hint > :nth-child(n+4) {
+    display: none;
   }
 }
 
