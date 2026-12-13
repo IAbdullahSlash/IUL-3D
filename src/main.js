@@ -173,6 +173,7 @@ $('#app').innerHTML = `<header class="topbar">
               <button id="walk-arrival-details" data-action="walk-arrival-details" aria-haspopup="dialog" hidden>Place details</button>
               <button id="walk-next-stop" data-action="next-walk-stop" hidden>Next stop</button>
               <button data-action="clear-walk-guidance">End directions</button>
+              <button id="walk-solo" data-action="walk-solo" hidden>Go solo</button>
               <button id="walk-recover" data-action="walk-recover" title="Return to the last point on the route">Return to path</button>
             </div>
           </section>
@@ -188,7 +189,7 @@ $('#app').innerHTML = `<header class="topbar">
         <div class="walk-buttons"><button data-action="walk-run" aria-pressed="false">Jog</button><button data-action="walk-hop">Hop</button></div>
       </div>
       <p class="walk-touch-hint">Hold to move · Double-tap to walk</p>
-      <div id="walk-talk-prompt" class="walk-talk-prompt" role="status" hidden><kbd>E</kbd><span></span></div>
+      <button id="walk-talk-prompt" class="walk-talk-prompt" type="button" data-action="walk-interact" aria-keyshortcuts="E" hidden><kbd>E</kbd><span aria-live="polite"></span></button>
       <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Interact</div><div><kbd>F</kbd> Find</div><div><kbd>M</kbd> Map</div><div><kbd>Esc</kbd> Pause</div><span id="walk-look"></span></div>
     </div>
     <div class="walk-replay-bar walk-preview-bar" id="walk-preview-bar" role="region" aria-label="Place preview" hidden><span id="walk-preview-name"></span><button class="primary" data-action="walk-preview-go">${icon('footprints', 15)} Walk there</button><button data-action="walk-preview-back">Back</button></div>
@@ -299,7 +300,7 @@ $('#app').innerHTML = `<header class="topbar">
 </dialog>
 <dialog id="walk-talk-dialog" aria-labelledby="walk-talk-name" aria-describedby="walk-talk-line">
   <div class="modal-body">
-    <div class="modal-head"><div><h2 id="walk-talk-name"></h2><p id="walk-talk-role" class="walk-modal-note"></p></div><button class="icon-btn" data-action="close-walk-talk" aria-label="End conversation">${icon('x')}</button></div>
+    <div class="modal-head"><img id="walk-talk-portrait" width="68" height="68" alt=""><div><h2 id="walk-talk-name"></h2><p id="walk-talk-role" class="walk-modal-note"></p></div><button class="icon-btn" data-action="close-walk-talk" aria-label="End conversation">${icon('x')}</button></div>
     <p id="walk-talk-line" aria-live="polite"></p>
     <ul id="walk-talk-units" hidden></ul>
     <div id="walk-talk-options" class="walk-talk-options"></div>
@@ -797,6 +798,7 @@ function startWalkingRoute(from, to) {
   makeLabels()
 }
 function clearWalkGuidance(restoreMap) {
+  if (walkNav?.guideId && scene.escort?.id === walkNav.guideId) scene.sendHome(walkNav.guideId)
   walkNav = null
   activeTour = null
   $('#walk-guidance-panel').hidden = true
@@ -820,17 +822,19 @@ function routeSteps(route, to) {
   const place = byId(to), entrance = place?.entrances?.find(e => e.id === route.entranceId)
   return itinerary(buildNavigation(route, { isJunction }), place.name, entrance?.id === 'main' ? null : entrance?.label)
 }
-function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = state.stairsFree) {
+function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = state.stairsFree, guideId = null) {
   const session = createNavigationSession(route, { placeId: to, name: byId(to).shortName }, {
     isJunction,
     canArrive: (point, finish) => stairsFree ? scene.walking.isStepFree(point, finish, true) : scene.walking.canReach(finish),
   })
-  walkNav = { to, route, stairsFree, session, safe, arrived: false }
+  walkNav = { to, route, stairsFree, session, safe, guideId, arrived: false }
+  $('#walk-arrival-details').hidden = $('#walk-next-stop').hidden = true
+  updateGuideButtons(guideId)
   setWalkDestination(`To ${byId(to).shortName}`)
   $('#walk-guidance-panel').hidden = false
   scene.setWalkTurn(null)
   scene.setWalkDestination(to)
-  scene.setRoute(route.points.length > 1 ? route.points : null)
+  scene.setRoute(!guideId && route.points.length > 1 ? route.points : null)
   refreshWalkHud(scene.walking.pose, performance.now(), true)
 }
 // Messages for the router's failure codes, for a route from the walker's position.
@@ -862,16 +866,20 @@ function currentPositionRoute(to, pose, stairsFree = state.stairsFree) {
   const result = positionRoute(to, pose, stairsFree)
   return result.ok ? result : null
 }
-function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
+function routeFromHere(to, tour = null, stairsFree = state.stairsFree, guide = null) {
   const pose = scene.walking.pose, route = positionRoute(to, pose, stairsFree)
   if (!route.ok) {
     showWalkMessage(positionRouteMessage(route.code, to, pose))
     return false
   }
-  activeTour = tour
-  // Directions from anywhere (picker, tour, a person) replace a guide's walk.
   const escort = scene.escort
-  if (escort?.kind === 'guide') scene.sendHome(escort.id)
+  if (guide) {
+    if (!scene.startGuide(guide.id, route.points, to, stairsFree)) {
+      showWalkMessage(`${guide.name} can’t join this path. Ask for directions instead.`)
+      return false
+    }
+  } else if (escort?.kind === 'guide') scene.sendHome(escort.id)
+  activeTour = tour
   if (walkRoutePicker.open) walkRoutePicker.close()
   // A route from here replaces the planner's route: leaving walk mode must not
   // bring back an older plan for somewhere else.
@@ -880,14 +888,19 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree) {
     state.routeError = ''
     if (state.page === 'route') sidebar()
   }
-  installWalkGuidance(route, to, undefined, stairsFree)
+  installWalkGuidance(route, to, undefined, stairsFree, guide?.id)
   $('#viewport').focus({ preventScroll: true })
   return true
 }
-// Who is walking with you, with a way to send them back from anywhere.
+function updateGuideButtons(id) {
+  $('#walk-solo').hidden = !id
+  $('#walk-recover').hidden = !!id
+  $('[data-action="clear-walk-guidance"]').textContent = id ? 'End guidance' : 'End directions'
+}
+// A guide shares the directions card. Companions get a separate control.
 let escortShown = null
 function syncEscortBar() {
-  const escort = state.walking ? scene?.escort : null
+  const escort = state.walking && !walkNav?.guideId ? scene?.escort : null
   const key = escort ? `${escort.id}:${escort.kind}:${escort.placeId}` : null
   if (key === escortShown) return
   escortShown = key
@@ -901,6 +914,14 @@ function syncEscortBar() {
   bar.querySelector('button').setAttribute('aria-label', escort.kind === 'guide' ? `Stop following ${npc.name}` : `Send ${npc.name} back`)
 }
 function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) {
+  const guide = walkNav?.guideId ? scene?.escort : null
+  if (walkNav?.guideId && (guide?.id !== walkNav.guideId || guide?.kind !== 'guide')) {
+    // A guide timed out, left for home or was replaced by a companion.
+    // Keep the destination and the original access preference.
+    walkNav.guideId = null
+    walkNav.needsReplan = true
+    updateGuideButtons(null)
+  }
   syncEscortBar()
   const inBlockB = scene?.activeWorld === 'block-b'
   const zoneChanged = zoneLabel !== undefined && zoneLabel !== activeZoneLabel
@@ -943,19 +964,20 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
     $('#walk-remaining').textContent = complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''
     return
   }
-  // Back outside after an interior: plan again from the door the walker came out of.
-  if (nav.wasIndoors) {
-    nav.wasIndoors = false
+  // Resume from the actual exit or the spot where we left our guide.
+  if (nav.wasIndoors || nav.needsReplan) {
+    nav.wasIndoors = nav.needsReplan = false
     nav.exit = null
     const fresh = currentPositionRoute(nav.to, pose, nav.stairsFree)
     if (fresh) {
       nav.session.replace(fresh)
       nav.route = fresh
       nav.renderedProgress = 0
-      scene.setRoute(fresh.points.length > 1 ? fresh.points : null)
     }
+    scene.setRoute(nav.route.points.length > 1 ? nav.route.points : null)
   }
-  const view = nav.session.update(pose, time, { plan: () => currentPositionRoute(nav.to, pose, nav.stairsFree) })
+  const plan = nav.guideId ? undefined : () => currentPositionRoute(nav.to, pose, nav.stairsFree)
+  const view = nav.session.update(pose, time, { plan })
   if (view.onRoute && pose.grounded && (view.gap ?? 0) <= 2.3) nav.safe = pose
   if (view.rerouted) {
     // The session kept the old route until this one succeeded; show the new one.
@@ -964,7 +986,20 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
     scene.setRoute(view.route.points.length > 1 ? view.route.points : null)
     showWalkMessage('Route updated from your position.')
   }
+  if (nav.guideId && view.state !== 'arrived') {
+    const who = npcScripts.get(nav.guideId).name
+    const waiting = guide.waiting
+    $('#walk-instruction').textContent = waiting ? `${who} is waiting` : `Follow ${who}`
+    $('#walk-remaining').textContent = waiting ? `Rejoin or continue solo to ${name}` : `${Math.round(view.remaining)} m to ${name}`
+    $('#walk-solo').textContent = waiting ? 'Resume from here' : 'Go solo'
+    return
+  }
   if (view.state === 'arrived' && !nav.arrived) {
+    if (nav.guideId) {
+      scene.sendHome(nav.guideId)
+      nav.guideId = null
+      updateGuideButtons(null)
+    }
     nav.arrived = true
     // An automatic walk along this route ends where guidance announces arrival.
     if (nav.autoWalk && scene.walking.autoWalking) scene.walking.stopAutoWalk()
@@ -1019,11 +1054,12 @@ function showWalkInteractable(target) {
   const touch = matchMedia('(any-pointer: coarse)').matches
   prompt.querySelector('kbd').hidden = touch
   const text = {
-    npc: () => `${touch ? 'Tap to talk to' : 'Talk to'} ${target.name} · ${target.role}`,
+    npc: () => `Talk to ${target.name}`,
     seat: () => `${touch ? 'Tap to sit' : 'Sit'} on the bench`,
     stand: () => `${touch ? 'Tap to stand up' : 'Stand up'} · or move`,
   }[target.kind]
   prompt.querySelector('span').textContent = text()
+  prompt.title = target.role ?? ''
 }
 
 // Find on campus (F): buildings, their directory offices and the campus NPCs.
@@ -1146,7 +1182,8 @@ function showNpcSpeech({ name, line }) {
 }
 // The talk panel shows one node of the NPC's dialogue (campus-dialogue.js) and
 // the choices it offers, plus the right goodbye while someone walks with you.
-let walkTalkChoices = [], walkTalkNode = 'start'
+let walkTalkChoices = []
+let metAisha = false
 function talkChoices(npc, options) {
   const escort = scene.escort
   const withYou = escort?.id === npc.id
@@ -1156,7 +1193,6 @@ function talkChoices(npc, options) {
 }
 function renderNode(npc, nodeId) {
   const node = dialogues[npc.id]?.[nodeId] ?? dialogues[npc.id]?.start
-  walkTalkNode = nodeId
   renderTalk(npc, node.line, null, talkChoices(npc, node.options))
 }
 function renderTalk(npc, line, placeId, choices = walkTalkChoices) {
@@ -1188,11 +1224,15 @@ function openWalkTalk(id) {
   scene.walking.releaseInput()
   scene.beginConversation(id)
   walkTalkId = id
+  $('#walk-talk-portrait').src = new URL(`./portraits/${npc.id}.png`, import.meta.url).href
   $('#walk-talk-name').textContent = npc.name
   $('#walk-talk-role').textContent = `${npc.role} · fictional character`
   const escort = scene.escort
   if (escort?.id === id) renderTalk(npc, escort.kind === 'guide' ? 'Still with me? We are nearly there.' : 'What is it?', null, talkChoices(npc, dialogues[id].start.options))
-  else renderNode(npc, 'start')
+  else if (id === 'aisha' && metAisha) {
+    renderTalk(npc, 'Welcome back! Where are you headed this time?', null, talkChoices(npc, dialogues[id].start.options))
+  } else renderNode(npc, 'start')
+  if (id === 'aisha') metAisha = true
   walkTalkDialog.showModal()
   walkTalkDialog.querySelector('[data-action="walk-talk-option"]')?.focus()
 }
@@ -1209,18 +1249,24 @@ function chooseWalkTalkOption(index) {
   // A guide offers both: walking you there, or pointing the way.
   if (option.go && npc.guide) {
     const place = byId(option.go)
-    renderTalk(npc, `${place.shortName}? Sure. Shall I walk you there, or just point the way?`, null, [
+    const { x, z } = scene.walking.pose
+    const [gx, gz] = byId('gate').entrance
+    const line = npc.id === 'aisha' && option.go === 'block-d' && Math.hypot(x - gx, z - gz) < 10
+      ? 'Block D? Take Main avenue and turn right at the Block D approach. I can mark the route or walk with you.'
+      : `${place.shortName}? Sure. Shall I walk you there, or just point the way?`
+    renderTalk(npc, line, null, [
       { label: 'Walk me there', guide: option.go },
-      { label: 'Just point the way', route: option.go },
-      { label: 'Never mind', next: walkTalkNode },
+      { label: 'Show the way', route: option.go },
     ])
+    $('#walk-talk-options [data-action="close-walk-talk"]').textContent = 'Maybe later'
     return
   }
   walkTalkDialog.close()
   const route = option.route ?? option.go
   if (option.tour) routeFromHere(firstDayTour[0], { index: 0 })
-  else if (option.guide) startGuide(npc, option.guide)
-  else if (option.join) {
+  else if (option.guide && routeFromHere(option.guide, null, state.stairsFree, npc)) {
+    showNpcSpeech({ name: npc.name, line: `Follow me to ${byId(option.guide).shortName}. I’ll wait if you stop.` })
+  } else if (option.join) {
     if (scene.startCompanion(npc.id)) showNpcSpeech({ name: npc.name, line: 'Sure, let’s go! You lead the way.' })
   } else if (option.leave) {
     scene.sendHome(npc.id)
@@ -1228,13 +1274,6 @@ function chooseWalkTalkOption(index) {
   } else if (route && routeFromHere(route)) {
     showWalkMessage(`${npc.name} pointed the way to ${byId(route).shortName}.`)
   }
-}
-function startGuide(npc, placeId) {
-  const route = positionRoute(placeId, scene.walking.pose)
-  if (!route.ok) return showWalkMessage(positionRouteMessage(route.code, placeId, scene.walking.pose))
-  // The guide is now the one way there: drop any directions to somewhere else.
-  if (walkNav) clearWalkGuidance(false)
-  if (scene.startGuide(npc.id, route.points, placeId)) showNpcSpeech({ name: npc.name, line: `Follow me, ${byId(placeId).shortName} is this way.` })
 }
 function onGyroStatus(status) {
   const message = {
@@ -1599,6 +1638,12 @@ document.addEventListener('click', (ev) => {
       break
     case 'walk-preview-back':
       endWalkPreview(false)
+      break
+    case 'walk-interact':
+      scene.interact()
+      break
+    case 'walk-solo':
+      if (walkNav?.guideId && routeFromHere(walkNav.to, null, walkNav.stairsFree)) showWalkMessage('Directions continue from here.')
       break
     case 'walk-talk-option':
       chooseWalkTalkOption(Number(target.dataset.index))

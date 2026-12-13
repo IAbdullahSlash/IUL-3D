@@ -26,9 +26,8 @@ import {createWalkSession} from './walk-session.js'
 import {createContactShadows,nearestFigures} from './walk-shadows.js'
 import {campusNpcs} from './campus-npcs.js'
 import {createNpcPresenter,createNpcSimulation} from './walk-npcs.js'
-import {selectInteractable} from './walk-interactions.js'
+import {createInteractionFocus,selectInteractable} from './walk-interactions.js'
 import {createEscortTalk} from './walk-escort.js'
-import {arrivalLine} from './campus-dialogue.js'
 import {seatFromAnchor} from './walk-seats.js'
 import {findApproachPoint,planWalkPath} from './walk-navigation.js'
 import {characterIds,characterPack} from './character-pack.js'
@@ -237,6 +236,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   let npcSim=null, npcView=null, interactable=null, conversationId=null, npcChase=null, preview=null
   let nearStudents=[], nearNext=0
   const seats=kit.anchors.filter(anchor=>anchor.kind==='seat').map((anchor,i)=>seatFromAnchor(anchor,'seat-'+i))
+  const focusTarget=createInteractionFocus()
+  const seatTargets=seats.map(seat=>({...seat,y:seat.seatHeight-.6,kind:'seat',seat}))
   function ensureNpcs(){
     if(npcSim)return
     // A shared link can start the visitor inside Block B. The cast always
@@ -263,10 +264,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const escortTalk=createEscortTalk(places)
   function updateEscortTalk(dt){
     for(const {type,npc} of npcSim.drainEvents()){
-      if(type==='arrived'){
-        const place=byId.get(npc.escort?.placeId)
-        if(place)onNpcSpeech({id:npc.id,name:npc.name,line:arrivalLine(place)})
-      }
+      // The route session announces arrival when the walker reaches the
+      // destination. A faster guide getting there first is not an arrival.
       if(type==='gave-up')onAutoStatus(`${npc.name} waited a while, then headed back.`)
       if(type==='home' && escortTalk.speaker===npc)escortTalk.end()
     }
@@ -279,19 +278,26 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   const standing={kind:'stand',id:'stand'}
   // The walker can talk to an NPC ahead, sit on a bench in reach, or stand up.
-  function nearestInteractable(pose){
+  function inReach(pose,target){
+    const seat=target.seat
+    const eye={x:pose.x,y:pose.y+1.5,z:pose.z}
+    const aim={x:target.x,y:target.y+(seat ? 1 : 1.4),z:target.z}
+    if(!walking.canSee(eye,aim,.12))return false
+    if(!seat)return walking.reachesAtHeight([target.x,target.z],target.y)
+    const floor=walking.supportNear(seat.approach,pose.y)
+    return !!floor && walking.reachesAtHeight(seat.approach,floor.y)
+  }
+  function nearestInteractable(pose,time){
     if(walking.seated)return standing
-    const npc=npcSim ? selectInteractable(pose,pose.heading,npcSim.npcs) : null
-    if(npc)return npc
-    const near=seats.filter(seat=>Math.abs(seat.x-pose.x)<3 && Math.abs(seat.z-pose.z)<3)
-      .map(seat=>({...seat,y:seat.seatHeight-.6,kind:'seat'}))
-    const seat=selectInteractable(pose,pose.heading,near,{reach:1.9,touch:1})
-    return seat ? seats.find(candidate=>candidate.id===seat.id) : null
+    const near=seatTargets.filter(seat=>Math.abs(seat.x-pose.x)<2 && Math.abs(seat.z-pose.z)<2)
+    if(npcSim)near.push(...npcSim.npcs)
+    const target=focusTarget(pose,near,time,{visible:candidate=>inReach(pose,candidate)})
+    return target?.seat ?? target
   }
   function setInteractable(next){
     if(next===interactable)return
     interactable=next
-    if(!next)return onWalkInteract(null)
+    if(!next){focusTarget(null,[],0);return onWalkInteract(null)}
     if(next.kind==='stand')return onWalkInteract({kind:'stand',id:'stand'})
     if(next.seatHeight!==undefined)return onWalkInteract({kind:'seat',id:next.id})
     onWalkInteract({kind:'npc',id:next.id,name:next.name,role:next.role})
@@ -586,7 +592,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           // A student handed to (or back from) an animated stand-in is redrawn at
           // once, so neither shows twice nor vanishes for a frame.
           if(crowdCharacters?.update(nearStudents,Math.min(dt,.12)))actors.redraw()
-          setInteractable(conversationId ? null : nearestInteractable(walkPose))
+          setInteractable(conversationId ? null : nearestInteractable(walkPose,t))
           chaseNpc(t)
           const walker={x:walkPose.x,y:walkPose.y,z:walkPose.z,radius:walkPose.radius+.06}
           const nearby=[...actors.figures(walkPose),...(npcSim?.figures(walkPose)??[])]
@@ -676,10 +682,29 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     }
     onAutoStatus('Double-tap a nearby open path.')
   }
+  // A direct click/tap on someone's body overrides a neighbouring prompt.
+  const lower=new THREE.Vector3(),upper=new THREE.Vector3()
+  function pointedPerson(e) {
+    const pose=walking.pose
+    if(!pose || !npcSim || walking.seated)return null
+    rayAt(e,walking.camera)
+    let best=null,nearest=Infinity
+    for(const npc of npcSim.npcs){
+      if(Math.hypot(npc.x-pose.x,npc.z-pose.z)>3)continue
+      lower.set(npc.x,npc.y+.28,npc.z)
+      upper.set(npc.x,npc.y+1.48,npc.z)
+      const gap=raycaster.ray.distanceSqToSegment(lower,upper)
+      if(gap>.32**2 || gap>=nearest)continue
+      if(!selectInteractable(pose,pose.heading,[npc],{cone:Math.PI,visible:target=>inReach(pose,target)}))continue
+      best=npc
+      nearest=gap
+    }
+    return best
+  }
   function inspectWalkSign(e) {
     if(activeWorld==='block-b')return false
-    // A tap on a sign reads that sign; otherwise E, or a tap elsewhere on a touch
-    // screen, talks to the NPC ahead, sits or stands. A mouse click reads signs only.
+    const person=e && pointedPerson(e)
+    if(person && onWalkTalk){onWalkTalk(person.id);return true}
     const tap=e && e.pointerType!=='mouse'
     if(tap && inspectSignAt(e))return true
     if(interactable && (!e || tap)){
@@ -1071,7 +1096,15 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     const spot=findApproachPoint([npc.x,npc.z],[pose.x,pose.z],point=>walking.findSpawn(point,1),1.8)
     if(!spot)return false
     const route=planWalkPath([pose.x,pose.z],{point:[spot.x,spot.z]},canReach,options)
-    if(!route || !walking.followPath(route.points,{stopShort:.3,onArrive:()=>{npcChase=null;onArrive?.()}}))return false
+    if(!route || !walking.followPath(route.points,{stopShort:.3,onArrive(){
+      npcChase=null
+      const here=walking.pose
+      if(activeWorld==='campus' && here && Math.hypot(npc.x-here.x,npc.z-here.z)<=3 && inReach(here,npc)){
+        onArrive?.()
+      }else if(replans>=chaseLimit || !walkToNpc(id,canReach,onArrive,options,replans+1)){
+        onAutoStatus(`${npc.name} is out of reach. Move closer to talk.`)
+      }
+    }}))return false
     npcChase={id,canReach,onArrive,options,replans,last:[npc.x,npc.z],next:performance.now()+1200}
     return true
   }
@@ -1148,8 +1181,15 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       if(conversationId===id){conversationId=null;walking.faceToward(null)}
     },
     /** A guide walks ahead along route points [[x, z]…] to `placeId`, waiting for the walker. */
-    startGuide(id,points,placeId){
-      const npc=npcSim?.startGuide(id,points,placeId)
+    startGuide(id,points,placeId,stairsFree){
+      const guide=npcSim?.byId.get(id)
+      if(!guide)return null
+      // Avoid walking through the player to get to the first waypoint.
+      const from=[guide.x,guide.z]
+      const clear=point=>stairsFree ? walking.isStepFree(from,point) : walking.canReach(point,from)
+      const skip=points.length>1 && clear(points[1])
+      if(!skip && (!points.length || !clear(points[0])))return null
+      const npc=npcSim.startGuide(id,skip?points.slice(1):points,placeId)
       if(npc)escortTalk.begin(npc,placeId)
       return npc
     },
@@ -1166,9 +1206,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     /** { id, kind: 'guide' | 'follow', placeId } for whoever is escorting the walker, or null. */
     get escort(){
       const npc=npcSim?.escort
-      return npc ? {id:npc.id,kind:npc.escort.kind,placeId:npc.escort.placeId ?? null} : null
+      return npc ? {id:npc.id,kind:npc.escort.kind,placeId:npc.escort.placeId ?? null,
+        waiting:npc.escort.behind>.75 || !!npc.escort.arrived} : null
     },
-    previewPoint,endPreview,walkToNpc,
+    previewPoint,endPreview,walkToNpc,interact:()=>inspectWalkSign(),
     get npcs(){return npcSim?.npcs ?? []},
     npc(id){return npcSim?.byId.get(id)},
     /** Ends an arrival or quick-travel flight at once, landing where it was heading. */

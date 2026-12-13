@@ -1608,6 +1608,7 @@ dialog::backdrop {
 .walk-map-toggle:focus-visible {
   outline-color: #d4f3da;
 }
+.walk-card #walk-solo,
 .walk-card #walk-next-stop {
   background: #d1ecd9;
   color: #19382b;
@@ -1781,7 +1782,47 @@ dialog::backdrop {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  pointer-events: none;
+  min-height: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.walk-talk-prompt:hover,
+.walk-talk-prompt:focus-visible {
+  border-color: #d4f3da;
+  background: #293f35;
+}
+.walk-talk-prompt span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (any-pointer: coarse) {
+  .walk-talk-prompt { bottom: 120px; }
+}
+@media (any-pointer: coarse) and (max-width: 700px) and (min-height: 521px) {
+  .walk-talk-prompt {
+    bottom: 68px;
+    left: 12px;
+    transform: none;
+    max-width: calc(100% - 152px);
+  }
+  .walk-speech { bottom: 126px; }
+}
+@media (max-height: 520px) and (min-width: 480px) {
+  .walk-talk-prompt {
+    left: 12px;
+    transform: none;
+    bottom: 48px;
+    max-width: var(--directions-width);
+  }
+  .walk-speech {
+    bottom: 66px;
+    right: 12px;
+    left: auto;
+    transform: none;
+    width: min(320px, 48vw);
+    padding: 6px 10px;
+    font-size: 12px;
+  }
 }
 .walk-talk-prompt kbd {
   border: 1px solid #d8ece44d;
@@ -1799,7 +1840,27 @@ dialog::backdrop {
   text-align: left;
   justify-content: flex-start;
 }
-#walk-talk-role {
+#walk-talk-dialog .modal-head {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+#walk-talk-dialog .icon-btn {
+  margin-left: auto;
+  flex: none;
+}
+#walk-talk-portrait {
+  flex: none;
+  border-radius: 50%;
+  background: #d8ebdd;
+  object-fit: cover;
+}
+#walk-talk-name {
+  margin: 0;
+  font-size: 22px;
+}
+#walk-talk-dialog #walk-talk-role {
+  font-size: 12px;
+  line-height: 1.35;
   margin: 2px 0 0;
 }
 /* Find on campus: a search field above a short list of results. */

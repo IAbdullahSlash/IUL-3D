@@ -28,6 +28,8 @@ The mapped academic and medical blocks each have **Façade** and **Roof** views.
 ```sh
 npm test          # Check routes, model details and walking collisions
 npm run check:walk # Test shared links, exits, Find and walking controls in Chromium
+npm run check:characters # Test the Gate 1 pilot and phone layouts in Chromium
+npm run measure:stride # Measure planted-foot drift on both animated rigs
 npm run build     # Generate dist/ for a static web host
 npm run preview   # Serve the production build locally
 ```
@@ -63,6 +65,8 @@ The **Atmosphere** controls in **Walk settings** let you choose the time of day.
 | Inspect a sign | Click a building sign or entrance label, or look at it and press **E** | Tap a sign |
 | Pause | **Esc** or **Pause** | **Pause** |
 | Return to the map | **Exit Walk mode** in the pause menu, or **2** | **Exit Walk mode** in the pause menu |
+
+Start a route from **Gate 1** to **Block D** and look for Aisha beside the lane. Press **E**, tap the prompt or select a nearby character to talk. **Show the way** gives directions, **Walk me there** follows a student guide, and **Maybe later** keeps your current plan. If you explore the canteen, rejoin the guide or choose **Resume from here** to get directions on your own. The conversation portraits are renders of the project's Quaternius character models.
 
 Walking straight toward an open doorway can help you line up with the gap by up to 18 cm. Steer sideways or hold the precision key to take full control. Walk settings can disable doorway assistance and independent touch look.
 

@@ -22,6 +22,7 @@ export const dialogues = {
     start: {
       line: 'Welcome to Integral University! I show new students around. Where would you like to start?',
       options: [
+        { label: 'How do I get to Block D?', go: 'block-d' },
         { label: 'Can you take me to the Central Library?', go: 'library' },
         { label: 'Take the first-day tour', tour: true },
         { label: 'What should a new student know?', next: 'newcomer' },

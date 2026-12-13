@@ -20,7 +20,8 @@ import { paths, placeById } from './places.js'
 export const campusNpcs = [
   {
     id: 'aisha', name: 'Aisha', role: 'Student guide', seed: 41, place: 'gate', guide: true,
-    stops: [{ local: [-0.35, 12.6] }, { local: [-2.5, 17] }],
+    // Beside the Gate 1 starting lane, within greeting distance at both stops.
+    stops: [{ local: [1.7, 3.4] }, { local: [1.09, 3.5] }],
     activities: { wait: 3, idle: 1 },
   },
   {

@@ -409,8 +409,8 @@ export function createWalkingView({
     },
     debugNearby(pose) { return space?.debugNearby(pose) ?? [] },
     /** Whether a clear line runs between two points (eye to eye, for name plates). */
-    canSee(from, to) {
-      return !!space && resolveCameraClearance((x, y, z, radius, height) => space.clear(x, y, z, radius, height), from, to, { step: .5, radius: .05, height: .1 }) === 1
+    canSee(from, to, step = .5) {
+      return !!space && resolveCameraClearance((x, y, z, radius, height) => space.clear(x, y, z, radius, height), from, to, { step, radius: .05, height: .1 }) === 1
     },
     get interior() { return interior },
     get paused() { return paused },
@@ -454,6 +454,11 @@ export function createWalkingView({
     standUp,
     /** Turns the view toward a point (a conversation partner, or a sign with y); null releases it. */
     faceToward(point) {
+      if (point && !faceTarget) {
+        // Preserve the approach bearing while talking. Restore it on close
+        // so the next forward step still follows the route.
+        orbit = { heading, pitch, held: true }
+      } else if (!point && faceTarget) freeLook(false)
       faceTarget = point
       invalidate()
     },
@@ -628,9 +633,11 @@ export function createWalkingView({
           orbit = null
         }
       }
-      if (faceTarget) {
+      if (faceTarget && !(comfort || reducedMotion.matches)) {
         const k = 1 - Math.exp(-6 * dt)
-        heading += angleDelta(Math.atan2(faceTarget.x - position.x, position.z - faceTarget.z), heading) * k
+        const toward = Math.atan2(faceTarget.x - position.x, position.z - faceTarget.z)
+        heading += angleDelta(toward, heading) * k
+        if (!bench) avatarHeading += angleDelta(Math.PI - toward, avatarHeading) * k
         // A person is met at eye level; a sign with a height is looked up (or down) at.
         const eyeY = bench ? bench.seat.seatHeight - .6 + eyeHeight - .45 : position.y + eyeHeight
         const level = faceTarget.y === undefined ? -.12 : MathUtils.clamp(Math.atan2(faceTarget.y - eyeY,

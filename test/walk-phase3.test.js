@@ -4,11 +4,12 @@ import { Scene } from 'three'
 import { siteOutline } from '../src/campus-site.js'
 import { assembleCampus } from '../src/campus-model.js'
 import { modelParts } from '../src/model-kit.js'
-import { placeById } from '../src/places.js'
+import { getRoute, getRouteFromPoint, placeById } from '../src/places.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
 import { campusNpcs } from '../src/campus-npcs.js'
 import { activityDurations, chooseActivity, createNpcSimulation, updateNpcState } from '../src/walk-npcs.js'
-import { selectInteractable } from '../src/walk-interactions.js'
+import { createInteractionFocus, selectInteractable } from '../src/walk-interactions.js'
+import { createNavigationSession } from '../src/navigation-session.js'
 
 const scene = new Scene()
 const parts = modelParts()
@@ -97,4 +98,72 @@ test('NPCs block the walker and far ones update less often', () => {
   const before = rohan.sleep
   sim.update(.1, { x: rohan.x + 200, z: rohan.z })
   assert.ok(rohan.sleep > before, 'a distant NPC banks time instead of updating')
+})
+
+test('interaction focus favours the centre and releases blocked targets immediately', () => {
+  const pose = { x: 0, y: 0, z: 0, heading: 0 }
+  const a = { x: 0, y: 0, z: -2 }, b = { x: 1.35, y: 0, z: -1 }
+  const otherFloor = { x: 0, y: 3.9, z: -.25 }
+  const roster = [a, b, otherFloor], focus = createInteractionFocus()
+  assert.equal(focus(pose, roster, 0), a)
+  Object.assign(b, { x: 0, z: -1.75 })
+  assert.equal(focus(pose, roster, 30), a)
+  assert.equal(focus(pose, roster, 200), a)
+  assert.equal(focus(pose, roster, 300), b)
+  assert.equal(focus(pose, roster, 310, { visible: t => t !== b }), a)
+  assert.equal(focus(pose, roster, 320, { visible: () => false }), null)
+})
+
+test('Gate 1 to Block D with Aisha, a canteen detour and one arrival', () => {
+  const route = getRoute('gate', 'block-d'), detour = getRoute('gate', 'cafeteria')
+  const [origin, first] = route.points
+  const heading = Math.atan2(first[0] - origin[0], origin[1] - first[1])
+  const pose = space.spawn([origin[0] + Math.sin(heading) * 2.1, origin[1] - Math.cos(heading) * 2.1], 0)
+  const sim = createNpcSimulation(campusNpcs, { snap, groundAt: (x, z, y) => space.supportAt(x, z, y)?.y })
+  const aisha = sim.byId.get('aisha')
+  for (const [x, y, z] of aisha.anchors) {
+    const candidate = { x, y, z }
+    assert.equal(selectInteractable(pose, heading, [candidate]), candidate)
+    assert.notEqual(space.traverse([pose.x, pose.z], [x, z], pose.y), null)
+  }
+  const nav = createNavigationSession(route, { name: 'Block D' })
+  sim.startGuide('aisha', route.points.slice(1), 'block-d')
+  const dt = 1 / 30
+  let time = 0, arrivals = 0
+  function tick() {
+    sim.update(dt, pose)
+    time += dt * 1000
+    const view = nav.update(pose, time)
+    if (view.announce && view.state === 'arrived') arrivals++
+  }
+  function walk(points) {
+    for (const [x, z] of points.slice(1)) {
+      for (let frame = 0; frame < 900; frame++) {
+        const dx = x - pose.x, dz = z - pose.z, gap = Math.hypot(dx, dz)
+        if (gap < .06) break
+        const scale = Math.min(dt * 2.75 / gap, 1)
+        space.advance(pose, dx * scale, dz * scale, dt, false, sim.obstaclesNear(pose))
+        tick()
+      }
+      assert.ok(Math.hypot(pose.x - x, pose.z - z) < .06, 'blocked at ' + [pose.x, pose.z] + ' toward ' + [x, z])
+    }
+  }
+  walk(detour.points.slice(0, -2))
+  assert.equal(sim.escort, aisha)
+  const lead = Math.hypot(aisha.x - pose.x, aisha.z - pose.z)
+  assert.ok(lead > 1 && lead < 5, 'walks a few steps ahead at standard pace')
+  walk(detour.points.slice(-3))
+  for (let i = 0; i < 90; i++) tick()
+  assert.equal(nav.state, 'off-route')
+  assert.equal(aisha.state, 'wait')
+  assert.equal(sim.escort, aisha)
+  const here = [pose.x, pose.z]
+  const remaining = getRouteFromPoint(here, 'block-d', (to, from) => space.traverse(from ?? here, to) !== null)
+  assert.ok(remaining && remaining.distance < 90)
+  sim.sendHome('aisha')
+  nav.replace(remaining)
+  walk(remaining.points)
+  for (let i = 0; i < 45; i++) tick()
+  assert.equal(arrivals, 1)
+  assert.equal(nav.state, 'arrived')
 })
