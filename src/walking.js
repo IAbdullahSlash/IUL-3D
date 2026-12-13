@@ -281,7 +281,7 @@ export function createWalkingView({
     arrivalPending = false
     probe.set(s * flat, Math.sin(pitch), -c * flat).add(camera.position)
     camera.lookAt(probe)
-    avatar.update({ ...position, y: bodyHeight }, avatarHeading, stride, showAvatar, riding, sit)
+    avatar.update({ ...position, y: bodyHeight }, avatarHeading, stride, showAvatar, riding, sit, dt)
   }
 
   function applyFov() {
@@ -580,6 +580,8 @@ export function createWalkingView({
     },
     update(dt, obstacles, onContact) {
       nearbyFigures = obstacles ?? []
+      stride.speed = 0
+      stride.sprinting = false
       if (paused) { updateCamera(dt); return }
       if (Math.abs(gyroX) + Math.abs(gyroY) > .001) {
         const fraction = 1 - Math.exp(-18 * dt)
@@ -681,6 +683,10 @@ export function createWalkingView({
       }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)
+      // Animate only the distance the collision solver actually allowed.
+      // Camera cuts, seat transitions and world changes are never strides.
+      stride.speed = dt > 0 && position.grounded ? travelled / dt : 0
+      stride.sprinting = sprint && !riding
       if (travelled > 0.001) {
         avatarHeading = MathUtils.damp(
           avatarHeading,

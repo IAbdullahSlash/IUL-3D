@@ -63,8 +63,19 @@ export function locomotionClip(speed, previous, sprinting = false) {
   return sprinting && speed > 3.2 ? 'sprint' : 'walk'
 }
 
-/** Playback rate so feet keep pace with the ground: 0.7–1.8 times the authored speed. */
-export function clipTimeScale(clip, speed, rig = 'men') {
+// Both rigs cover the same distance per cycle but play at different rates.
+// Fitted to ankle travel during stance, not the extreme points of the swing.
+// Recheck with npm run measure:stride when replacing either animation.
+const gait = {
+  walk: { metres: 1.8, maxHz: 1.9, leftPlant: .20 },
+  sprint: { metres: 2.38, maxHz: 2.4, leftPlant: .58 },
+}
+export function clipTimeScale(clip, speed, rig = 'men', duration) {
+  const stride = gait[clip]
+  if (stride && duration > 0) {
+    return duration * Math.min(speed / stride.metres, stride.maxHz)
+  }
+  // Fallback for clips with no usable cycle duration.
   const nominal = characterPack.clipSpeeds[rig]?.[clip] ?? characterPack.clips[clip]
   return nominal ? THREE.MathUtils.clamp(speed / nominal, .7, 1.8) : 1
 }
@@ -106,9 +117,16 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
   }
   let current = null, nextGesture = 2 + Math.random() * 3, gesture = 0
   function play(name, fade = .2) {
-    const action = actions.get(name) ?? actions.get('idle')
+    const action = actions.get(name) ?? (name === 'sprint' ? actions.get('walk') : null) ?? actions.get('idle')
     if (!action || action === current) return
     action.reset().setEffectiveWeight(1).fadeIn(fade).play()
+    // Match the planted foot when changing pace. The run clip starts on
+    // the opposite leg, so restarting it at frame zero crosses the feet.
+    const before = current?.getClip(), after = action.getClip()
+    if (gait[before?.name] && gait[after.name] && before.duration > 0) {
+      const phase = current.time / before.duration - gait[before.name].leftPlant
+      action.time = THREE.MathUtils.euclideanModulo(phase + gait[after.name].leftPlant, 1) * after.duration
+    }
     current?.fadeOut(fade)
     current = action
   }
@@ -155,7 +173,10 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
         if (gesture > 0) name = 'emote-yes'
       } else gesture = 0
       play(name)
-      if (current) current.timeScale = clipTimeScale(name, speed, gltf.rig)
+      if (current) {
+        const clip = current.getClip()
+        current.timeScale = clipTimeScale(clip.name, speed, gltf.rig, clip.duration)
+      }
       mixer.update(dt)
       if (book) placeBook()
     },

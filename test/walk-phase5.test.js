@@ -125,3 +125,14 @@ test('graphics tiers set how many NPCs are animated', () => {
   assert.equal(qualityProfile('standard', 2).animatedNpcs, 6)
   assert.equal(qualityProfile('high', 0).animatedNpcs, 8)
 })
+
+test('the same distance advances both rigs through the same fraction of a stride', () => {
+  for (const [clip, metres, men, women] of [['walk', 1.8, 4 / 3, 5 / 3], ['sprint', 2.38, .8, 1]]) {
+    for (const [rig, duration] of [['men', men], ['women', women]]) {
+      for (const speed of [.55, 1.3, 2.75, clip === 'walk' ? 3.3 : 5.64]) {
+        const rate = clipTimeScale(clip, speed, rig, duration)
+        assert.ok(Math.abs(metres * rate / duration - speed) < 1e-6)
+      }
+    }
+  }
+})

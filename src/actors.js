@@ -180,26 +180,21 @@ export function createWalkAvatar(scene) {
     actor.group.visible = false;
   }
   // An animated character (walk-character.js) can stand in for the walking figure.
-  let character = null, last = null;
+  let character = null;
   return {
     useCharacter(next) {
       character = next;
-      last = null;
     },
-    update(position, yaw, stride, visible, cycling = false, sit = 0) {
+    update(position, yaw, stride, visible, cycling = false, sit = 0, dt = 0) {
       const animated = !!character;
       avatar.group.visible = visible && !cycling && !animated;
       bike.group.visible = visible && cycling;
       rider.hidden = animated;
       if (character) character.group.visible = visible;
-      if (!visible) { last = null; return; }
+      if (!visible) return;
       if (animated) {
-        const now = performance.now();
-        const dt = last ? Math.min(.1, (now - last.time) / 1000) : 0;
-        const speed = last && dt > 0 ? Math.hypot(position.x - last.x, position.z - last.z) / dt : 0;
-        last = { x: position.x, z: position.z, time: now };
         character.setPose(position, yaw);
-        character.update(dt, { speed, sprinting: stride.amount > .5, sit, ride: cycling });
+        character.update(dt, { speed: stride.speed, sprinting: stride.sprinting, sit, ride: cycling });
       }
       if (cycling) {
         Object.assign(ridden, position, { yaw });
