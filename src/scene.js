@@ -239,8 +239,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const seats=kit.anchors.filter(anchor=>anchor.kind==='seat').map((anchor,i)=>seatFromAnchor(anchor,'seat-'+i))
   function ensureNpcs(){
     if(npcSim)return
-    npcSim=createNpcSimulation(campusNpcs,{snap:point=>walking.findSpawn(point,3),
-      groundAt:(x,z,y)=>walking.supportNear([x,z],y)?.y ?? walking.groundHeight([x,z]),
+    // A shared link can start the visitor inside Block B. The cast always
+    // lives outdoors, so its stops and floor heights use campus coordinates.
+    const campus=walking.campusSpace
+    npcSim=createNpcSimulation(campusNpcs,{snap:point=>campus.spawn(point,3),
+      groundAt:(x,z,y)=>campus.supportAt(x,z,y)?.y ?? campus.spawn([x,z],0)?.y,
       plan:(from,to)=>planWalkPath(from,{point:to},(target,start)=>walking.canReach(target,start))?.points ?? null,
       snapBehind:spotBehind})
     npcView=createNpcPresenter(world,npcSim,{canSee:(a,b)=>walking.canSee(a,b)})
@@ -350,8 +353,23 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       },
     })
   }
+  // Campus paths start outside. Only walk to a door the visitor can reach
+  // directly on this floor. Otherwise leave the indoor directions in place.
+  function walkToExit(onExit){
+    const pose=walking.pose
+    if(!pose || activeWorld!=='block-b')return null
+    const distance=p=>Math.hypot(p.interior.spawn.x-pose.x,p.interior.spawn.z-pose.z)
+    for(const door of [...blockBInterior.portals].sort((a,b)=>distance(a)-distance(b))){
+      const box=door.interior.exitTrigger
+      const goal=[(box.x0+box.x1)/2,(box.z0+box.z1)/2]
+      if(walking.reachesAtHeight(goal,door.interior.spawn.y) &&
+        walking.followPath([[pose.x,pose.z],goal],{onExit}))return door
+    }
+    return null
+  }
   async function exitBlockB(portal){
     if(worldTransition.transitioning || activeWorld==='campus')return
+    const resume=walking.onAutoExit
     walking.resetInput()
     walkAudio.silence()
     await worldTransition.run({
@@ -373,6 +391,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         renderer.shadowMap.needsUpdate=true
         dirty=true
         onWorldChange({world:'campus',portalId:portal.id,zone:null})
+        resume?.()
       },
     })
   }
@@ -1083,7 +1102,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
-    walking,jumpWalk,startWalkReplay,stopWalkReplay,
+    walking,walkToExit,jumpWalk,startWalkReplay,stopWalkReplay,
     get activeWorld(){return activeWorld},
     /** The walker's pose and camera with the world it is in, for saving or sharing a viewpoint. */
     get walkView(){

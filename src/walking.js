@@ -391,22 +391,24 @@ export function createWalkingView({
     get interior() { return interior },
     get paused() { return paused },
     get autoTarget() { return auto?.target },
+    get onAutoExit() { return auto?.onExit },
     get autoWalking() { return !!auto },
     stopAutoWalk() { cancelAuto() },
     get seated() { return bench?.phase === 'seated' || bench?.phase === 'sitting' },
     /**
      * Walks along `points` ([x, z] pairs) on the walker's behalf. `stopShort` ends
      * the walk that far from the last point; `onArrive` runs on arrival. Any
-     * movement input cancels it.
+     * movement input cancels it, including an optional continuation through
+     * an interior exit.
      */
-    followPath(points, { stopShort = .35, onArrive } = {}) {
+    followPath(points, { stopShort = .35, onArrive, onExit } = {}) {
       if (!position || paused || points.length < 2) return false
       standUp()
       const [ex, ez] = points.at(-1)
       const end = space.spawn([ex, ez], 0)
       auto = {
         follower: createPathFollower(points, { stopShort }), target: { x: ex, y: end?.y ?? position.y, z: ez },
-        follow: !gyro.enabled, stalled: 0, best: -Infinity, onArrive,
+        follow: !gyro.enabled, stalled: 0, best: -Infinity, onArrive, onExit,
       }
       invalidate()
       return true

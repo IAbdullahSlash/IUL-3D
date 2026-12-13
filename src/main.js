@@ -713,12 +713,11 @@ function startWalking(options, label = 'Gate 1') {
   if (!state.walking) returnFocus = document.activeElement
   state.walking = true
   clearWalkGuidance(false)
-  refreshWalkHud(scene.walking.pose, performance.now(), true)
   if (walkRoutePicker.open) walkRoutePicker.close()
   $('#app').classList.add('walking')
   landmarks.reset()
   setWalkDestination(label.startsWith('To ') ? label : '')
-  updateWalkPlace(scene.walking.pose, performance.now())
+  refreshWalkHud(scene.walking.pose, performance.now(), true)
   $('#walk-hud').hidden = false
   toggleLayers(false)
   $('#viewport').setAttribute('aria-label', 'Walk mode. Use W, A, S, D to move and arrow keys to move or turn.')
@@ -908,6 +907,7 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   }
   if (!state.walking || !pose || (!force && !zoneChanged && time - lastWalkUpdate < 125)) return
   lastWalkUpdate = time
+  updateWalkPlace(pose, time)
   if (inBlockB) {
     drawBlockBInteriorMinimap($('#walk-minimap'), pose, minimapExpanded)
     const originText = activeZoneLabel ? `Block B · ${activeZoneLabel}` : 'Academic Block B'
@@ -920,13 +920,12 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
       walkNav.wasIndoors = true
       if (walkNav.arrow) { walkNav.arrow = null; scene.setWalkTurn(null) }
       // A route planned from in here names the door to leave by.
-      const door = walkNav.route.portal
+      const door = walkNav.exit ?? walkNav.route.portal
       $('#walk-instruction').textContent = door ? `Leave Block B by the ${door.label.toLowerCase()}` : 'Directions paused indoors'
       $('#walk-remaining').textContent = `${door ? 'Directions continue' : 'They resume'} outside · To ${byId(walkNav.to).shortName}`
     }
     return
   }
-  updateWalkPlace(pose, time)
   drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded, walkNav?.session.progress ?? 0)
   if (!walkNav) return
   $('#walk-guidance-panel').hidden = false
@@ -943,6 +942,7 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   // Back outside after an interior: plan again from the door the walker came out of.
   if (nav.wasIndoors) {
     nav.wasIndoors = false
+    nav.exit = null
     const fresh = currentPositionRoute(nav.to, pose, nav.stairsFree)
     if (fresh) {
       nav.session.replace(fresh)
@@ -1083,7 +1083,15 @@ function endWalkPreview(go) {
   scene.endPreview(() => {
     $('#walk-hud').inert = false
     $('#viewport').focus({ preventScroll: true })
-    if (!go) return
+    if (go) walkToFindResult(target)
+  })
+}
+function walkToFindResult(target) {
+  if (target.kind === 'place' && !routeFromHere(target.id)) return
+  const nav = walkNav
+  // After the door transition the route is replanned from the actual exit.
+  // Never feed campus coordinates to the indoor path follower.
+  function startOutside() {
     if (target.kind === 'npc') {
       // Read the walker's position at each check: chasing an NPC replans as both move.
       // The stairs-free choice is fixed for this chase, as its route options are.
@@ -1095,11 +1103,23 @@ function endWalkPreview(go) {
       }
       if (!scene.walkToNpc(target.id, canReach, () => openWalkTalk(target.id), stairsFreeOptions(stairsFree))) showWalkMessage(`No ${stairsFree ? 'stairs-free ' : ''}walking route to ${target.name} from here.`)
       else showWalkMessage(`Walking to ${target.name}. Move to take over.`)
-    } else if (routeFromHere(target.id)) {
-      if (scene.walking.followPath(walkNav.route.points)) walkNav.autoWalk = true
+    } else if (nav === walkNav && !nav.arrived && !nav.route.portal && scene.walking.followPath(nav.route.points)) {
+      nav.autoWalk = true
       showWalkMessage(`Walking to ${byId(target.id).shortName}. Move to take over.`)
     }
-  })
+  }
+  if (scene.activeWorld !== 'block-b') return startOutside()
+  const door = scene.walkToExit(startOutside)
+  if (door) {
+    if (target.kind === 'place') {
+      nav.exit = door
+      nav.autoWalk = true
+      refreshWalkHud(scene.walking.pose, performance.now(), true)
+    }
+    showWalkMessage(`Leaving by the ${door.label.toLowerCase()}. Move to take over.`)
+  } else if (target.kind === 'npc') {
+    showWalkMessage(`Leave Block B to walk to ${target.name}.`)
+  }
 }
 function farewell(walking) {
   const button = document.createElement('button')
@@ -1605,6 +1625,7 @@ document.addEventListener('click', (ev) => {
     case 'clear-walk-guidance': {
       // Ending directions keeps a route planned on the Directions page; say so.
       const planned = !!state.route
+      if (walkNav?.autoWalk) scene.walking.stopAutoWalk()
       clearWalkGuidance(false)
       showWalkMessage(planned ? 'Directions ended. Your planned route stays on the Directions page.' : 'Directions ended.')
       $('#viewport').focus({ preventScroll: true })
@@ -1942,12 +1963,11 @@ const opts = {
     if (!state.walking) return
     if (world === 'block-b') {
       stopWalkRecording(null)
-      $('#walk-origin').textContent = zone ? `Block B · ${zone}` : 'Academic Block B'
-      $('#walk-guidance-panel').hidden = true
       scene.setWalkTurn(null)
       $('#announcer').textContent = 'Entered Academic Block B'
     } else {
-      $('#walk-origin').textContent = walkNav ? `To ${byId(walkNav.to).shortName}` : 'Academic Block B'
+      landmarks.reset()
+      setWalkDestination(walkNav ? `To ${byId(walkNav.to).shortName}` : '')
       $('#walk-guidance-panel').hidden = !walkNav
       $('#announcer').textContent = 'Exited Academic Block B to campus'
     }
