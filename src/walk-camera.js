@@ -71,7 +71,7 @@ export function createWalkCameraRig() {
      * Places `camera` and returns how far its boom reaches (metres). `steady`
      * (comfort view or reduced motion) removes the follow lag.
      */
-    update(camera, { eye, heading, pitch, reach, interior, jog = 0, steady = false, clear, lift: boomLift }, dt) {
+    update(camera, { eye, heading, pitch, reach, interior, jog = 0, steady = false, shoulderSide = 1, clear, lift: boomLift }, dt) {
       if (!placed) this.resetToPose(eye)
       // The pivot lags the walker horizontally; height is eased by the caller.
       const stiffness = arrival ? arrivalStiffness(arrival.elapsed) : cameraTuning.follow
@@ -96,15 +96,15 @@ export function createWalkCameraRig() {
       // Indoor and outdoor booms blend over about 0.3 s; walls still shorten it at once below.
       const target = interior ? Math.min(reach, cameraTuning.indoorReach) : reach + extraReach
       boomLength = boomLength === null || steady ? target : MathUtils.damp(boomLength, target, 10, dt)
-      shoulder = steady ? (interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder)
-        : MathUtils.damp(shoulder, interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder, 10, dt)
+      const shoulderTarget = shoulderSide * (interior ? cameraTuning.indoorShoulder : cameraTuning.shoulder)
+      shoulder = steady ? shoulderTarget : MathUtils.damp(shoulder, shoulderTarget, 10, dt)
       computeFollowPose(boom, { heading, pitch, reach: boomLength, shoulder, lift: boomLift ?? cameraTuning.lift })
       goal.copy(pivot).add(boom).add(lift)
       const safe = resolveCameraClearance(clear, eye, goal)
       // Shorten at once on contact; lengthen again smoothly.
       fraction = Math.min(safe, MathUtils.damp(fraction, safe, cameraTuning.restore, dt))
       camera.position.lerpVectors(eye, goal, fraction)
-      return { distance: eye.distanceTo(goal) * fraction, settling: (safe - fraction) * eye.distanceTo(goal) > .01 || !!arrival || pivot.distanceToSquared(eye) > 1e-4 }
+      return { distance: eye.distanceTo(goal) * fraction, settling: Math.abs(shoulderTarget - shoulder) > .005 || (safe - fraction) * eye.distanceTo(goal) > .01 || !!arrival || pivot.distanceToSquared(eye) > 1e-4 }
     },
   }
 }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { sensorAngles } from '../src/walk-gyro.js'
 import { angleDelta } from '../src/walk-motion.js'
 import { createWalkQuality, initialWalkQuality } from '../src/walk-quality.js'
-import { isDoubleTap, joystickAxes } from '../src/walk-touch.js'
+import { bindWalkTouch, holdTime, isDoubleTap, joystickAxes } from '../src/walk-touch.js'
 
 test('a touch double-tap must stay close in both time and screen distance', () => {
   const first = { time: 20, clientX: 130, clientY: 160 }
@@ -44,4 +44,35 @@ test('quality starts from device hints and lowers only after sustained slow fram
   assert.equal(dropped, true)
   assert.equal(quality.level, 1)
   assert.ok(t - 20000 > 6000, 'needs two windows of about three seconds')
+})
+
+test('a second thumb can orbit while the joystick keeps moving and cancel restores steering', async () => {
+  const canvas = new EventTarget(), controller = new AbortController()
+  canvas.setPointerCapture = () => {}
+  canvas.hasPointerCapture = () => false
+  const send = (type, pointerId, clientX, clientY) => canvas.dispatchEvent(Object.assign(new Event(type), {
+    pointerId, pointerType: 'touch', button: 0, clientX, clientY,
+  }))
+  const changes = [], movements = [], rotations = []
+  const joystick = {
+    parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    style: { setProperty() {} }, clientWidth: 100,
+  }
+  bindWalkTouch({
+    canvas, host: { focus() {} }, joystick, signal: controller.signal, paused: () => false,
+    onFreeLook: active => changes.push(active), onMove: (x, y) => movements.push([x, y]),
+    onLook: (dx, dy) => rotations.push([dx, dy]), onTap: assert.fail, onDoubleTap: assert.fail,
+  })
+  send('pointerdown', 1, 80, 80)
+  await new Promise(resolve => setTimeout(resolve, holdTime + 10))
+  send('pointermove', 1, 80, 40)
+  send('pointerdown', 2, 250, 80)
+  send('pointermove', 2, 270, 87)
+  send('pointercancel', 2, 270, 87)
+  assert.deepEqual(changes, [true, false])
+  assert.deepEqual(movements.at(-1), [0, 1])
+  assert.deepEqual(rotations, [[20, 7]])
+  controller.abort()
+  assert.ok(joystick.hidden)
+  assert.deepEqual(movements.at(-1), [0, 0])
 })

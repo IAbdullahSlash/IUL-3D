@@ -320,7 +320,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       if(obj && obj.parent!==targetScene)targetScene.add(obj)
     }
   }
+  let lastMotion
   const walking=createWalkingView({
+    onMotion:import.meta.env.DEV ? sample=>{lastMotion=sample} : undefined,
     canvas:renderer.domElement,host,joystick,invalidate:markDirty,onChange:onWalkChange,onInspect:inspectWalkSign,onUnlock:onWalkUnlock,onWalkTarget:walkTowardTap,onAutoStatus,onGyroStatus,
     createSpace:()=>walkSpaceFromScene(siteOutline,kit.meshes,grounds.footprints,byId.get('block-b')),
     createAvatar:()=>walkAvatar=createWalkAvatar(world),reducedMotion,
@@ -1098,7 +1100,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const showMap=()=>{if(!ready){ready=true;dirty=true}}
   renderer.compileAsync(world,camera).then(showMap,showMap)
   // Development-only camera handle for comparing the model with reference photos.
-  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,activeWorld:()=>activeWorld,seats,metrics:()=>frameMetrics.summary(),metricsReset:()=>frameMetrics.reset(),cullState:()=>({cullX,cullZ,cullingOn,owner:session.state}),renderInfo:()=>({...renderer.info.memory}),quality:()=>({mode:qualityMode,...graphics()}),
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,activeWorld:()=>activeWorld,seats,
+    motion(){
+      const pose=walking.pose
+      if(!pose)return null
+      const action=conversationId?'talk':walking.seated?'sit':walking.paused?'pause':lastMotion?.action
+      return {...lastMotion,action,world:activeWorld,floor:activeWorld==='block-b'?blockBInterior.zoneLabel(pose):'Campus',height:pose.y}
+    },
+    metrics:()=>frameMetrics.summary(),metricsReset:()=>frameMetrics.reset(),cullState:()=>({cullX,cullZ,cullingOn,owner:session.state}),renderInfo:()=>({...renderer.info.memory}),quality:()=>({mode:qualityMode,...graphics()}),
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,

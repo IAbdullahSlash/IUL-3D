@@ -18,14 +18,14 @@ const eyeHeight = 1.58
 const walkerRadius = footRadius
 const riderRadius = .41
 // Velocity response (s⁻¹): softer than an instant start, a little quicker to stop.
-export const moveResponse = { accelerate: 14, release: 22 }
+export const moveResponse = { accelerate: 15, turn: 21, reverse: 27, release: 24 }
 const moveKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight',
 ])
 
 export function createWalkingView({
-  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, onWalkTarget, onAutoStatus, onGyroStatus, invalidate, reducedMotion,
+  canvas, host, joystick, createSpace, createAvatar, onChange, onInspect, onUnlock, onWalkTarget, onAutoStatus, onGyroStatus, onMotion, invalidate, reducedMotion,
 }) {
   const camera = new PerspectiveCamera(59, 1, 0.075, 690)
   const eye = new Vector3(), probe = new Vector3()
@@ -41,6 +41,17 @@ export function createWalkingView({
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
   let invert = false, comfort = false, visualHeight = 0
   let gyroX = 0, gyroY = 0
+  let orbit = null, shoulderSide = 1, precisionKey = 'KeyC', touchOrbit = true, assistDoors = true
+  // Free look separates view rotation from the direction of travel, including
+  // while the camera is easing back. Normal look takes over immediately.
+  function freeLook(held) {
+    if (held) {
+      orbit ??= { heading, pitch }
+      orbit.held = true
+      rig.skipArrival()
+    } else if (orbit) orbit.held = false
+    invalidate()
+  }
   let motionX = 0, motionZ = 0, jogTime = 0
   let paused = false, cycling = false, interior = null, worldInterior = null
   let side = 0, forward = 0, running = false, jump = false, cameraSettling = false
@@ -55,7 +66,10 @@ export function createWalkingView({
   function look(dx, dy, scale) {
     rig.skipArrival()
     // Looking around stops an auto-walk from steering the view.
-    if (auto) auto.follow = false
+    if (!orbit?.held) {
+      orbit = null
+      if (auto) auto.follow = false
+    }
     const gain = scale * sensitivity
     heading += dx * gain
     pitch = MathUtils.clamp(pitch - dy * gain * (invert ? -1 : 1), -lookLimit, interior ? 1.48 : lookLimit)
@@ -90,6 +104,7 @@ export function createWalkingView({
 
   function resetDrag() {
     const id = drag?.id
+    if (drag?.orbiting) freeLook(false)
     drag = null
     if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
   }
@@ -99,6 +114,7 @@ export function createWalkingView({
     resetDrag()
     jump = false
     resetTouch?.()
+    orbit = null
     side = forward = gyroX = gyroY = 0
     gyro.reset()
     cancelAuto()
@@ -136,7 +152,11 @@ export function createWalkingView({
         keys.add(e.code)
         standUp()
       }
-      else if (e.code === 'Space') {
+      else if (e.code === precisionKey) {
+        keys.add(e.code)
+      } else if (e.code === 'KeyQ') {
+        if (!e.repeat && !firstPerson()) shoulderSide *= -1
+      } else if (e.code === 'Space') {
         if (!e.repeat) { cancelAuto(); jump = true }
       } else if (e.code === 'KeyE') {
         if (!e.repeat) onInspect?.()
@@ -154,11 +174,16 @@ export function createWalkingView({
     on(document, 'visibilitychange', resetInput)
 
     on(canvas, 'pointerdown', (e) => {
-      if (paused || e.pointerType === 'touch' || e.button !== 0 || drag) return
+      if (paused || e.pointerType === 'touch' || (e.button !== 0 && e.button !== 2) || drag) return
       host.focus({ preventScroll: true })
-      if (locked()) return
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0 }
-      canvas.setPointerCapture(e.pointerId)
+      const orbiting = e.button === 2
+      if (locked() && !orbiting) return
+      if (orbiting) freeLook(true)
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0, orbiting }
+      if (!locked()) canvas.setPointerCapture(e.pointerId)
+    })
+    on(canvas, 'contextmenu', (e) => {
+      if (!paused && e.pointerType !== 'touch') e.preventDefault()
     })
     on(canvas, 'pointermove', (e) => {
       if (drag?.id !== e.pointerId || locked()) return
@@ -170,6 +195,7 @@ export function createWalkingView({
     })
     on(canvas, 'pointerup', (e) => {
       if (drag?.id !== e.pointerId) return
+      if (drag.orbiting) { freeLook(false); drag = null; return }
       const click = drag.distance < 5
       drag = null
       if (!click || onInspect?.(e) || e.pointerType !== 'mouse') return
@@ -183,7 +209,7 @@ export function createWalkingView({
       if (drag?.id === e.pointerId) resetDrag()
     })
     on(canvas, 'lostpointercapture', (e) => {
-      if (drag?.id === e.pointerId) drag = null
+      if (drag?.id === e.pointerId) resetDrag()
     })
     on(document, 'mousemove', (e) => {
       if (locked()) look(e.movementX, e.movementY, 0.0025)
@@ -197,10 +223,8 @@ export function createWalkingView({
 
     if (joystick) resetTouch = bindWalkTouch({
       canvas, host, joystick, signal: input.signal, paused: () => paused,
-      onLook(dx, dy) {
-        if (auto) auto.follow = false
-        look(dx, dy, .006)
-      },
+      onFreeLook(held) { if (touchOrbit) freeLook(held) },
+      onLook(dx, dy) { look(dx, dy, .006) },
       onMove(x, z) {
         cancelAuto()
         if (x || z) standUp()
@@ -271,7 +295,7 @@ export function createWalkingView({
       arrivalPending = false
       const { distance, settling } = rig.update(camera, {
         eye, heading, pitch, reach: bench ? Math.min(zoom, 2.4) : faceTarget ? Math.min(zoom, 3.2) : zoom, interior, steady,
-        lift: bench ? .8 : undefined,
+        lift: bench ? .8 : undefined, shoulderSide,
         jog: riding ? 1 : jogTime / 1.25,
         clear: (x, y, z, radius, height) => space.clear(x, y, z, radius, height),
       }, dt)
@@ -522,7 +546,10 @@ export function createWalkingView({
       invalidate()
       return true
     },
-    configure({ lookSpeed, distance, walkPace, invertLook, comfortView }) {
+    configure({ lookSpeed, distance, walkPace, invertLook, comfortView, precision = 'KeyC', freeLookTouch = true, doorwayAssist = true }) {
+      precisionKey = precision
+      touchOrbit = freeLookTouch
+      assistDoors = doorwayAssist
       sensitivity = lookSpeed
       invert = invertLook
       comfort = comfortView
@@ -533,7 +560,7 @@ export function createWalkingView({
       if (position && !firstPerson()) setZoom(distance)
     },
     get moving() {
-      return !!auto || !!bench || !!faceTarget || Math.abs(gyroX) + Math.abs(gyroY) > .001 || keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
+      return !!auto || !!orbit || !!bench || !!faceTarget || Math.abs(gyroX) + Math.abs(gyroY) > .001 || keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
     },
     resize(width, height) {
       camera.aspect = width / height
@@ -591,6 +618,16 @@ export function createWalkingView({
         gyroX -= dx
         gyroY -= dy
       }
+      if (orbit && !orbit.held) {
+        const k = comfort || reducedMotion.matches ? 1 : 1 - Math.exp(-10 * dt)
+        heading += angleDelta(orbit.heading, heading) * k
+        pitch += (orbit.pitch - pitch) * k
+        if (Math.abs(angleDelta(orbit.heading, heading)) + Math.abs(orbit.pitch - pitch) < .001) {
+          heading = orbit.heading
+          pitch = orbit.pitch
+          orbit = null
+        }
+      }
       if (faceTarget) {
         const k = 1 - Math.exp(-6 * dt)
         heading += angleDelta(Math.atan2(faceTarget.x - position.x, position.z - faceTarget.z), heading) * k
@@ -635,14 +672,32 @@ export function createWalkingView({
       if (keys.has('KeyS') || keys.has('ArrowDown')) f--
       if (keys.has('KeyD')) s++
       if (keys.has('KeyA')) s--
-      if (keys.has('ArrowLeft')) heading -= dt * 1.7
-      if (keys.has('ArrowRight')) heading += dt * 1.7
-      const sprint = running || keys.has('ShiftLeft') || keys.has('ShiftRight')
+      const turn = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
+      heading += turn * dt * 1.7
+      if (orbit) orbit.heading += turn * dt * 1.7
       const riding = cycling && !interior
+      const precise = keys.has(precisionKey) && !riding && !auto
+      const sprint = !precise && (running || keys.has('ShiftLeft') || keys.has('ShiftRight'))
       jogTime = sprint && (f || s) && !riding ? Math.min(1.25, jogTime + dt) : 0
-      const speed = walkingSpeed(pace, jogTime, riding)
+      const speed = precise ? 1.1 : walkingSpeed(pace, jogTime, riding)
       const distance = speed * dt
-      let [vx, vz] = walkDelta(heading, f, s, speed)
+      const bearing = orbit?.heading ?? heading
+      let [vx, vz] = walkDelta(bearing, f, s, speed)
+      // Bias only straight, intentional walking. Countersteer, a hop, or a
+      // precision input immediately hands control back to the player.
+      let offset = 0
+      if (assistDoors && f > 0 && Math.abs(s) < .08 && !turn && !auto && !precise &&
+          !jump && position.grounded && !riding) {
+        const fx = Math.sin(bearing), fz = -Math.cos(bearing)
+        offset = space.doorwayOffset(position, fx, fz)
+        if (offset) {
+          const limit = .55 * Math.hypot(vx, vz)
+          const bias = MathUtils.clamp(offset * 10, -limit, limit)
+          const scale = Math.sqrt(1 - (bias / Math.hypot(vx, vz)) ** 2)
+          vx = vx * scale - fz * bias
+          vz = vz * scale + fx * bias
+        }
+      }
       if (auto) {
         const steer = auto.follower.step(position)
         // Progress is measured along the route, so a detour that briefly leads
@@ -668,18 +723,33 @@ export function createWalkingView({
           const guidanceSpeed = 2.75 * pace * steer.speed
           vx = guidanceSpeed * dx / gap
           vz = guidanceSpeed * dz / gap
-          if (auto.follow) heading += angleDelta(Math.atan2(dx, -dz), heading) * (1 - Math.exp(-7 * dt))
+          if (auto.follow) {
+            const delta = angleDelta(Math.atan2(dx, -dz), bearing) * (1 - Math.exp(-7 * dt))
+            if (orbit) orbit.heading += delta
+            else heading += delta
+          }
         }
       }
       const { x, z } = position
       const count = Math.max(1, Math.ceil(dt / 0.025))
+      let blocker = null
+      const contact = onMotion ? hit => {
+        blocker = hit.radius !== undefined ? (hit.dx || hit.dz ? 'bike' : 'person')
+          : hit.nx !== undefined ? 'boundary' : 'geometry'
+        onContact?.(hit)
+      } : onContact
+      const targetSpeed = Math.hypot(vx, vz)
+      const alignment = (motionX * vx + motionZ * vz) / (Math.hypot(motionX, motionZ) * targetSpeed || 1)
+      const response = !targetSpeed ? moveResponse.release
+        : alignment < -.5 ? moveResponse.reverse
+        : alignment < .65 && Math.hypot(motionX, motionZ) > .2 ? moveResponse.turn
+        : moveResponse.accelerate
       for (let i = 0; i < count; i++) {
         const step = dt / count
         // Release quickly near corners and smoothly pick up speed when steering.
-        const response = f || s || auto ? moveResponse.accelerate : moveResponse.release
         motionX = MathUtils.damp(motionX, vx, response, step)
         motionZ = MathUtils.damp(motionZ, vz, response, step)
-        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, onContact, riding ? riderRadius : walkerRadius)
+        space.advance(position, motionX * step, motionZ * step, step, jump && !riding && i === 0, obstacles, contact, riding ? riderRadius : walkerRadius)
       }
       jump = false
       const travelled = Math.hypot(position.x - x, position.z - z)
@@ -687,11 +757,16 @@ export function createWalkingView({
       // Camera cuts, seat transitions and world changes are never strides.
       stride.speed = dt > 0 && position.grounded ? travelled / dt : 0
       stride.sprinting = sprint && !riding
+      onMotion?.({
+        dt, requested: targetSpeed * dt, travelled, blocker, offset, bearing, pace,
+        action: auto ? 'auto' : riding ? 'cycle' : !position.grounded ? 'air' :
+          !targetSpeed ? 'stop' : precise ? 'precision' : sprint ? 'jog' : 'walk',
+      })
       if (travelled > 0.001) {
         avatarHeading = MathUtils.damp(
           avatarHeading,
           avatarHeading + MathUtils.euclideanModulo(Math.atan2(position.x - x, position.z - z) - avatarHeading + Math.PI, Math.PI * 2) - Math.PI,
-          14, dt,
+          alignment < -.5 ? 24 : 16, dt,
         )
         stride.phase += travelled * (sprint ? 2.5 : 3.8)
       }

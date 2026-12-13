@@ -18,9 +18,9 @@ export function joystickAxes(dx, dy, radius = 34) {
 }
 
 /** A short hold moves, an immediate drag looks, and quick taps remain available for selection. */
-export function bindWalkTouch({ canvas, host, joystick, signal, paused, onLook, onMove, onTap, onDoubleTap }) {
+export function bindWalkTouch({ canvas, host, joystick, signal, paused, onLook, onFreeLook, onMove, onTap, onDoubleTap }) {
   const contacts = new Map()
-  let stickId, lookId, lastTap, tapTimer
+  let stickId, lookId, lastTap, tapTimer, orbiting = false
   const on = (type, listener) => canvas.addEventListener(type, listener, { signal })
   const cancelTap = () => {
     clearTimeout(tapTimer)
@@ -31,6 +31,10 @@ export function bindWalkTouch({ canvas, host, joystick, signal, paused, onLook, 
     if (!contacts.has(contact.id) || stickId !== undefined || paused()) return
     cancelTap()
     stickId = contact.id
+    if (lookId !== undefined) {
+      orbiting = true
+      onFreeLook?.(true)
+    }
     contact.kind = 'stick'
     const origin = joystick.parentElement.getBoundingClientRect()
     joystick.style.setProperty('--stick-left', `${contact.x - origin.left}px`)
@@ -52,6 +56,10 @@ export function bindWalkTouch({ canvas, host, joystick, signal, paused, onLook, 
       onMove(0, 0)
     }
     if (id === lookId) lookId = undefined
+    if (orbiting && (stickId === undefined || lookId === undefined)) {
+      orbiting = false
+      onFreeLook?.(false)
+    }
     return contact
   }
 
@@ -62,7 +70,13 @@ export function bindWalkTouch({ canvas, host, joystick, signal, paused, onLook, 
     if (contacts.size) {
       // The other thumb can look while the first one moves.
       contact.kind = lookId === undefined ? 'look' : 'ignored'
-      if (contact.kind === 'look') lookId = contact.id
+      if (contact.kind === 'look') {
+        lookId = contact.id
+        if (stickId !== undefined) {
+          orbiting = true
+          onFreeLook?.(true)
+        }
+      }
     } else {
       contact.timer = setTimeout(() => placeStick(contact), holdTime)
     }

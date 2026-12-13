@@ -176,6 +176,34 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     return { x, y, z }
   }
 
+  // A small steering correction for an off-centre, head-on approach. The
+  // centre line must already point through a gap between two tall jambs.
+  // Return a signed offset, never move the body or bypass the normal sweep.
+  function doorwayOffset({ x, y, z }, fx, fz) {
+    const px = x + .48 * fx, pz = z + .48 * fz
+    const jamb = (offset, radius) => obstructionAt(px - fz * offset, y + stepHeight,
+      pz + fx * offset, radius, bodyHeight - stepHeight)
+    const tall = hit => hit && hit.top > y + 1.5 && !hit.circular
+    if (!tall(jamb(0, footRadius)) || jamb(0, .025)) return 0
+    const side = tall(jamb(-footRadius, .04)) ? 1 : -1
+    // No help rounding an exposed corner or walking along an endless wall.
+    if (!tall(jamb(1.2 * side, 1))) return 0
+    for (const size of [.06, .12, .18]) {
+      const offset = size * side
+      if (jamb(offset, footRadius)) continue
+      // Check the full body beyond the threshold, including floor support.
+      let height = y, clearLane = true
+      for (let i = 1; i <= 10; i++) {
+        const dx = fx * i * .1 - fz * offset, dz = fz * i * .1 + fx * offset
+        const floor = supportAt(x + dx, z + dz, height)
+        if (!floor) { clearLane = false; break }
+        height = floor.y
+      }
+      if (clearLane) return offset
+    }
+    return 0
+  }
+
   function restore({ x, y, z }) {
     if (![x, y, z].every(Number.isFinite) || !clear(x, y, z)) return null
     return { x, y, z, grounded: Math.abs(floorAt(x, z, y + epsilon) - y) <= epsilon, velocity: 0 }
@@ -300,7 +328,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     return height
   }
-  return { spawn, restore, clear, advance, isStepFree, traverse, debugNearby, supportAt }
+  return { spawn, restore, clear, advance, isStepFree, traverse, debugNearby, supportAt, doorwayOffset }
 }
 
 const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])

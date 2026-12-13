@@ -54,6 +54,8 @@ The **Atmosphere** controls in **Walk settings** let you choose the time of day.
 | --- | --- | --- |
 | Move | **WASD** or the up and down arrows | Hold anywhere on the 3D view, then drag the floating joystick |
 | Look | Drag the view, click to capture the mouse, or use the left and right arrows | Drag right away, or turn on **Tilt to look** |
+| Precision walk | Hold **C** while moving. Walk settings can change it to **Z** | Use a short joystick drag |
+| Look around while walking straight | Hold the right mouse button and move the mouse. **Q** swaps shoulders | Drag with a second thumb while using the joystick. Release to face forward |
 | Jog or hop | Hold **Shift** while moving to build up to a jog, or press **Space** | **Jog** or **Hop** |
 | Cycle outdoors | **B**, or **Cycle mode** in the pause menu | **Cycle mode** in the pause menu |
 | Switch camera | **V**, scroll in or out, or select the camera button | Camera button |
@@ -62,9 +64,13 @@ The **Atmosphere** controls in **Walk settings** let you choose the time of day.
 | Pause | **Esc** or **Pause** | **Pause** |
 | Return to the map | **Exit Walk mode** in the pause menu, or **2** | **Exit Walk mode** in the pause menu |
 
+Walking straight toward an open doorway can help you line up with the gap by up to 18 cm. Steer sideways or hold the precision key to take full control. Walk settings can disable doorway assistance and independent touch look.
+
 On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. The scene automatically reduces graphics and crowd density if the device struggles to render Walk mode smoothly.
 
 Open **Pause → Viewpoints & replay** to copy a link to your exact position and view, save a named viewpoint to this browser, or record a walk and replay it as a short fly-through. Saved viewpoints also appear under **Saved**. The latest recording is kept in the current tab.
+
+Run `npm run measure:stride` to check both shipped rigs over 20 strides at three speeds. In development, `window.__atlasDebug.motion()` reports the last movement sample in metres, contact type, travel bearing, action, world and floor. No movement history is stored.
 
 In development, enable **Show collision boxes** in Walk settings or open the atlas with `?walkDebug=1`. Blue outlines show nearby geometry and red highlights the last collision, including overhead obstructions. The tests walk from Gate 1 to every destination and back, and traverse the modeled walk-in interiors and hostel porches in both directions using the scene's collision geometry.
 

@@ -189,7 +189,7 @@ $('#app').innerHTML = `<header class="topbar">
       </div>
       <p class="walk-touch-hint">Hold to move · Double-tap to walk</p>
       <div id="walk-talk-prompt" class="walk-talk-prompt" role="status" hidden><kbd>E</kbd><span></span></div>
-      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Inspect sign</div><div><kbd>F</kbd> Find</div><div><kbd>M</kbd> Map</div><div><kbd>Esc</kbd> Pause</div><span id="walk-look"></span></div>
+      <div class="walk-hint"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div><div><kbd>Shift</kbd> Jog</div><div><kbd>Space</kbd> Hop</div><div><kbd>E</kbd> Interact</div><div><kbd>F</kbd> Find</div><div><kbd>M</kbd> Map</div><div><kbd>Esc</kbd> Pause</div><span id="walk-look"></span></div>
     </div>
     <div class="walk-replay-bar walk-preview-bar" id="walk-preview-bar" role="region" aria-label="Place preview" hidden><span id="walk-preview-name"></span><button class="primary" data-action="walk-preview-go">${icon('footprints', 15)} Walk there</button><button data-action="walk-preview-back">Back</button></div>
     <div class="walk-replay-bar" id="walk-replay-bar" hidden><span>Replaying your walk</span><button data-action="cancel-walk-replay">End replay</button></div>
@@ -242,6 +242,10 @@ $('#app').innerHTML = `<header class="topbar">
     <label>Third-person camera distance <input id="walk-camera-distance" type="range" min="2.5" max="7.2" step="0.1" value="4.9"></label>
     <label class="walk-option"><input id="walk-invert-look" type="checkbox"> Invert vertical look</label>
     <label class="walk-option"><input id="walk-comfort" type="checkbox"> Comfort view <small>Narrower field of view and steady camera</small></label>
+    <label>Precision walk <select id="walk-precision"><option value="KeyC">Hold C</option><option value="KeyZ">Hold Z</option></select></label>
+    <label class="walk-option"><input id="walk-assist" type="checkbox" checked> Help line up with open doorways</label>
+    <label class="walk-option"><input id="walk-touch-orbit" type="checkbox" checked> Look around with a second thumb <small>Keep walking straight while you look. Release to face forward.</small></label>
+    <p class="walk-modal-note">Hold the right mouse button to look around while moving. Press Q to swap shoulders in third person.</p>
     <label>Movement speed <select id="walk-pace"><option value="0.75">Leisurely</option><option value="1" selected>Standard</option><option value="1.2">Brisk</option></select></label>
     <label>Graphics quality <select id="walk-quality" aria-describedby="walk-quality-status"><option value="auto" selected>Auto</option><option value="high">High</option><option value="standard">Standard</option><option value="low">Low</option><option value="battery">Battery saver</option></select></label>
     <p id="walk-quality-status" class="walk-modal-note" role="status"></p>
@@ -1256,6 +1260,9 @@ function updateWalkSettings() {
     lookSpeed: Number($('#walk-sensitivity').value),
     distance: Number($('#walk-camera-distance').value),
     walkPace: Number($('#walk-pace').value),
+    precision: $('#walk-precision').value,
+    doorwayAssist: $('#walk-assist').checked,
+    freeLookTouch: $('#walk-touch-orbit').checked,
     invertLook: $('#walk-invert-look').checked,
     comfortView: $('#walk-comfort').checked,
   })
@@ -1439,7 +1446,7 @@ function onWalkChange({ firstPerson, running, locked, cycling, interior }) {
     showWalkMessage('Walking indoors. Cycle mode resumes outdoors.')
   wasInterior = interior
   $('[data-action="walk-run"]').setAttribute('aria-pressed', String(running))
-  $('#walk-look').textContent = locked ? 'Mouse to look · Esc to pause' : 'Drag to look · Click to capture mouse'
+  $('#walk-look').textContent = locked ? 'Right mouse to look around' : 'Drag to turn · Right-drag to look around'
   $('.map-area').classList.toggle('walk-locked', locked)
 }
 function saveSelection() {
