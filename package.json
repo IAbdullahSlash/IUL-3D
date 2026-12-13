@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "export:preview": "node scripts/export-preview.mjs",
     "export:model": "node scripts/export-model.mjs",
+    "check:walk": "node scripts/check-walk.mjs",
     "measure:walk": "node scripts/measure-walk.mjs",
     "build:characters": "node scripts/build-characters.mjs",
     "test": "node --test"

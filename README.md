@@ -1,6 +1,6 @@
 # Integral University Campus Atlas
 
-An interactive 3D model of the Phase 1 campus in Lucknow. Walk the campus, search 28 mapped destinations and the departments and offices directory, or plan a route between campus entrances. The atlas runs from local assets and requires no map API key.
+An interactive 3D model of the Phase 1 campus in Lucknow. Walk the campus, search 30 mapped destinations and the departments and offices directory, or plan a route between campus entrances. The atlas runs from local assets and requires no map API key.
 
 ![Campus overview](docs/campus-overview.png)
 
@@ -27,11 +27,14 @@ The mapped academic and medical blocks each have **Façade** and **Roof** views.
 
 ```sh
 npm test          # Check routes, model details and walking collisions
-npm run build    # Generate dist/ for a static web host
-npm run preview  # Serve the production build locally
+npm run check:walk # Test shared links, exits, Find and walking controls in Chromium
+npm run build     # Generate dist/ for a static web host
+npm run preview   # Serve the production build locally
 ```
 
-After changing buildings, signs, students or vehicles, run `npm run export:model` to rebuild `public/models/integral-university-phase-1.glb`, then commit it. The script opens the atlas in a locally installed Edge or Chrome without a window and takes a minute or two. Set `CAMPUS_EXPORT_BROWSER` to another Chromium executable if neither is installed. `npm test` reports when the file is out of date.
+The browser checks and model exporter use a locally installed Edge or Chrome without opening a window. Set `CAMPUS_EXPORT_BROWSER` to another Chromium executable if neither is installed.
+
+After changing buildings, signs, students or vehicles, run `npm run export:model` to rebuild `public/models/integral-university-phase-1.glb`, then commit it. The export takes a minute or two. `npm test` reports when the file is out of date.
 
 To make a standalone preview, run `npm run export:preview`. It writes one file, `dist/campus-atlas-preview.html` (about 22 MB), with the campus model, the Walk mode characters and every other asset inside it, so it needs no server and no network. Copy that file anywhere and open it in Chrome, Edge or Firefox by double-clicking it or dragging it into a window. You can pass a different output path after `--`.
 

@@ -5,28 +5,13 @@
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { launchBrowser } from './browser.mjs'
 import { modelSourceHash } from './model-source-hash.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const outputPath = resolve(root, process.argv[2] || 'public/models/integral-university-phase-1.glb')
 const sourceHash = modelSourceHash()
-
-async function launchBrowser() {
-  const options = { headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }
-  if (process.env.CAMPUS_EXPORT_BROWSER)
-    return chromium.launch({ ...options, executablePath: process.env.CAMPUS_EXPORT_BROWSER })
-  const failures = []
-  for (const channel of ['msedge', 'chrome']) {
-    try {
-      return await chromium.launch({ ...options, channel })
-    } catch (error) {
-      failures.push(`${channel}: ${error.message.split('\n')[0]}`)
-    }
-  }
-  throw new Error(`No Edge or Chrome installation was found. Set CAMPUS_EXPORT_BROWSER to a Chromium executable.\n${failures.join('\n')}`)
-}
 
 const server = await createServer({ root, logLevel: 'warn', server: { port: 0, strictPort: false } })
 let browser
