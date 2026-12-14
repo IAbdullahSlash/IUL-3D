@@ -1840,6 +1840,35 @@ dialog::backdrop {
   text-align: left;
   justify-content: flex-start;
 }
+/* Leave the person in frame while choosing a reply. */
+#walk-talk-dialog {
+  overscroll-behavior: contain;
+}
+@media (min-width: 560px) and (orientation: landscape), (min-width: 900px) {
+  #walk-talk-dialog {
+    width: clamp(252px, 37vw, 410px);
+    margin-inline: auto max(12px, 2.5vw, env(safe-area-inset-right));
+  }
+  #walk-talk-dialog.speaker-right {
+    margin-inline: max(12px, 2.5vw, env(safe-area-inset-left)) auto;
+  }
+  #walk-talk-dialog::backdrop {
+    background: linear-gradient(90deg, #122a2459, #122a2414 50%, #122a2459);
+  }
+}
+@media (orientation: portrait) and (max-width: 899px) {
+  #walk-talk-dialog {
+    margin-block: auto max(12px, env(safe-area-inset-bottom));
+    max-height: 68dvh;
+  }
+  #walk-talk-dialog::backdrop {
+    background: linear-gradient(#122a241a, #122a2466);
+  }
+}
+@media (max-width: 820px) {
+  #walk-talk-dialog .modal-body { padding: 16px; }
+  #walk-talk-dialog .walk-talk-options { gap: 6px; }
+}
 #walk-talk-dialog .modal-head {
   gap: 12px;
   margin-bottom: 16px;

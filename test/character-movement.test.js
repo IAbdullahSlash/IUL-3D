@@ -10,7 +10,7 @@ const doorway = (half = .55) => [-1, 1].map(side => ({ ...wall, x: side * (wall.
 const event = (target, type, data) => target.dispatchEvent(Object.assign(new Event(type), data))
 
 // Use real inputs, camera, integration and collisions without a renderer.
-function walker(t, { point = [0, 5], boxes = [], obstacles = [], hz = 60 } = {}) {
+function walker(t, { point = [0, 5], boxes = [], obstacles = [], hz = 60, reduced = false } = {}) {
   globalThis.document = new EventTarget()
   globalThis.window = new EventTarget()
   const host = new EventTarget(), canvas = new EventTarget()
@@ -19,7 +19,7 @@ function walker(t, { point = [0, 5], boxes = [], obstacles = [], hz = 60 } = {})
   let sample
   const messages = []
   const view = createWalkingView({
-    host, canvas, reducedMotion: { matches: false },
+    host, canvas, reducedMotion: { matches: reduced },
     createSpace: () => createWalkSpace(bounds, boxes),
     createAvatar: () => ({ update() {}, dispose() {} }),
     onAutoStatus: text => messages.push(text), onMotion: report => { sample = report }, onChange() {}, invalidate() {},
@@ -57,6 +57,18 @@ for (const hz of [30, 60, 120]) {
     assert.ok(Math.hypot(view.pose.x - start.x, view.pose.z - start.z) <= .2)
   })
 }
+
+test('a still conversation can rest under reduced motion and moving wakes it up', t => {
+  const { view, step, down } = walker(t, { reduced: true })
+  view.faceToward({ x: 2, z: 1 })
+  step(60)
+  assert.equal(view.moving, false)
+  assert.equal(view.pose.heading, 0)
+  view.faceToward(null)
+  down('KeyW')
+  assert.ok(view.moving)
+  assert.ok(step(10).travelled > 0)
+})
 
 test('precision overrides jog and can be remapped', t => {
   const { view, down, up, step } = walker(t)

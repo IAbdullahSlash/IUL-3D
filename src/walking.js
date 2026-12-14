@@ -570,7 +570,10 @@ export function createWalkingView({
       if (position && !firstPerson()) setZoom(distance)
     },
     get moving() {
-      return !!auto || !!orbit || !!bench || !!faceTarget || Math.abs(gyroX) + Math.abs(gyroY) > .001 || keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
+      // With reduced motion a conversation holds the original orbit without
+      // turning. Invalidate on open and close, then let a still frame rest.
+      const turning = faceTarget ? !(comfort || reducedMotion.matches) : !!orbit
+      return !!auto || turning || !!bench || Math.abs(gyroX) + Math.abs(gyroY) > .001 || keys.size > 0 || !!(side || forward) || jump || Math.hypot(motionX, motionZ) > .015 || !position?.grounded || stride?.amount > 0.01 || cameraSettling || Math.abs(visualHeight - (position?.y ?? visualHeight)) > .002
     },
     resize(width, height) {
       camera.aspect = width / height

@@ -1377,7 +1377,9 @@ function openWalkTalk(id) {
   const npc = npcScripts.get(id)
   if (!state.walking || !npc || document.querySelector('dialog[open]')) return
   scene.walking.releaseInput()
-  scene.beginConversation(id)
+  const conversation = scene.beginConversation(id)
+  if (!conversation) return
+  walkTalkDialog.classList.toggle('speaker-right', conversation.speakerX > 0)
   walkTalkId = id
   $('#walk-talk-portrait').src = new URL(`./portraits/${npc.id}.png`, import.meta.url).href
   $('#walk-talk-name').textContent = npc.name

@@ -1227,9 +1227,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       const npc=npcSim?.beginConversation(id)
       if(!npc)return null
       conversationId=id
+      // Choose the free side once so the controls never move under a tap
+      // as the camera eases towards the speaker.
+      const speakerX=coords.set(npc.x,npc.y+1.4,npc.z).project(walking.camera).x
       walking.faceToward({x:npc.x,z:npc.z})
       setInteractable(null)
-      return npc
+      return {npc,speakerX}
     },
     endConversation(id){
       npcSim?.endConversation(id)
