@@ -872,6 +872,7 @@ function positionRouteMessage(code, to, pose) {
     case 'unsupported-world': return 'Campus directions are not available from here. Go outside, then choose a destination.'
     case 'stair-entrance': return routeFailure(true, to)
     case 'outside-service-area': return `You are ${Math.round(distanceToPaths([pose.x, pose.z]))} m from the nearest campus path. Head toward a path or road, then try again.`
+    case 'no-step-free-exit': return 'Both modeled Block B exits have steps. Try a room on this floor.'
     case 'no-step-free-path': return 'No stairs-free way from here. Step onto a level path or turn off stairs-free routing.'
     case 'no-reachable-connector': return 'Something blocks the way from here to the nearest path. Step into the open and try again.'
     case 'no-position': return 'Start walking to get directions from here.'
@@ -881,6 +882,12 @@ function positionRouteMessage(code, to, pose) {
 /** The router's answer for a route from `pose` to place `to`: a route or { ok: false, code }. */
 function positionRoute(to, pose, stairsFree = state.stairsFree) {
   if (!pose) return { ok: false, code: 'no-position' }
+  // The campus graph begins at the outdoor apron. Check the short descent
+  // from the interior portal too, even for directions without auto-walk.
+  if (stairsFree && scene.activeWorld === 'block-b' && !getBlockBPortals().some(({ exterior }) =>
+    scene.walking.campusSpace.isStepFree(exterior.triggerCenter, exterior.exitSpawn))) {
+    return { ok: false, code: 'no-step-free-exit' }
+  }
   const point = [pose.x, pose.z]
   const canReach = (target, from) => stairsFree
     ? scene.walking.isStepFree(from ?? point, target, !from)

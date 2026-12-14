@@ -4,6 +4,7 @@ import { chooseRoomEntrance, createBlockBRouter, walkRooms } from '../src/block-
 import { createBlockBInteriorSpace } from '../src/block-b-interior.js'
 import { getBlockBPortals } from '../src/block-b-interior-layout.js'
 import { blockBZoneLabel } from '../src/interior-world.js'
+import { decodeWalkView, encodeWalkView } from '../src/walk-viewpoints.js'
 import { createWalkingView } from '../src/walking.js'
 
 const space = createBlockBInteriorSpace()
@@ -38,6 +39,10 @@ for (const { id, interior } of doors) for (const room of walkRooms) {
     }
     travel(room.code)
     assert.ok(blockBZoneLabel(view.pose).includes(room.code), blockBZoneLabel(view.pose))
+    const saved = decodeWalkView(encodeWalkView({ ...view.snapshot, world: 'block-b' }))
+    assert.equal(saved.world, 'block-b')
+    assert.ok(view.startViewIn(saved, { space, interior: 'block-b-interior' }))
+    assert.ok(blockBZoneLabel(view.pose).includes(room.code))
     travel(id)
     const { x0, x1, z0, z1 } = interior.exitTrigger
     assert.ok(view.pose.x > x0 && view.pose.x < x1 && view.pose.z > z0 && view.pose.z < z1)

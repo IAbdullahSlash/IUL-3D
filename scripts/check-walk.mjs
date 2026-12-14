@@ -93,6 +93,22 @@ try {
   await tap('clear-walk-guidance')
   assert.deepEqual(errors, [])
   console.log('An outdoor room trip replaced campus directions and picked a front door.')
+
+  // Move to the apron, then let the actual controller cross the threshold
+  // and continue inside. Node tests walk the long legs without rendering.
+  const { exterior } = getBlockBPortals().find(door => door.id === 'east')
+  assert.ok(await page.evaluate(({ exitSpawn, exitHeading }) =>
+    window.__atlasDebug.walking.start(exitSpawn, exitHeading + Math.PI, .2), exterior))
+  await tap('open-walk-find')
+  await page.fill('#walk-find-query', 'B009')
+  await page.locator('#walk-find-results [data-kind="room"][data-id="B009"]').tap()
+  await waitForWorld('block-b')
+  await page.waitForFunction(() => window.__atlasDebug.walking.autoWalking &&
+    document.querySelector('#walk-instruction').textContent.includes('Walk to B009'))
+  await tap('clear-walk-guidance')
+  assert.equal(await page.evaluate(() => window.__atlasDebug.walking.autoWalking), false)
+  assert.deepEqual(errors, [])
+  console.log('The walker crossed the east entrance and continued automatically to B009.')
 } finally {
   await browser?.close()
   await server.close()
