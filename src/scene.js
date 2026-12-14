@@ -34,7 +34,7 @@ import {findApproachPoint,planWalkPath} from './walk-navigation.js'
 import {characterIds,characterPack,walkOutfits} from './character-pack.js'
 import {createAnimatedCharacter,loadCharacterPack,loadFigureLooks} from './walk-character.js'
 import {createCrowdCharacters} from './crowd-characters.js'
-import {selectVisibleCells} from './walk-world-budget.js'
+import {createWalkRenderer,selectVisibleCells} from './walk-world-budget.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -142,6 +142,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const kit=modelKit(world,markDirty)
   const grounds=assembleCampus(kit,world)
   kit.finish()
+  const renderCampusWalk=createWalkRenderer(renderer,world,kit.meshes)
   // Building signs draw dozens of canvas textures. They follow the first frame.
   let signage={boards:[],dispose(){}}
   const actors=createActors(world,{places,paths})
@@ -664,7 +665,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       const shadowPass=renderer.shadowMap.needsUpdate
       const submitStart=frameMetrics ? performance.now() : 0
       const activeScene=activeWorld==='block-b' && blockBInterior.scene ? blockBInterior.scene : world
-      renderer.render(activeScene,walking.camera)
+      if(activeScene===world)renderCampusWalk(walking.camera)
+      else renderer.render(activeScene,walking.camera)
       frameMetrics?.record({interval,update:submitStart-updateStart,submit:performance.now()-submitStart,
         calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,actors:actors.drawnCount,shadow:shadowPass})
       if(!shown)firstFrame()
@@ -1183,7 +1185,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const showMap=()=>{if(!ready){ready=true;dirty=true}}
   renderer.compileAsync(world,camera).then(showMap,showMap)
   // Development-only camera handle for comparing the model with reference photos.
-  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,activeWorld:()=>activeWorld,seats,
+  if(import.meta.env?.DEV)window.__atlasDebug={world,camera,walking,renderer,renderCampusWalk,activeWorld:()=>activeWorld,seats,
     motion(){
       const pose=walking.pose
       if(!pose)return null

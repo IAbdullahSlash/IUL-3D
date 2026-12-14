@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, Vector3 } from 'three'
-import { cellDistance, selectVisibleCells } from '../src/walk-world-budget.js'
+import { Box3, BoxGeometry, InstancedMesh, Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { cellDistance, createWalkRenderer, selectVisibleCells } from '../src/walk-world-budget.js'
 import { qualityProfile } from '../src/walk-quality.js'
 
 const cell = (minX, minZ, maxX, maxZ, userData = {}) => ({
@@ -44,4 +44,48 @@ test('draw range grows with the graphics tier', () => {
   const ranges = ['low', 'standard', 'high'].map((tier) => qualityProfile(tier, 0).drawRange)
   assert.ok(ranges[0] < ranges[1] && ranges[1] < ranges[2])
   assert.ok(ranges[0] >= 200, 'haze hides about 84% at 250 m by day; keep at least 200 m')
+})
+
+test('a turn reveals a sparse batch, including a long piece whose centre is outside the view', () => {
+  const scene = new Scene(), camera = new PerspectiveCamera(60, 1, .1, 120)
+  const mesh = new InstancedMesh(new BoxGeometry(), undefined, 2)
+  mesh.setMatrixAt(0, new Matrix4().makeTranslation(-50, 0, -5))
+  mesh.setMatrixAt(1, new Matrix4().makeScale(20, 1, 1).setPosition(50, 0, -5))
+  scene.add(mesh)
+  const views = []
+  const render = createWalkRenderer({ shadowMap: {}, render() { views.push(mesh.visible) } }, scene, [mesh])
+  render(camera)
+  camera.rotation.y = Math.PI / 2
+  render(camera)
+  camera.rotation.y = 0
+  camera.position.x = 39
+  render(camera)
+  camera.position.x = 0
+  render(camera)
+  assert.deepEqual(views, [false, true, true, false])
+  assert.equal(mesh.visible, true)
+})
+
+test('shadow refresh includes off-camera casters and a failed draw leaves layers and distance choices intact', () => {
+  const scene = new Scene(), camera = new PerspectiveCamera()
+  const [behind, disabled] = [true, false].map(visible => {
+    const mesh = new InstancedMesh(new BoxGeometry(), undefined, 1)
+    mesh.position.z = 15
+    mesh.visible = visible
+    scene.add(mesh)
+    return mesh
+  })
+  const shadowMap = { autoUpdate: false, needsUpdate: true }
+  const renderer = { shadowMap, render() {
+    assert.equal(behind.visible, shadowMap.needsUpdate || shadowMap.autoUpdate)
+    assert.equal(disabled.visible, false)
+    if (!behind.visible) throw new Error('draw failed')
+  } }
+  const render = createWalkRenderer(renderer, scene, [behind, disabled])
+  render(camera)
+  shadowMap.needsUpdate = false
+  assert.throws(() => render(camera), /draw failed/)
+  assert.ok(behind.visible && !disabled.visible)
+  shadowMap.autoUpdate = true
+  render(camera)
 })
