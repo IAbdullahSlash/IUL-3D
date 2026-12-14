@@ -28,7 +28,7 @@ const footprints = places.filter(place => place.kind !== 'spot').map(place => ({
   place, polygon: corners(place),
 }))
 
-export function drawBlockBInteriorMinimap(canvas, pose, expanded) {
+export function drawBlockBInteriorMinimap(canvas, pose, expanded, route) {
   const ctx = canvas.getContext('2d')
   if (!ctx || !pose) return
   const size = canvas.width, center = size / 2
@@ -97,6 +97,20 @@ export function drawBlockBInteriorMinimap(canvas, pose, expanded) {
     }
   }
 
+  if (route?.length > 1) {
+    ctx.beginPath()
+    for (const [index, point] of route.entries()) {
+      const [x, z] = xy(point)
+      if (index) ctx.lineTo(x, z)
+      else ctx.moveTo(x, z)
+    }
+    ctx.lineWidth = 12
+    ctx.strokeStyle = '#153e36'
+    ctx.stroke()
+    ctx.lineWidth = 6
+    ctx.strokeStyle = '#87fadd'
+    ctx.stroke()
+  }
   ctx.save()
   ctx.translate(center, center)
   ctx.rotate(pose.heading)

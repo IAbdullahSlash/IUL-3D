@@ -64,6 +64,7 @@ export function createPathFollower(points, { stopShort = .35 } = {}) {
     get done() { return done },
     get points() { return points },
     get nextCorner() { return points[index] },
+    get remainingPoints() { return points.slice(index) },
     /** Length of the route in metres. */
     get total() { return starts.at(-1) },
     /**
@@ -71,9 +72,9 @@ export function createPathFollower(points, { stopShort = .35 } = {}) {
      * the distance still to walk and the progress made along the route (metres).
      * Marks itself done within `stopShort` of the end.
      */
-    step(position) {
+    step(position, endHeight = position.y) {
       const remainingToEnd = Math.hypot(end[0] - position.x, end[1] - position.z)
-      if (done || remainingToEnd <= stopShort) {
+      if (done || (remainingToEnd <= stopShort && (endHeight == null || Math.abs(endHeight - position.y) <= .5))) {
         done = true
         return { x: position.x, z: position.z, speed: 0, remaining: 0, progress: starts.at(-1) }
       }

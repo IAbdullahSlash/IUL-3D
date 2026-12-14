@@ -12,6 +12,7 @@ import { createCampusScene } from './scene.js'
 import { createCampusPlan } from './plan.js'
 import { buildNavigation, createNavigationSession, itinerary } from './navigation-session.js'
 import { getBlockBPortals } from './block-b-interior-layout.js'
+import { walkRooms } from './block-b-navigation.js'
 import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
@@ -174,6 +175,7 @@ $('#app').innerHTML = `<header class="topbar">
               <button id="walk-next-stop" data-action="next-walk-stop" hidden>Next stop</button>
               <button data-action="clear-walk-guidance">End directions</button>
               <button id="walk-solo" data-action="walk-solo" hidden>Go solo</button>
+              <button id="walk-room-go" data-action="walk-room-go" hidden>Resume walk</button>
               <button id="walk-recover" data-action="walk-recover" title="Return to the last point on the route">Return to path</button>
             </div>
           </section>
@@ -293,7 +295,7 @@ $('#app').innerHTML = `<header class="topbar">
 <dialog id="walk-find-dialog" aria-labelledby="walk-find-title">
   <div class="modal-body">
     <div class="modal-head"><h2 id="walk-find-title">Find on campus</h2><button class="icon-btn" data-action="close-walk-find" aria-label="Close finder">${icon('x')}</button></div>
-    <label class="walk-find-search">${icon('search', 16)}<input id="walk-find-query" type="search" placeholder="Buildings, offices or people" aria-label="Search buildings, offices and people" autocomplete="off"></label>
+    <label class="walk-find-search">${icon('search', 16)}<input id="walk-find-query" type="search" placeholder="Buildings, rooms, offices or people" aria-label="Search buildings, rooms, offices and people" autocomplete="off"></label>
     <ul id="walk-find-results" class="walk-find-results" aria-label="Results"></ul>
     <p id="walk-find-status" class="walk-modal-note" role="status"></p>
   </div>
@@ -638,6 +640,7 @@ function onCameraChange(info = {}) {
   positionLabels()
 }
 let returnFocus, walkMessageTimer, walkNav, activeTour, walkLandmarkId
+let roomTrip = null
 let lastWalkUpdate = 0, minimapExpanded = false, walkJumping = false
 let wasInterior = null, activeZoneLabel = null
 function showWalkMessage(text) {
@@ -797,7 +800,16 @@ function startWalkingRoute(from, to) {
   }
   makeLabels()
 }
+function stopRoomWalk() {
+  if (!roomTrip) return
+  scene.walking.stopAutoWalk()
+  roomTrip = null
+  $('#walk-room-go').hidden = true
+  $('#walk-recover').hidden = false
+  scene.setRoute(null)
+}
 function clearWalkGuidance(restoreMap) {
+  stopRoomWalk()
   if (walkNav?.guideId && scene.escort?.id === walkNav.guideId) scene.sendHome(walkNav.guideId)
   walkNav = null
   activeTour = null
@@ -823,6 +835,7 @@ function routeSteps(route, to) {
   return itinerary(buildNavigation(route, { isJunction }), place.name, entrance?.id === 'main' ? null : entrance?.label)
 }
 function installWalkGuidance(route, to, safe = scene.walking.pose, stairsFree = state.stairsFree, guideId = null) {
+  stopRoomWalk()
   const session = createNavigationSession(route, { placeId: to, name: byId(to).shortName }, {
     isJunction,
     canArrive: (point, finish) => stairsFree ? scene.walking.isStepFree(point, finish, true) : scene.walking.canReach(finish),
@@ -934,10 +947,11 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   lastWalkUpdate = time
   updateWalkPlace(pose, time)
   if (inBlockB) {
-    drawBlockBInteriorMinimap($('#walk-minimap'), pose, minimapExpanded)
+    drawBlockBInteriorMinimap($('#walk-minimap'), pose, minimapExpanded, scene.walking.autoPath)
     const originText = activeZoneLabel ? `Block B · ${activeZoneLabel}` : 'Academic Block B'
     if ($('#walk-origin').textContent !== originText) $('#walk-origin').textContent = originText
     $('#walk-origin').hidden = false
+    if (roomTrip) return showRoomProgress(pose, true)
     // Campus directions pause indoors and pick up again outside.
     $('#walk-guidance-panel').hidden = !walkNav
     if (walkNav && !walkNav.arrived) {
@@ -950,6 +964,10 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
       $('#walk-remaining').textContent = `${door ? 'Directions continue' : 'They resume'} outside · To ${byId(walkNav.to).shortName}`
     }
     return
+  }
+  if (roomTrip) {
+    drawWalkMinimap($('#walk-minimap'), pose, scene.walking.autoPath, minimapExpanded)
+    return showRoomProgress(pose, false)
   }
   drawWalkMinimap($('#walk-minimap'), pose, walkNav?.route.points, minimapExpanded, walkNav?.session.progress ?? 0)
   if (!walkNav) return
@@ -1065,11 +1083,70 @@ function showWalkInteractable(target) {
 // Find on campus (F): buildings, their directory offices and the campus NPCs.
 // Choosing one previews it from the air; "Walk there" walks the route.
 let walkPreview = null
+function roomLevel(room) {
+  return room.floor ? 'Level 1' : 'Ground floor'
+}
+function showRoomProgress(pose, indoors) {
+  const { room, plan, arrived } = roomTrip
+  const active = scene.walking.autoWalking
+  let instruction = 'Walk paused'
+  if (arrived) instruction = `You’ve reached ${room.code}`
+  else if (active && !indoors && plan.door) instruction = `Enter Block B · ${plan.door.label}`
+  else if (active && Math.abs(pose.y - plan.endHeight) > .35) {
+    instruction = 'Take the courtyard stairs ' + (pose.y < plan.endHeight ? 'up' : 'down')
+  } else if (active) instruction = `Walk to ${room.code}`
+  $('#walk-guidance-panel').hidden = false
+  $('#walk-instruction').textContent = instruction
+  $('#walk-remaining').textContent = `${room.code} · ${roomLevel(room)} · ${room.detail ?? room.category}`
+  $('#walk-room-go').hidden = active || arrived
+}
+// A room trip has one live leg. Replan on the other side of the actual door,
+// or from the walker's new position after they take over.
+function walkToRoom(code, stairsFree = state.stairsFree) {
+  const room = walkRooms.find(r => r.code === code)
+  if (!room) return
+  const plan = scene.planRoom(code, stairsFree)
+  if (!plan) {
+    const message = stairsFree
+      ? scene.activeWorld === 'block-b' ? 'No stairs-free route here. Try a room on this floor.' : 'Both modeled Block B entrances have steps.'
+      : 'No clear route to this room. Move into the open and try again.'
+    if (walkFindDialog.open) $('#walk-find-status').textContent = message
+    else showWalkMessage(message)
+    return
+  }
+  walkFindDialog.close()
+  clearWalkGuidance(false)
+  const trip = roomTrip = { room, plan, stairsFree, arrived: false }
+  updateGuideButtons(null)
+  $('#walk-arrival-details').hidden = $('#walk-next-stop').hidden = $('#walk-recover').hidden = true
+  if (plan.door) {
+    setWalkDestination(`To ${code}`)
+    scene.setRoute(plan.points)
+  }
+  scene.walking.followPath(plan.points, {
+    endHeight: plan.endHeight,
+    onEnter: plan.door ? () => {
+      if (roomTrip === trip) walkToRoom(code, stairsFree)
+    } : undefined,
+    onArrive: () => {
+      if (roomTrip !== trip || scene.activeWorld !== 'block-b') return
+      trip.arrived = true
+      $('#announcer').textContent = `You’ve reached ${code}`
+    },
+  })
+  $('#viewport').focus({ preventScroll: true })
+  refreshWalkHud(scene.walking.pose, performance.now(), true)
+}
 function findEntries() {
   const entries = places.map((place) => ({
     kind: 'place', id: place.id, title: place.name, detail: place.category,
     terms: [place.name, place.shortName, ...(buildingProfiles[place.id]?.aliases ?? [])],
   }))
+  for (const room of walkRooms) entries.push({
+    kind: 'room', id: room.code, title: `Walk to ${room.code}`,
+    detail: `Block B · ${roomLevel(room)} · ${room.detail ?? room.category}`,
+    terms: [room.code, 'Block B ' + room.code, room.category, room.detail ?? ''],
+  })
   for (const place of places) for (const unit of buildingProfiles[place.id]?.units ?? []) entries.push({
     kind: 'place', id: place.id, title: unit.name, detail: place.shortName, terms: [unit.name, ...(unit.aliases ?? [])],
   })
@@ -1103,6 +1180,7 @@ function openWalkFind() {
   $('#walk-find-query').focus()
 }
 function previewWalkTarget(kind, id) {
+  if (kind === 'room') return walkToRoom(id)
   const npc = kind === 'npc' ? scene.npc(id) : null
   const place = kind === 'place' ? byId(id) : null
   const point = npc ? [npc.x, npc.z] : place?.entrance
@@ -1127,6 +1205,7 @@ function endWalkPreview(go) {
   })
 }
 function walkToFindResult(target) {
+  if (target.kind === 'npc' && roomTrip) clearWalkGuidance(false)
   if (target.kind === 'place' && !routeFromHere(target.id)) return
   const nav = walkNav
   // After the door transition the route is replanned from the actual exit.
@@ -1149,7 +1228,7 @@ function walkToFindResult(target) {
     }
   }
   if (scene.activeWorld !== 'block-b') return startOutside()
-  const door = scene.walkToExit(startOutside)
+  const door = scene.walkToExit(startOutside, { stairsFree: state.stairsFree, placeId: target.kind === 'place' ? target.id : undefined })
   if (door) {
     if (target.kind === 'place') {
       nav.exit = door
@@ -1157,6 +1236,9 @@ function walkToFindResult(target) {
       refreshWalkHud(scene.walking.pose, performance.now(), true)
     }
     showWalkMessage(`Leaving by the ${door.label.toLowerCase()}. Move to take over.`)
+  } else if (state.stairsFree) {
+    if (target.kind === 'place') clearWalkGuidance(false)
+    showWalkMessage('Both modeled Block B exits have steps.')
   } else if (target.kind === 'npc') {
     showWalkMessage(`Leave Block B to walk to ${target.name}.`)
   }
@@ -1674,6 +1756,9 @@ document.addEventListener('click', (ev) => {
       startWalkingRoute(from, to)
       break
     }
+    case 'walk-room-go':
+      if (roomTrip) walkToRoom(roomTrip.room.code, roomTrip.stairsFree)
+      break
     case 'clear-walk-guidance': {
       // Ending directions keeps a route planned on the Directions page; say so.
       const planned = !!state.route
@@ -2019,6 +2104,7 @@ const opts = {
       $('#announcer').textContent = 'Entered Academic Block B'
     } else {
       landmarks.reset()
+      if (roomTrip?.arrived) clearWalkGuidance(false)
       setWalkDestination(walkNav ? `To ${byId(walkNav.to).shortName}` : '')
       $('#walk-guidance-panel').hidden = !walkNav
       $('#announcer').textContent = 'Exited Academic Block B to campus'

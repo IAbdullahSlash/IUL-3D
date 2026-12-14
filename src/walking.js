@@ -417,6 +417,8 @@ export function createWalkingView({
     get paused() { return paused },
     get autoTarget() { return auto?.target },
     get onAutoExit() { return auto?.onExit },
+    get onAutoEnter() { return auto?.onEnter },
+    get autoPath() { return auto && [[position.x, position.z], ...auto.follower.remainingPoints] },
     get autoWalking() { return !!auto },
     stopAutoWalk() { cancelAuto() },
     get seated() { return bench?.phase === 'seated' || bench?.phase === 'sitting' },
@@ -426,14 +428,14 @@ export function createWalkingView({
      * movement input cancels it, including an optional continuation through
      * an interior exit.
      */
-    followPath(points, { stopShort = .35, onArrive, onExit } = {}) {
+    followPath(points, { stopShort = .35, onArrive, onExit, onEnter, endHeight } = {}) {
       if (!position || paused || points.length < 2) return false
       standUp()
       const [ex, ez] = points.at(-1)
       const end = space.supportAt(ex, ez, position.y) ?? space.spawn([ex, ez], 0)
       auto = {
-        follower: createPathFollower(points, { stopShort }), target: { x: ex, y: end?.y ?? position.y, z: ez },
-        follow: !gyro.enabled, stalled: 0, best: -Infinity, onArrive, onExit,
+        follower: createPathFollower(points, { stopShort }), target: { x: ex, y: endHeight ?? end?.y ?? position.y, z: ez },
+        follow: !gyro.enabled, stalled: 0, best: -Infinity, onArrive, onExit, onEnter,
       }
       invalidate()
       return true
@@ -707,7 +709,7 @@ export function createWalkingView({
         }
       }
       if (auto) {
-        const steer = auto.follower.step(position)
+        const steer = auto.follower.step(position, auto.target.y)
         // Progress is measured along the route, so a detour that briefly leads
         // away from the destination still counts. A short wait for a passer-by
         // is fine; 2.5 s without 5 cm of progress gives up.

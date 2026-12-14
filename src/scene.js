@@ -21,6 +21,7 @@ import {walkInteriorAt} from './walk-travel.js'
 import {createFrameMetrics,createWalkDebug} from './walk-debug.js'
 import {angleDelta} from './walk-motion.js'
 import {createBlockBInteriorWorld} from './interior-world.js'
+import {chooseRoomEntrance} from './block-b-navigation.js'
 import {createWorldTransition} from './world-transition.js'
 import {createWalkSession} from './walk-session.js'
 import {createContactShadows,nearestFigures} from './walk-shadows.js'
@@ -335,6 +336,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   })
   async function enterBlockB(portal){
     if(worldTransition.transitioning || activeWorld==='block-b')return
+    const resume=walking.onAutoEnter
     // The campus NPCs stand still while you are inside: a guide goes back to
     // their stop now; a companion waits and catches up when you come out.
     const escort=npcSim?.escort
@@ -358,22 +360,47 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         renderer.shadowMap.needsUpdate=true
         dirty=true
         onWorldChange({world:'block-b',portalId:portal.id,zone:blockBInterior.zoneLabel(walking.pose)})
+        resume?.()
       },
     })
   }
-  // Campus paths start outside. Only walk to a door the visitor can reach
-  // directly on this floor. Otherwise leave the indoor directions in place.
-  function walkToExit(onExit){
+  // Score both front doors including their indoor legs. Never send the
+  // campus follower a coordinate in the separate interior world.
+  function planRoom(code,stairsFree){
+    const pose=walking.pose
+    if(!pose)return null
+    if(activeWorld==='block-b')return blockBInterior.navigation.route(pose,code,stairsFree)
+    const canReach=(to,from)=>stairsFree ? walking.isStepFree(from??[pose.x,pose.z],to,!from) : walking.canReach(to,from)
+    const choice=chooseRoomEntrance(blockBInterior.navigation,code,door=>{
+      const {exitSpawn,triggerCenter}=door.exterior
+      if(!canReach(triggerCenter,exitSpawn))return null
+      const outside=planWalkPath([pose.x,pose.z],{point:exitSpawn},canReach,
+        {stairsFree,stepFreeEdge:(a,b)=>walking.stepFreeEdge(a,b)})
+      if(!outside)return null
+      return {...outside,points:[...outside.points,triggerCenter],
+        distance:outside.distance+Math.hypot(exitSpawn[0]-triggerCenter[0],exitSpawn[1]-triggerCenter[1])}
+    },stairsFree)
+    return choice ? {...choice.outside,door:choice.door} : null
+  }
+  function walkToExit(onExit,{stairsFree=false,placeId}={}){
     const pose=walking.pose
     if(!pose || activeWorld!=='block-b')return null
-    const distance=p=>Math.hypot(p.interior.spawn.x-pose.x,p.interior.spawn.z-pose.z)
-    for(const door of [...blockBInterior.portals].sort((a,b)=>distance(a)-distance(b))){
-      const box=door.interior.exitTrigger
-      const goal=[(box.x0+box.x1)/2,(box.z0+box.z1)/2]
-      if(walking.reachesAtHeight(goal,door.interior.spawn.y) &&
-        walking.followPath([[pose.x,pose.z],goal],{onExit}))return door
+    const campus=walking.campusSpace
+    let best=null
+    for(const door of blockBInterior.portals){
+      const {exitSpawn,triggerCenter}=door.exterior
+      if(stairsFree && !campus.isStepFree(triggerCenter,exitSpawn))continue
+      const leg=blockBInterior.navigation.route(pose,door.id,stairsFree)
+      if(!leg)continue
+      const outside=placeId && planWalkPath(exitSpawn,{placeId},
+        (to,from)=>campus.traverse(from??exitSpawn,to)!==null,
+        {stairsFree,stepFreeEdge:(a,b)=>walking.stepFreeEdge(a,b)})
+      if(placeId && !outside)continue
+      const cost=leg.distance+(outside?.distance??0)
+      if(!best || cost<best.cost)best={cost,door,leg}
     }
-    return null
+    if(!best)return null
+    return walking.followPath(best.leg.points,{endHeight:best.leg.endHeight,onExit}) ? best.door : null
   }
   async function exitBlockB(portal){
     if(worldTransition.transitioning || activeWorld==='campus')return
@@ -1144,7 +1171,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     pose(x,y,z,yaw,pitch,zoom){movement=null;pose(new THREE.Vector3(x,y,z),yaw,pitch,zoom);report()}}
   return {
     model:world,
-    walking,walkToExit,jumpWalk,startWalkReplay,stopWalkReplay,
+    walking,planRoom,walkToExit,jumpWalk,startWalkReplay,stopWalkReplay,
     get activeWorld(){return activeWorld},
     /** The walker's pose and camera with the world it is in, for saving or sharing a viewpoint. */
     get walkView(){

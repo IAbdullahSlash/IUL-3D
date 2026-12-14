@@ -10,6 +10,10 @@ import { examinationCell } from '../src/library-layout.js'
 import { modelParts } from '../src/model-kit.js'
 import { getRoute, places, placeById } from '../src/places.js'
 import { gymLayout } from '../src/service-buildings.js'
+import { getBlockBPortals } from '../src/block-b-interior-layout.js'
+import { createBlockBInteriorWorld } from '../src/interior-world.js'
+import { createWalkingView } from '../src/walking.js'
+import { planWalkPath } from '../src/walk-navigation.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
 
 const scene = new Scene()
@@ -21,6 +25,28 @@ const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) 
 }))
 const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
 grounds.dispose()
+
+test('the automatic walker reaches both Block B triggers from Gate 1 via real campus paths', t => {
+  globalThis.document = new EventTarget()
+  globalThis.window = new EventTarget()
+  const walker = createWalkingView({
+    host: new EventTarget(), canvas: new EventTarget(), reducedMotion: { matches: true },
+    createSpace: () => space, createAvatar: () => ({ update() {}, dispose() {} }),
+    onChange() {}, invalidate() {}, onAutoStatus: text => assert.fail(text),
+  })
+  t.after(() => { walker.dispose(); delete globalThis.window; delete globalThis.document })
+  const world = createBlockBInteriorWorld(), origin = placeById.get('gate').entrance
+  for (const { id, exterior: { exitSpawn, triggerCenter } } of getBlockBPortals()) {
+    const route = planWalkPath(origin, { point: exitSpawn }, (to, from) => space.traverse(from ?? origin, to) !== null)
+    assert.ok(route)
+    assert.equal(space.isStepFree(exitSpawn, triggerCenter), false)
+    assert.equal(space.isStepFree(triggerCenter, exitSpawn), false)
+    assert.ok(walker.startView({ ...space.spawn(origin, 1), heading: 0, pitch: 0, zoom: 4 }))
+    assert.ok(walker.followPath([...route.points, triggerCenter]))
+    for (let i = 0; i < 5000 && walker.autoWalking && !world.checkExteriorEntry(walker.pose); i++) walker.update(1 / 30, [])
+    assert.equal(world.checkExteriorEntry(walker.pose)?.id, id)
+  }
+})
 
 function follow(points, position = space.spawn(points[0], 0)) {
   assert.ok(position, `Cannot start walking at ${points[0].join(', ')}`)

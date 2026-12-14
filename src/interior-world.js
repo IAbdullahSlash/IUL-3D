@@ -11,6 +11,7 @@ import {
   getBlockBPortals,
 } from './block-b-interior-layout.js'
 import { buildBlockBInteriorScene } from './block-b-interior.js'
+import { createBlockBRouter } from './block-b-navigation.js'
 
 export function isPointInOrientedRect(x, z, [cx, cz], halfW, halfD, rotation) {
   const dx = x - cx
@@ -53,7 +54,7 @@ export function createBlockBInteriorWorld() {
   // The front doors are the only way in and out. The side door by Yuba Coffee
   // is kept shut (site owner, December 2026): it is drawn, but not a portal.
   const entries = portals
-  let built = null
+  let built = null, navigation = null
   let active = false
 
   async function ensureLoaded() {
@@ -93,6 +94,10 @@ export function createBlockBInteriorWorld() {
 
   return {
     portals,
+    get navigation() {
+      built ??= buildBlockBInteriorScene()
+      return navigation ??= createBlockBRouter(built.space)
+    },
     get active() {
       return active
     },
@@ -125,7 +130,7 @@ export function createBlockBInteriorWorld() {
     dispose() {
       active = false
       built?.dispose()
-      built = null
+      built = navigation = null
     },
   }
 }

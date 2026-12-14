@@ -7,7 +7,7 @@ import { campusNpcs } from '../src/campus-npcs.js'
 import { launchBrowser } from './browser.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const server = await createServer({ root, logLevel: 'warn', server: { host: '127.0.0.1', port: 0 } })
+const server = await createServer({ root, logLevel: 'warn', server: { hmr: false, watch: null, host: '127.0.0.1', port: 0 } })
 let browser
 try {
   await server.listen()
@@ -44,6 +44,19 @@ try {
 
   await openReception('east')
   await tap('open-walk-find')
+  await page.fill('#walk-find-query', 'B139')
+  await page.locator('#walk-find-results [data-kind="room"][data-id="B139"]').tap()
+  await page.waitForFunction(() => window.__atlasDebug.walking.autoWalking)
+  assert.match(await page.locator('#walk-remaining').textContent(), /B139 · Level 1/)
+  assert.match(await page.locator('#walk-instruction').textContent(), /stairs up/)
+  await page.keyboard.press('a')
+  await page.locator('#walk-room-go').waitFor()
+  await tap('walk-room-go')
+  await page.waitForFunction(() => window.__atlasDebug.walking.autoWalking)
+  await tap('clear-walk-guidance')
+  assert.equal(await page.evaluate(() => window.__atlasDebug.walking.autoWalking), false)
+  console.log('Room search, floor guidance, takeover, resume and cancel passed.')
+  await tap('open-walk-find')
   await page.fill('#walk-find-query', 'Central Library')
   await page.locator('#walk-find-results [data-id="library"]').first().tap()
   await tap('walk-preview-go')
@@ -71,6 +84,15 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(`Gate 1 to Block D controls passed at ${sizes.length} sizes with both map sizes.`)
+  await tap('open-walk-find')
+  await page.fill('#walk-find-query', 'B017')
+  await page.locator('#walk-find-results [data-kind="room"][data-id="B017"]').tap()
+  await page.waitForFunction(() => window.__atlasDebug.walking.autoWalking)
+  assert.match(await page.locator('#walk-instruction').textContent(), /Enter Block B/)
+  assert.match(await page.locator('#walk-remaining').textContent(), /B017 · Ground floor/)
+  await tap('clear-walk-guidance')
+  assert.deepEqual(errors, [])
+  console.log('An outdoor room trip replaced campus directions and picked a front door.')
 } finally {
   await browser?.close()
   await server.close()
