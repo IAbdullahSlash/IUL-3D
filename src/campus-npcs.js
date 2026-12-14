@@ -13,6 +13,8 @@ import { paths, placeById } from './places.js'
 // the line between them: off the striped kerbs, which a stop would otherwise
 // snap onto, and never one on the lawn below a kerb with the other on paving.
 //
+// A stop's routine can choose a particular activity in one part of the day.
+// These are fictional habits. They never interrupt a conversation or an escort.
 // activities weight what an NPC does on reaching a stop: wait (3–12 s),
 // idle (3–8 s), read (15–45 s) or talk (15–45 s, with its partner).
 // What each one says is in campus-dialogue.js. A `guide` can walk you to a
@@ -21,12 +23,12 @@ export const campusNpcs = [
   {
     id: 'aisha', name: 'Aisha', role: 'Student guide', seed: 41, place: 'gate', guide: true,
     // Beside the Gate 1 starting lane, within greeting distance at both stops.
-    stops: [{ local: [1.7, 3.4] }, { local: [1.09, 3.5] }],
+    stops: [{ local: [1.7, 3.4], routine: { morning: 'wait' } }, { local: [1.09, 3.5] }],
     activities: { wait: 3, idle: 1 },
   },
   {
     id: 'rohan', name: 'Rohan', role: 'Library helper', seed: 42, place: 'library', guide: true,
-    stops: [{ along: 5.1, side: -0.2 }, { along: 6.6, side: 1.95 }],
+    stops: [{ along: 5.1, side: -0.2 }, { along: 6.6, side: 1.95, routine: { afternoon: 'read' } }],
     activities: { wait: 2, idle: 1, read: 1 },
   },
   {
@@ -41,7 +43,7 @@ export const campusNpcs = [
   },
   {
     id: 'kabir', name: 'Kabir', role: 'Waiting for a friend', seed: 45, place: 'cafeteria', companion: true,
-    stops: [{ along: 4, side: 2.5 }, { along: 8.5, side: 2.5 }],
+    stops: [{ along: 4, side: 2.5, routine: { midday: 'wait' } }, { along: 8.5, side: 2.5 }],
     activities: { wait: 3, idle: 1 },
   },
   {

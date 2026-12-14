@@ -52,8 +52,26 @@ export function chooseActivity(npc, random, hour) {
   for (const [name, weight] of usable) {
     if ((pick -= weight) <= 0) { kind = name; break }
   }
+  const scheduled = routine && npc.def.stops?.[npc.stop]?.routine?.[routine.name]
+  if (scheduled && usable.some(([name]) => name === scheduled)) kind = scheduled
   const [low, high] = activityDurations[kind]
   return { state: kind, timer: low + random() * (high - low) }
+}
+
+// Paired students share a clock. One gestures, the other nods in reply,
+// then the roles reverse. Talking to a visitor takes priority over the pair.
+function conversationGesture(npc, time) {
+  if (npc.talkingTo === 'walker') {
+    const beat = (time - npc.conversationStart) % 6
+    if (beat < 1.05) return 'explain'
+    return beat >= 3 && beat < 3.67 ? 'nod' : null
+  }
+  const peer = npc.partner
+  if (npc.state !== 'talk' || peer?.state !== 'talk' || peer.talkingTo || peer.escort ||
+      Math.hypot(npc.x - peer.x, npc.y - peer.y, npc.z - peer.z) > 2.5) return null
+  const beat = (time + (npc.id < peer.id ? 0 : 4)) % 8
+  if (beat >= .4 && beat < 1.45) return 'explain'
+  return beat >= 6 && beat < 6.67 ? 'nod' : null
 }
 
 const angleTo = (from, x, z) => Math.atan2(x - from.x, z - from.z)
@@ -315,8 +333,10 @@ export function updateNpcState(npc, dt, walker, random, time, groundAt, hour, es
   }
   npc.timer -= dt
   if (npc.state === 'talk' && npc.partner) {
-    npc.yaw = turn(npc.yaw, angleTo(npc, npc.partner.x, npc.partner.z), 5, dt)
-    npc.swing = .12 * Math.sin(time * 2.3 + npc.phase)
+    const listening = npc.partner.talkingTo === 'walker' && walker
+    const target = listening || npc.partner
+    npc.yaw = turn(npc.yaw, angleTo(npc, target.x, target.z), 5, dt)
+    npc.swing = listening ? 0 : .12 * Math.sin(time * 2.3 + npc.phase)
   } else npc.swing = 0
   npc.bob = 0
   if (npc.timer > 0) return
@@ -342,7 +362,7 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
       def, id: def.id, name: def.name, role: def.role, anchors: resolved,
       x, y, z, yaw: random() * Math.PI * 2, stop: 0, state: 'idle', timer: 1 + random() * 4,
       speed: .9 + random() * .5, phase: random() * 6, swing: 0, bob: 0,
-      partner: null, talkingTo: null, radius: .3, halfLength: 0, sleep: 0, escort: null, ground: null,
+      partner: null, talkingTo: null, gesture: null, conversationStart: 0, radius: .3, halfLength: 0, sleep: 0, escort: null, ground: null,
     })
   }
   const byId = new Map(npcs.map((npc) => [npc.id, npc]))
@@ -430,6 +450,9 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
         updateNpcState(npc, npc.sleep, walker, random, time, groundAt, hour, escort)
         npc.sleep = 0
       }
+      // Sample both partners after the simulation step so a new activity is
+      // visible to each side in the same frame.
+      for (const npc of npcs) npc.gesture = escortsOnly ? null : conversationGesture(npc, time)
     },
     /** Walk-collision footprints near the walker, like the campus crowd's. */
     obstaclesNear(pose) {
@@ -444,13 +467,17 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
     },
     beginConversation(id) {
       const npc = byId.get(id)
-      if (npc) npc.talkingTo = 'walker'
+      if (npc) {
+        npc.talkingTo = 'walker'
+        npc.conversationStart = time
+      }
       return npc
     },
     endConversation(id) {
       const npc = byId.get(id)
       if (!npc) return
       npc.talkingTo = null
+      npc.gesture = null
       if (npc.state === 'walk') return
       npc.timer = Math.min(npc.timer, 2)
     },
@@ -523,7 +550,10 @@ export function createNpcPresenter(world, sim, { canSee, maxPlates = 3, plateRan
       active.add(npc)
       const speed = dt > 0 && npc.lastX !== undefined ? Math.hypot(npc.x - npc.lastX, npc.z - npc.lastZ) / dt : 0
       character.setPose(npc, npc.yaw)
-      character.update(dt, { speed, sprinting: !!npc.escort, activity: npc.state, talking: npc.talkingTo === 'walker' || npc.state === 'talk' })
+      // Put down the book while answering, keeping the original activity
+      // and timer available when the conversation ends.
+      const activity = npc.talkingTo === 'walker' ? 'talk' : npc.state
+      character.update(dt, { speed, sprinting: !!npc.escort, activity, gesture: npc.gesture })
     }
     for (const npc of characters.keys()) { npc.lastX = npc.x; npc.lastZ = npc.z }
   }

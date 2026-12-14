@@ -115,7 +115,19 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
     const action = actions.get(name)
     if (action) { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = true }
   }
-  let current = null, nextGesture = 2 + Math.random() * 3, gesture = 0
+  // Reuse the relaxed elbow bend of the reading pose on just one arm.
+  // The other hand, spine and feet keep their idle movement. Build this
+  // only for figures who speak, without modifying either shared clip.
+  function explain() {
+    if (actions.has('explain')) return 'explain'
+    const idle = actions.get('idle')?.getClip()
+    const arm = actions.get('holding-both')?.getClip().tracks.filter(track => /^(UpperArmR|LowerArmR|WristR)\./.test(track.name))
+    if (!idle || !arm?.length) return 'idle'
+    const tracks = idle.tracks.map(track => arm.find(pose => pose.name === track.name) ?? track)
+    actions.set('explain', mixer.clipAction(new THREE.AnimationClip('explain', idle.duration, tracks)))
+    return 'explain'
+  }
+  let current = null
   function play(name, fade = .2) {
     const action = actions.get(name) ?? (name === 'sprint' ? actions.get('walk') : null) ?? actions.get('idle')
     if (!action || action === current) return
@@ -158,20 +170,18 @@ export function createAnimatedCharacter(gltf, { name = 'Character' } = {}) {
     /**
      * Advances the animation. `speed` is the ground speed (m/s); `sit` (0–1)
      * blends into the seated pose; `ride` sits the figure astride a motorbike
-     * (actors.js); `activity` is an NPC state; `talking` adds a nod now and then.
+     * (actors.js); `activity` is an NPC state; `gesture` follows the conversation.
      */
-    update(dt, { speed = 0, sprinting = false, sit = 0, ride = false, activity = null, talking = false } = {}) {
+    update(dt, { speed = 0, sprinting = false, sit = 0, ride = false, activity = null, gesture = null } = {}) {
       let name
       if (ride) name = 'ride'
       else if (sit > .5) name = 'sit'
       else if (activity && activity !== 'walk' && speed < walkTo) name = activityClip[activity] ?? 'idle'
       else name = locomotionClip(speed, this.clip, sprinting)
-      // While talking, nod for one cycle every 3–6 s.
-      if (talking && name === 'idle') {
-        if (gesture > 0) gesture -= dt
-        else if ((nextGesture -= dt) <= 0) { nextGesture = 3 + Math.random() * 3; gesture = .67 }
-        if (gesture > 0) name = 'emote-yes'
-      } else gesture = 0
+      if (name === 'idle' && activity === 'talk') {
+        if (gesture === 'nod') name = 'emote-yes'
+        if (gesture === 'explain') name = explain()
+      }
       play(name)
       if (current) {
         const clip = current.getClip()
