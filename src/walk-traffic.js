@@ -16,23 +16,69 @@ export function overlapsWalker(shape, walker, clearance = 0) {
   return Math.hypot(...footprintOffset(shape, walker.x, walker.z)) < shape.radius + walker.radius + clearance
 }
 
-/** Prefer a continuous sidestep away from the walker, then yield in place. */
-export function steerPastWalker(actor, previous, walker, dt, canStand) {
-  const length = Math.hypot(actor.x - walker.x, actor.z - walker.z)
+// Predict whether a person will be in the bike's lane when its front arrives.
+// A bike stays on its drive, progressively brakes and accelerates away again.
+export function bikePace(bike, walker, motion, dt, others = []) {
+  const fx = Math.sin(bike.yaw), fz = Math.cos(bike.yaw)
+  const speed = 2.8
+  let target = 1
+  function yieldTo(person, vx, vz) {
+    const dx = person.x - bike.x, dz = person.z - bike.z
+    const ahead = dx * fx + dz * fz
+    if (ahead < 0 || ahead > 7) return
+    const clearance = bike.radius + person.radius + .22
+    const gap = ahead - bike.halfLength - clearance
+    const across = dx * fz - dz * fx
+    const closing = speed - vx * fx - vz * fz
+    const contact = Math.max(0, Math.min(1.3, gap / Math.max(.1, closing)))
+    if (Math.abs(across) > clearance && Math.abs(across + (vx * fz - vz * fx) * contact) > clearance) return
+    const brakingDistance = Math.max(2.5, Math.min(5, closing * 1.05))
+    target = Math.min(target, gap < .06 ? 0 : gap / brakingDistance)
+  }
+  yieldTo(walker, motion.x, motion.z)
+  for (const other of others) yieldTo(other, 0, 0)
+  bike.pace = Math.min(target, (bike.pace ?? 1) + dt * 1.4)
+  return bike.pace
+}
+
+/** Keep one passing side until clear. A blocked pass waits in place. */
+export function steerPastWalker(actor, previous, walker, dt, canStand, others = [], occupied = []) {
   const original = { x: actor.x, z: actor.z }
-  if (length > 5 && !actor.sideShift) return true
+  if (Math.hypot(actor.x - walker.x, actor.z - walker.z) > 7 && !actor.sideShift) return true
   const lateralX = Math.cos(actor.yaw), lateralZ = -Math.sin(actor.yaw)
-  const across = (walker.x - actor.x) * lateralX + (walker.z - actor.z) * lateralZ
+  const path = actorFootprint(actor)
+  // In the immediate vicinity, also leave space for students who have already
+  // moved this frame. This covers opposing lanes and perpendicular crossings.
+  const obstacle = overlapsWalker(path, walker, 1) ? walker : others.find(other => overlapsWalker(path, other, 1))
+  const across = obstacle ? (obstacle.x - actor.x) * lateralX + (obstacle.z - actor.z) * lateralZ : 0
+  // Cross behind perpendicular traffic. Only sidestep on parallel paths.
+  const crossing = obstacle && obstacle !== walker && Math.abs(Math.sin(obstacle.yaw - actor.yaw)) > .5
   const sign = Math.sign(actor.sideShift || -across) || 1
-  const approaching = overlapsWalker(actorFootprint(actor), walker, actor.halfLength ? 1.5 : 1)
-  const desired = approaching ? sign * Math.min(1.45, Math.max(.48, actor.radius + walker.radius + .42 - Math.abs(across))) : 0
+  const desired = obstacle && !crossing && !actor.halfLength
+    ? sign * Math.min(1.45, Math.max(.48, actor.radius + obstacle.radius + .42 - Math.abs(across))) : 0
   const easing = 1 - Math.exp(-7 * dt)
   const shift = (actor.sideShift ?? 0) + (desired - (actor.sideShift ?? 0)) * easing
-  const candidates = Math.abs(shift) > .015 ? [shift, -shift, 0] : [0]
+  const candidates = Math.abs(shift) <= .015 ? [0] : actor.sideShift ? [shift, actor.sideShift] : [shift, -shift, 0]
   for (const offset of candidates) {
     actor.x = original.x + offset * lateralX
     actor.z = original.z + offset * lateralZ
-    if (overlapsWalker(actorFootprint(actor), walker)) continue
+    const shape = actorFootprint(actor)
+    if (overlapsWalker(shape, walker) || others.some(other => {
+      if (overlapsWalker(shape, other)) return true
+      if (Math.abs(Math.sin(other.yaw - actor.yaw)) <= .5 || actor.halfLength) return false
+      // Reserve the next metre for the first person crossing a short gap.
+      // Recomputed every frame, so someone who leaves frees it immediately.
+      const dx = actor.x - other.x, dz = actor.z - other.z
+      const fx = Math.sin(other.yaw), fz = Math.cos(other.yaw)
+      const ahead = dx * fx + dz * fz
+      const edge = actor.radius + other.radius + .05
+      const entering = Math.abs((previous.x - other.x) * fz - (previous.z - other.z) * fx) >= edge
+      return entering && ahead > 0 && ahead < 1.4 && Math.abs(dx * fz - dz * fx) < edge
+    })) continue
+    // A later walker has not moved yet. Do not take their current spot,
+    // even if they are expected to yield the crossing.
+    if (occupied.some(peer => peer !== actor && overlapsWalker(shape, peer) &&
+        Math.hypot(actor.x - peer.x, actor.z - peer.z) <= Math.hypot(previous.x - peer.x, previous.z - peer.z))) continue
     if (offset && !canStand(actor)) continue
     actor.sideShift = offset
     return true

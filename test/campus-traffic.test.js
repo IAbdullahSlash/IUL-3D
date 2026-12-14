@@ -1,10 +1,82 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Matrix4, Scene } from 'three'
+import { actorFootprint, bikePace, overlapsWalker, steerPastWalker } from '../src/walk-traffic.js'
 import { createActors } from '../src/actors.js'
 import { places } from '../src/places.js'
 import { hospitalParking } from '../src/clinical-layouts.js'
 import { busBay } from '../src/campus-amenities.js'
+
+test('bikes brake before contact at three angles, wait in lane and restart smoothly', () => {
+  for (const angle of [0, Math.PI / 4, -Math.PI / 2]) {
+    const bike = { x: 0, z: 0, yaw: angle, radius: .33, halfLength: .75 }
+    const walker = { x: 4 * Math.sin(angle), z: 4 * Math.cos(angle), radius: .28 }
+    let speed = 1
+    for (let i = 0; i < 240; i++) {
+      const pace = bikePace(bike, walker, { x: 0, z: 0 }, 1 / 60)
+      assert.ok(pace <= speed)
+      speed = pace
+      bike.x += 2.8 * pace / 60 * Math.sin(angle)
+      bike.z += 2.8 * pace / 60 * Math.cos(angle)
+      assert.equal(overlapsWalker(actorFootprint(bike), walker, .2), false)
+    }
+    assert.equal(speed, 0)
+    const pace = bikePace(bike, { ...walker, x: 8, z: 8 }, { x: 0, z: 0 }, .1)
+    assert.ok(pace > 0 && pace < .2)
+  }
+  const bike = { x: 0, z: 0, yaw: 0, radius: .33, halfLength: .75 }
+  const crossing = { x: 1, z: 3, radius: .28 }
+  assert.ok(bikePace(bike, crossing, { x: -2, z: 0 }, .05) < 1)
+})
+
+test('students pass a walker at three densities without switching sides or overlapping', () => {
+  for (const density of [1, 2, 3]) for (let seed = 1; seed <= 10; seed++) {
+    const walker = { x: (seed - 5) * .025, z: 0, radius: .28 }
+    const crowd = Array.from({ length: density }, (_, i) => ({
+      x: 0, z: -3 - i * 1.7, yaw: 0, radius: .3, halfLength: 0, side: 0,
+    }))
+    for (let frame = 0; frame < 360; frame++) {
+      const moved = []
+      for (const actor of crowd) {
+        const previous = { x: actor.x, z: actor.z }
+        actor.x = 0
+        actor.z += .04
+        steerPastWalker(actor, previous, walker, .033, () => true, moved)
+        if (Math.abs(actor.x) > .1) {
+          actor.side ||= Math.sign(actor.x)
+          assert.equal(Math.sign(actor.x), actor.side)
+        }
+        const body = actorFootprint(actor)
+        assert.ok(!overlapsWalker(body, walker))
+        assert.ok(moved.every(peer => !overlapsWalker(body, peer)))
+        moved.push(actor)
+      }
+    }
+    assert.ok(crowd.every(actor => actor.z > 2))
+  }
+})
+
+test('crossing claims let approaching pairs clear the path with no overlap or stale reservation', () => {
+  const walker = { x: -2.5, z: 3, radius: .28 }
+  for (const angle of [Math.PI, Math.PI / 2, -Math.PI / 2]) for (let seed = 1; seed <= 10; seed++) {
+    const pair = [0, angle].map(yaw => {
+      const station = -3 + (yaw ? (seed - 5) * .2 : 0)
+      return { x: station * Math.sin(yaw), z: station * Math.cos(yaw), yaw, station, radius: .3, halfLength: 0 }
+    })
+    for (let i = 0; i < 200; i++) {
+      const claims = []
+      for (const actor of pair) {
+        const previous = { x: actor.x, z: actor.z }
+        actor.x = (actor.station + .04) * Math.sin(actor.yaw)
+        actor.z = (actor.station + .04) * Math.cos(actor.yaw)
+        if (steerPastWalker(actor, previous, walker, .033, () => true, claims, pair)) actor.station += .04
+        claims.push(actor)
+      }
+      assert.ok(!overlapsWalker(actorFootprint(pair[0]), pair[1]))
+    }
+    assert.ok(pair.every(actor => actor.station > 2))
+  }
+})
 
 function wheelMatrices(traffic) {
   const wheels = traffic.children.find(mesh => mesh.geometry.type === 'CylinderGeometry')

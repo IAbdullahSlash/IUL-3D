@@ -4,7 +4,7 @@ import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
 import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
 import { frontageLine, parkingBayLine } from './site-details.js';
-import { actorFootprint, steerPastWalker } from './walk-traffic.js';
+import { actorFootprint, bikePace, steerPastWalker } from './walk-traffic.js';
 import { busBay } from './campus-amenities.js';
 import { adminCourtSlots, gateOneParkingSlots } from './onsite-spots.js';
 
@@ -183,6 +183,8 @@ export function createWalkAvatar(scene) {
   let character = null;
   return {
     useCharacter(next) {
+      if (character === next) return;
+      character?.dispose();
       character = next;
     },
     update(position, yaw, stride, visible, cycling = false, sit = 0, dt = 0) {
@@ -541,6 +543,7 @@ export function createActors(scene, { paths, places }) {
   students.update(time);
   traffic.update(time);
   mounted.update(time, follow);
+  let lastWalker = null;
   const collidableVehicles = vehicles.filter(actor => actor.radius);
   function nearbyActors(collection, count, pose) {
     const nearby = [];
@@ -609,15 +612,30 @@ export function createActors(scene, { paths, places }) {
     update(deltaSeconds, walker, canStand) {
       const dt = Math.max(0, Math.min(0.12, deltaSeconds));
       time += dt;
+      // Each frame starts a new set of passing claims. Stable drawing order
+      // gives the first arrival priority without leaving a doorway reserved.
+      const claims = [], occupied = [];
+      if (walker && students.group.visible) for (let i = 0; i < students.count; i++) {
+        const peer = studentOrder[i];
+        if (Math.abs(peer.x - walker.x) < 7 && Math.abs(peer.z - walker.z) < 7) occupied.push(peer);
+      }
+      const vx = lastWalker && walker && dt ? (walker.x - lastWalker.x) / dt : 0;
+      const vz = lastWalker && walker && dt ? (walker.z - lastWalker.z) / dt : 0;
+      const motion = Math.hypot(vx, vz) < 12 ? { x: vx, z: vz } : { x: 0, z: 0 };
+      lastWalker = walker ? { x: walker.x, z: walker.z } : null;
       const place = actor => {
         if (!walker || !actor.radius || walker.y > GROUND + 1.8) {
           actor.sideShift = 0;
+          actor.pace = 1;
           actor.locate(time - (actor.delay ?? 0));
           return;
         }
         const previous = { x: actor.x, z: actor.z, yaw: actor.yaw, swing: 0, bob: 0 };
+        const pace = actor.halfLength ? bikePace(actor, walker, motion, dt, claims) : 1;
+        actor.delay += dt * (1 - pace);
         actor.locate(time - actor.delay);
-        if (!steerPastWalker(actor, previous, walker, dt, canStand)) actor.delay += dt;
+        if (!steerPastWalker(actor, previous, walker, dt, canStand, claims, occupied)) actor.delay += dt * pace;
+        if (!actor.halfLength && Math.hypot(actor.x - walker.x, actor.z - walker.z) < 6) claims.push(actor);
       };
       students.update(time, place);
       traffic.update(time, place);
