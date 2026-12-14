@@ -247,6 +247,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     npcSim=createNpcSimulation(campusNpcs,{snap:point=>campus.spawn(point,3),
       groundAt:(x,z,y)=>campus.supportAt(x,z,y)?.y ?? campus.spawn([x,z],0)?.y,
       plan:(from,to)=>planWalkPath(from,{point:to},(target,start)=>walking.canReach(target,start))?.points ?? null,
+      canPair:(npc,spot,ahead,walker)=>{
+        const crowd=[...actors.obstaclesNear(walker),...npcSim.obstaclesNear(walker)]
+        return campus.clearPassage(npc,[spot,ahead],crowd) && campus.clearPassage(walker,[spot],crowd)
+      },
       snapBehind:spotBehind})
     npcView=createNpcPresenter(world,npcSim,{canSee:(a,b)=>walking.canSee(a,b)})
     if(figureLooks)npcView.useFigureLooks(figureLooks)
@@ -611,7 +615,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           walkAudio.update(walkPose,walking.interior,walking.riding)
           if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
           // With reduced motion only a guide or companion moves: the walker asked for them.
-          npcSim?.update(Math.min(dt,.12),walkPose,{escortsOnly:reducedMotion.matches})
+          npcSim?.update(Math.min(dt,.12),walkPose,{escortsOnly:reducedMotion.matches,hour:atmosphere.hour})
           if(npcSim)updateEscortTalk(Math.min(dt,.12))
           npcView?.update(walkPose,t)
           // Who is near changes slowly: rank the crowd five times a second.

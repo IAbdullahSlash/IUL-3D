@@ -3,7 +3,7 @@ import test from 'node:test'
 import { campusNpcs } from '../src/campus-npcs.js'
 import { arrivalLine, companionChatter, dialogues, landmarkLines } from '../src/campus-dialogue.js'
 import { placeById, places } from '../src/places.js'
-import { createNpcSimulation, escortSpacing, updateEscort } from '../src/walk-npcs.js'
+import { chooseActivity, createNpcSimulation, escortSpacing, routineAt, updateEscort } from '../src/walk-npcs.js'
 import { createEscortTalk } from '../src/walk-escort.js'
 
 test('every NPC has a dialogue whose choices all lead somewhere real', () => {
@@ -70,6 +70,37 @@ test('a companion follows the walker\'s footsteps, keeps its distance and catche
   assert.deepEqual(sim.drainEvents().map((event) => event.type), ['caught-up'])
   assert.ok(Math.hypot(walker.x - npc.x, walker.z - npc.z) < 3)
   assert.deepEqual(sim.obstaclesNear(walker), [], 'never blocks the walker')
+})
+
+test('the four time windows influence routines without interrupting a visitor', () => {
+  const sim = createNpcSimulation(campusNpcs, { snap: flat })
+  const npc = sim.beginConversation('rohan')
+  const { x, y, z, stop, timer } = npc
+  const hours = [8, 12, 16, 20]
+  assert.deepEqual(hours.map(h => routineAt(h).name), ['morning', 'midday', 'afternoon', 'evening'])
+  assert.equal(chooseActivity(npc, () => .6, 8).state, 'wait')
+  assert.equal(chooseActivity(npc, () => .6, 16).state, 'read')
+  for (const hour of hours) sim.update(3, { x, y, z: z + 1 }, { hour })
+  assert.deepEqual([npc.x, npc.z, npc.stop, npc.timer], [x, z, stop, timer])
+  sim.endConversation(npc.id)
+  for (let i = 0; i < 25; i++) sim.update(.1, null, { hour: 16 })
+  assert.notEqual(npc.stop, stop)
+})
+
+test('a companion walks alongside in the open and falls behind before a narrow path', () => {
+  const sim = createNpcSimulation([campusNpcs.find(n => n.companion)], {
+    snap: flat, canPair: (_, spot, ahead) => ahead.z < 7 || spot.z > 13,
+  })
+  const npc = sim.npcs[0], walker = { x: 0, y: 0, z: 0 }
+  Object.assign(npc, { x: 0, z: -1.7 })
+  sim.startCompanion(npc.id)
+  for (let i = 0; i < 190; i++) {
+    walker.z += .1
+    sim.update(.05, walker)
+    if (i === 55 || i === 180) assert.ok(npc.x > 1 && walker.z - npc.z < 1)
+    if (i === 110) assert.ok(Math.abs(npc.x) < .1 && walker.z - npc.z > 1.4)
+    assert.ok(Math.hypot(npc.x, npc.z - walker.z) > .65)
+  }
 })
 
 test('only one person escorts at a time, and a sent-home escort walks back to its stop', () => {

@@ -27,9 +27,24 @@ function seeded(seed) {
   }
 }
 
+// Fictional routines use the same verified public stops throughout the day.
+// Sample the clock only at a stop. Changing time never interrupts a conversation,
+// an escort or a walk between two stops.
+const dayParts = [
+  { name: 'morning', wait: 3, idle: 1, read: 1, talk: 1 },
+  { name: 'midday', wait: 1, idle: 2, read: 1, talk: 3 },
+  { name: 'afternoon', wait: 1, idle: 1, read: 4, talk: 1 },
+  { name: 'evening', wait: 1, idle: 3, read: 1, talk: 2 },
+]
+export function routineAt(hour) {
+  if (!Number.isFinite(hour)) return null
+  return dayParts[hour < 6 || hour >= 18 ? 3 : hour < 11 ? 0 : hour < 14 ? 1 : 2]
+}
+
 /** Picks the next activity at a stop from the NPC's weights, with its duration. */
-export function chooseActivity(npc, random) {
-  const weights = Object.entries(npc.def.activities)
+export function chooseActivity(npc, random, hour) {
+  const routine = routineAt(hour)
+  const weights = Object.entries(npc.def.activities).map(([kind, weight]) => [kind, weight * (routine?.[kind] ?? 1)])
   const usable = weights.filter(([kind]) => kind !== 'talk' || npc.partner)
   const total = usable.reduce((sum, [, weight]) => sum + weight, 0)
   let pick = random() * total, kind = usable[0]?.[0] ?? 'wait'
@@ -108,7 +123,7 @@ function followGround(npc, dt, groundAt, track = npc.escort) {
  * back to the walker). `snapBehind(walker)` finds a spot behind the walker on
  * their floor, or null.
  */
-export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed = 0 } = {}) {
+export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed = 0, motion, canPair } = {}) {
   const escort = npc.escort
   const gap = walker ? Math.hypot(walker.x - npc.x, walker.z - npc.z) : Infinity
   if (escort.kind === 'guide') {
@@ -169,6 +184,26 @@ export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpee
     // A jump whose trail cannot be walked, or the walker on another floor with no
     // footsteps leading there: wait for the catch-up rather than walk through walls.
     const otherFloor = Math.abs(walker.y - npc.y) > escortSpacing.floor && trail.length < 2
+    escort.singleFile = Math.max(0, (escort.singleFile ?? 0) - dt)
+    if (canPair && !escort.jumped && !escort.singleFile && motion && gap < 3 &&
+        Math.abs(walker.y - npc.y) < .12 && walkerSpeed > .25 && walkerSpeed < 3.4) {
+      // Follow travel, independent of camera yaw. Commit to one side until
+      // the path narrows. Check the join, the lane ahead and the way back.
+      const { x: fx, z: fz } = motion
+      const side = escort.side ?? (Math.sign((npc.x - walker.x) * fz - (npc.z - walker.z) * fx) || 1)
+      const spot = { x: walker.x - fx * .55 + fz * side * 1.14, z: walker.z - fz * .55 - fx * side * 1.14 }
+      if (canPair(npc, spot, { x: spot.x + fx * 1.35, z: spot.z + fz * 1.35 }, walker)) {
+        escort.side = side
+        trail.length = 0
+        trail.push([walker.x, walker.y, walker.z])
+        npc.state = 'walk'
+        stepTowards(npc, spot.x, spot.z, walkerSpeed + .95, dt)
+        followGround(npc, dt, groundAt)
+        return null
+      }
+      escort.side = null
+      escort.singleFile = .7
+    }
     if (escort.jumped || otherFloor || gap <= escortSpacing.follow) { npc.state = 'idle'; standStill(npc, walker.x, walker.z, dt); return null }
     npc.state = 'walk'
     // Follow the walker's footsteps, dropping those already passed.
@@ -195,7 +230,7 @@ export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpee
  * Advances one NPC by `dt` seconds. `walker` is the visitor's pose or null;
  * `groundAt(x, z, y)` (as for followGround) keeps a roaming NPC on the ground.
  */
-export function updateNpcState(npc, dt, walker, random, time, groundAt) {
+export function updateNpcState(npc, dt, walker, random, time, groundAt, hour) {
   if (npc.talkingTo === 'walker' && walker) {
     npc.yaw = turn(npc.yaw, angleTo(npc, walker.x, walker.z), 6, dt)
     npc.swing = .12 * Math.sin(time * 2.3 + npc.phase)
@@ -213,7 +248,7 @@ export function updateNpcState(npc, dt, walker, random, time, groundAt) {
       npc.z = tz
       npc.y = npc.anchors[npc.stop][1]
       npc.ground = null
-      Object.assign(npc, chooseActivity(npc, random))
+      Object.assign(npc, chooseActivity(npc, random, hour))
     } else if (!blocked) {
       const step = Math.min(gap, npc.speed * dt)
       npc.x += dx / gap * step
@@ -237,14 +272,14 @@ export function updateNpcState(npc, dt, walker, random, time, groundAt) {
   if (npc.anchors.length > 1) {
     npc.stop = (npc.stop + 1) % npc.anchors.length
     npc.state = 'walk'
-  } else Object.assign(npc, chooseActivity(npc, random))
+  } else Object.assign(npc, chooseActivity(npc, random, hour))
 }
 
 /**
  * Builds the cast. `snap([x, z])` returns walkable ground { x, y, z } near a
  * point or null; an NPC with any unreachable stop is left out.
  */
-export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => undefined, plan = () => null, snapBehind = () => null }) {
+export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => undefined, plan = () => null, snapBehind = () => null, canPair }) {
   const random = seeded(seed)
   const npcs = []
   for (const def of roster) {
@@ -308,17 +343,18 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
      * Advances every NPC by `dt`. With `escortsOnly` (reduced motion) only a
      * guide or companion moves: they are part of what the walker asked for.
      */
-    update(dt, walker, { escortsOnly = false } = {}) {
+    update(dt, walker, { escortsOnly = false, hour } = {}) {
       time += dt
       // The walker was moved rather than walked (quick travel, a new start, a door).
       const distance = walker && lastWalker ? Math.hypot(walker.x - lastWalker.x, walker.z - lastWalker.z) : 0
       const jumped = distance > escortSpacing.jump
       const walkerSpeed = jumped || !dt ? 0 : distance / dt
+      const motion = distance ? { x: (walker.x - lastWalker.x) / distance, z: (walker.z - lastWalker.z) / distance } : null
       lastWalker = walker ? { x: walker.x, z: walker.z } : null
       for (const npc of npcs) {
         if (npc.escort && npc.talkingTo !== 'walker') {
           if (jumped && npc.escort.kind === 'follow') { npc.escort.trail.length = 0; npc.escort.jumped = true }
-          const event = updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed })
+          const event = updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed, motion, canPair })
           if (event) events.push({ type: event, npc })
           // A guide left behind, or one who has arrived and waited, heads home.
           if (event === 'gave-up' || (npc.escort?.kind === 'guide' && npc.escort.arrived && npc.escort.wait <= 0)) sendHome(npc)
@@ -330,7 +366,7 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
         const far = walker && Math.hypot(npc.x - walker.x, npc.z - walker.z) > farDistance
         npc.sleep += dt
         if (far && npc.sleep < .5) continue
-        updateNpcState(npc, npc.sleep, walker, random, time, groundAt)
+        updateNpcState(npc, npc.sleep, walker, random, time, groundAt, hour)
         npc.sleep = 0
       }
     },
@@ -411,10 +447,12 @@ export function createNpcPresenter(world, sim, { canSee, maxPlates = 3, plateRan
   let characters = new Map(), limit = () => 0
   const active = new Set()
   function updateCharacters(pose, dt) {
+    const escort = sim.escort
+    const priority = npc => npc.talkingTo === 'walker' ? 2 : npc === escort ? 1 : 0
     const ranked = [...characters.keys()]
       .map((npc) => ({ npc, distance: Math.hypot(npc.x - pose.x, npc.z - pose.z) }))
       .filter(({ npc, distance }) => distance <= (active.has(npc) ? 45 : 40))
-      .sort((a, b) => a.distance - b.distance).slice(0, limit())
+      .sort((a, b) => priority(b.npc) - priority(a.npc) || a.distance - b.distance).slice(0, limit())
     const next = new Set(ranked.map(({ npc }) => npc))
     for (const [npc, character] of characters) {
       const on = next.has(npc)

@@ -27,7 +27,7 @@ export const campusNpcs = [
   {
     id: 'rohan', name: 'Rohan', role: 'Library helper', seed: 42, place: 'library', guide: true,
     stops: [{ along: 5.1, side: -0.2 }, { along: 6.6, side: 1.95 }],
-    activities: { wait: 2, idle: 1 },
+    activities: { wait: 2, idle: 1, read: 1 },
   },
   {
     id: 'zoya', name: 'Zoya', role: 'Student · Block D', seed: 43, place: 'block-d', partner: 'imran',
