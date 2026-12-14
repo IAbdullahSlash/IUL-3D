@@ -499,7 +499,9 @@ export function createWalkingView({
     },
     actorCanStand({ x, z, yaw, radius, halfLength }) {
       const dx = halfLength * Math.sin(yaw), dz = halfLength * Math.cos(yaw)
-      return [-1, 0, 1].every(side => {
+      // Pedestrians have a circular footprint. A bike also needs clearance
+      // at its front and rear.
+      return (halfLength ? [-1, 0, 1] : [0]).every(side => {
         const point = [x + dx * side, z + dz * side]
         const floor = space.spawn(point, 0)
         return floor && Math.abs(floor.y - .24) < .28 && space.clear(floor.x, floor.y, floor.z, radius, 1.75)
@@ -730,13 +732,14 @@ export function createWalkingView({
           onAutoStatus('Path blocked. Choose another spot.')
           cancelAuto()
         } else {
-          // A brief crossing needs only a wait. After 800 ms, test a local
-          // detour once. Never steer a manually controlled walker or bike.
-          if (auto.stalled > .8 && auto.actorBlocked && !auto.pass && !riding &&
-              position.grounded && steer.progress > (auto.lastPass ?? -Infinity) + .35) {
-            auto.lastPass = steer.progress
-            auto.pass = passingLane(position, auto.follower.nextCorner,
-              lane => space.clearPassage(position, lane, nearbyFigures))
+          // A crossing may clear while we wait, or a gap can open on the
+          // other side. Retry at most every 350 ms within the same stall budget.
+          auto.retryIn = Math.max(0, (auto.retryIn ?? 0) - dt)
+          if (auto.stalled > .8 && auto.actorBlocked && !auto.retryIn && !riding && position.grounded) {
+            auto.retryIn = .35
+            const lane = passingLane(position, auto.follower.nextCorner,
+              points => space.clearPassage(position, points, nearbyFigures))
+            if (lane) auto.pass = lane
           }
           const next = auto.pass?.[0]
           if (next && Math.hypot(next.x - position.x, next.z - position.z) < .18) {
@@ -745,7 +748,8 @@ export function createWalkingView({
           }
           const aim = auto.pass?.[0] ?? steer
           const dx = aim.x - position.x, dz = aim.z - position.z, gap = Math.hypot(dx, dz) || 1
-          const guidanceSpeed = 2.75 * pace * (aim === steer ? steer.speed : .72)
+          const guidanceSpeed = aim === steer ? 2.75 * pace * steer.speed
+            : Math.min(2.75 * pace * .72, gap / Math.max(dt, .001))
           vx = guidanceSpeed * dx / gap
           vz = guidanceSpeed * dz / gap
           if (auto.follow && aim === steer) {

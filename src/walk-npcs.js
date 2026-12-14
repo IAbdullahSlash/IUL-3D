@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { batchActors, student } from './actors.js'
 import { createFigureBatch } from './crowd-figures.js'
 import { stopPoint } from './campus-npcs.js'
-import { actorFootprint } from './walk-traffic.js'
+import { actorFootprint, obstacleRange } from './walk-traffic.js'
+import { passingLane } from './walk-navigation.js'
 
 // Campus NPCs for Walk mode: a simulation that is plain data (testable without a
 // renderer) and a presenter that draws the figures and their name plates.
@@ -100,6 +101,50 @@ function walkPath(npc, escort, speed, dt) {
   }
   return escort.index >= escort.path.length
 }
+// Walk a guide's actual body through the same collision space as the visitor.
+// Keep the original waypoint during a pass. A moving obstruction can clear
+// before the next check, and the path must remain valid on every step.
+function walkGuide(npc, escort, dt, space, obstacles) {
+  const corner = escort.path[escort.index]
+  if (!corner) return true
+  const next = escort.pass?.[0]
+  const tx = next?.x ?? corner[0], tz = next?.z ?? corner[1]
+  const gap = Math.hypot(tx - npc.x, tz - npc.z)
+  const speed = next ? Math.min(escort.speed, 2.2) : escort.speed
+  const t = gap ? Math.min(1, speed * dt / gap) : 1
+  const target = [npc.x + (tx - npc.x) * t, npc.z + (tz - npc.z) * t]
+  // The physical floor changes at a step before the visual height eases up.
+  const y = escort.floor ?? npc.y
+  const floor = space.traverse([npc.x, npc.z], target, y, obstacles, npc.radius)
+  if (floor === null) {
+    standStill(npc)
+    npc.state = 'wait'
+    escort.blocked = (escort.blocked ?? 0) + dt
+    // If someone is standing on the destination, stop beside them. Only
+    // accept the last metre on the same landing with no wall in between.
+    if (!next && escort.index === escort.path.length - 1 && gap <= 1 && escort.blocked >= .6) {
+      const landing = space.traverse([npc.x, npc.z], corner, y, undefined, npc.radius)
+      if (landing !== null && Math.abs(landing - y) <= .11) return true
+    }
+    if (escort.blocked >= (escort.retryAt ?? .35)) {
+      escort.retryAt = escort.blocked + .35
+      const pose = { x: npc.x, z: npc.z, y }
+      const lane = passingLane(pose, corner, points => space.clearPassage(pose, points, obstacles, npc.radius))
+      if (lane) escort.pass = lane
+    }
+    return false
+  }
+  escort.floor = floor
+  escort.blocked = 0
+  escort.retryAt = undefined
+  stepTowards(npc, tx, tz, speed, dt)
+  if (t === 1) {
+    if (next) escort.pass.shift()
+    else escort.index++
+  }
+  return escort.index >= escort.path.length
+}
+
 /**
  * Keeps a walking NPC on the ground it is crossing: `groundAt(x, z, y)` is
  * the walkable height near y there (or undefined), sampled five times a
@@ -123,7 +168,7 @@ function followGround(npc, dt, groundAt, track = npc.escort) {
  * back to the walker). `snapBehind(walker)` finds a spot behind the walker on
  * their floor, or null.
  */
-export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed = 0, motion, canPair } = {}) {
+export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed = 0, motion, canPair, space, obstacles } = {}) {
   const escort = npc.escort
   const gap = walker ? Math.hypot(walker.x - npc.x, walker.z - npc.z) : Infinity
   if (escort.kind === 'guide') {
@@ -150,8 +195,10 @@ export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpee
     const base = gap < escortSpacing.guideClose ? 1.6 : 1.3
     const target = Math.max(base, Math.min(5, walkerSpeed + (escortSpacing.guideClose - gap) * .8))
     escort.speed = target + ((escort.speed ?? base) - target) * Math.exp(-10 * dt)
-    const done = walkPath(npc, escort, escort.speed, dt)
-    followGround(npc, dt, groundAt)
+    const done = space ? walkGuide(npc, escort, dt, space, obstacles) : walkPath(npc, escort, escort.speed, dt)
+    if (space) npc.y += ((escort.floor ?? npc.y) - npc.y) * Math.min(1, dt * 10)
+    else followGround(npc, dt, groundAt)
+    if (escort.blocked >= 8) return 'gave-up'
     if (!done) return null
     escort.arrived = true
     escort.wait = 20
@@ -230,7 +277,7 @@ export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpee
  * Advances one NPC by `dt` seconds. `walker` is the visitor's pose or null;
  * `groundAt(x, z, y)` (as for followGround) keeps a roaming NPC on the ground.
  */
-export function updateNpcState(npc, dt, walker, random, time, groundAt, hour) {
+export function updateNpcState(npc, dt, walker, random, time, groundAt, hour, escort) {
   if (npc.talkingTo === 'walker' && walker) {
     npc.yaw = turn(npc.yaw, angleTo(npc, walker.x, walker.z), 6, dt)
     npc.swing = .12 * Math.sin(time * 2.3 + npc.phase)
@@ -240,9 +287,13 @@ export function updateNpcState(npc, dt, walker, random, time, groundAt, hour) {
   if (npc.state === 'walk') {
     const [tx, , tz] = npc.anchors[npc.stop]
     const dx = tx - npc.x, dz = tz - npc.z, gap = Math.hypot(dx, dz)
-    // Wait for the walker to pass rather than walking into them.
-    const blocked = walker && Math.hypot(walker.x - npc.x, walker.z - npc.z) < yieldDistance &&
-      (walker.x - npc.x) * dx + (walker.z - npc.z) * dz > 0
+    // A regular crossing an approach gives the visitor and their escort
+    // room. Check the next step too, even when the guide moves first.
+    const yielding = person => person && person !== npc &&
+      Math.abs((person.y ?? npc.y) - npc.y) < 1.5 &&
+      Math.hypot(person.x - npc.x, person.z - npc.z) < Math.max(yieldDistance, npc.speed * dt + .65) &&
+      (person.x - npc.x) * dx + (person.z - npc.z) * dz > 0
+    const blocked = yielding(walker) || yielding(escort)
     if (gap < .05) {
       npc.x = tx
       npc.z = tz
@@ -279,7 +330,7 @@ export function updateNpcState(npc, dt, walker, random, time, groundAt, hour) {
  * Builds the cast. `snap([x, z])` returns walkable ground { x, y, z } near a
  * point or null; an NPC with any unreachable stop is left out.
  */
-export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => undefined, plan = () => null, snapBehind = () => null, canPair }) {
+export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => undefined, plan = () => null, snapBehind = () => null, canPair, space, trafficNear = () => [] }) {
   const random = seeded(seed)
   const npcs = []
   for (const def of roster) {
@@ -313,9 +364,16 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
     /** The NPC walking with or guiding the walker, if any. */
     get escort() { return npcs.find((npc) => npc.escort && npc.escort.kind !== 'home') ?? null },
     /** Starts a guide along route points [[x, z]…] to `placeId`. */
-    startGuide(id, points, placeId) {
+    startGuide(id, points, placeId, canJoin) {
       const npc = byId.get(id)
       if (!npc || points.length < 1) return null
+      // Join ahead where possible, or use the walker's first waypoint to
+      // get around a wall. A failed request leaves the current escort alone.
+      if (canJoin) {
+        const from = [npc.x, npc.z]
+        if (points.length > 1 && canJoin(points[1], from)) points = points.slice(1)
+        else if (!canJoin(points[0], from)) return null
+      }
       for (const other of npcs) if (other !== npc && other.escort && other.escort.kind !== 'home') sendHome(other)
       npc.escort = { kind: 'guide', path: points.map(([x, z]) => [x, z]), index: 0, placeId, arrived: false, wait: 0 }
       npc.talkingTo = null
@@ -351,10 +409,13 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
       const walkerSpeed = jumped || !dt ? 0 : distance / dt
       const motion = distance ? { x: (walker.x - lastWalker.x) / distance, z: (walker.z - lastWalker.z) / distance } : null
       lastWalker = walker ? { x: walker.x, z: walker.z } : null
+      const escort = this.escort
       for (const npc of npcs) {
         if (npc.escort && npc.talkingTo !== 'walker') {
           if (jumped && npc.escort.kind === 'follow') { npc.escort.trail.length = 0; npc.escort.jumped = true }
-          const event = updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed, motion, canPair })
+          const obstacles = space && npc.escort.kind === 'guide'
+            ? [...this.obstaclesNear(npc), ...trafficNear(npc)] : []
+          const event = updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed, motion, canPair, space, obstacles })
           if (event) events.push({ type: event, npc })
           // A guide left behind, or one who has arrived and waited, heads home.
           if (event === 'gave-up' || (npc.escort?.kind === 'guide' && npc.escort.arrived && npc.escort.wait <= 0)) sendHome(npc)
@@ -366,7 +427,7 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
         const far = walker && Math.hypot(npc.x - walker.x, npc.z - walker.z) > farDistance
         npc.sleep += dt
         if (far && npc.sleep < .5) continue
-        updateNpcState(npc, npc.sleep, walker, random, time, groundAt, hour)
+        updateNpcState(npc, npc.sleep, walker, random, time, groundAt, hour, escort)
         npc.sleep = 0
       }
     },
@@ -374,7 +435,7 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
     obstaclesNear(pose) {
       if (!pose) return []
       // An escort walks with the walker and never blocks them.
-      return npcs.filter((npc) => !npc.escort && Math.abs(npc.x - pose.x) < 6 && Math.abs(npc.z - pose.z) < 6)
+      return npcs.filter((npc) => !npc.escort && Math.abs(npc.x - pose.x) < obstacleRange && Math.abs(npc.z - pose.z) < obstacleRange)
         .map((npc) => ({ ...actorFootprint(npc), base: npc.y, top: npc.y + 1.8 }))
     },
     figures(pose, range = 28) {

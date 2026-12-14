@@ -5,6 +5,7 @@ import { arrivalLine, companionChatter, dialogues, landmarkLines } from '../src/
 import { placeById, places } from '../src/places.js'
 import { chooseActivity, createNpcSimulation, escortSpacing, routineAt, updateEscort } from '../src/walk-npcs.js'
 import { createEscortTalk } from '../src/walk-escort.js'
+import { createWalkSpace } from '../src/walk-space.js'
 
 test('every NPC has a dialogue whose choices all lead somewhere real', () => {
   for (const npc of campusNpcs) {
@@ -228,4 +229,20 @@ test('an arrived guide settles onto the ground, and a companion follows footstep
   for (let i = 0; i < 80; i++) { climber.z = Math.min(8, climber.z + .1); climber.y = Math.min(3, climber.z * .6); stairs.update(.1, climber) }
   for (let i = 0; i < 40; i++) stairs.update(.1, climber)
   assert.ok(friend.y > 2.5 && Math.hypot(climber.x - friend.x, climber.z - friend.z) < 2, `followed up the stairs (y ${friend.y.toFixed(2)})`)
+})
+
+test('a blocked guide waits at the wall and gives up once without announcing arrival', () => {
+  const wall = { x: 0, z: 0, hw: 5, hd: .12, c: 1, s: 0, base: -.2, top: 2.5 }
+  const space = createWalkSpace([[-5, -5], [5, -5], [5, 5], [-5, 5]], [wall])
+  const sim = createNpcSimulation([campusNpcs[0]], { space, snap: () => space.spawn([0, 3], 0) })
+  const guide = sim.npcs[0]
+  sim.startGuide(guide.id, [[0, 3], [0, -.5]], 'library')
+  const visitor = space.spawn([0, 4], 0)
+  for (let i = 0; i < 75; i++) sim.update(.1, visitor)
+  assert.equal(guide.state, 'wait')
+  assert.ok(guide.z >= wall.hd + guide.radius && guide.z <= .6)
+  assert.deepEqual(sim.drainEvents(), [])
+  for (let i = 0; i < 60; i++) sim.update(.1, visitor)
+  assert.equal(sim.escort, null)
+  assert.deepEqual(sim.drainEvents().map(event => event.type), ['gave-up'])
 })

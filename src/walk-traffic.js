@@ -1,3 +1,6 @@
+// Include the end of a 6.8 m detour and room for a bike's footprint.
+export const obstacleRange = 9
+
 // The half-length is the straight portion of a rounded footprint. A student
 // uses a circle; a bike's two ends follow its heading.
 export function actorFootprint(actor) {
@@ -29,6 +32,10 @@ export function bikePace(bike, walker, motion, dt, others = []) {
     const clearance = bike.radius + person.radius + .22
     const gap = ahead - bike.halfLength - clearance
     const across = dx * fz - dz * fx
+    // A pedestrian already alongside the frame needs the bike to clear the
+    // crossing. Keep going if the body is clear. The next pose still has to
+    // pass the same footprint check, including when steering round a bend.
+    if (ahead <= bike.halfLength && Math.abs(across) >= bike.radius + person.radius) return
     const closing = speed - vx * fx - vz * fz
     const contact = Math.max(0, Math.min(1.3, gap / Math.max(.1, closing)))
     if (Math.abs(across) > clearance && Math.abs(across + (vx * fz - vz * fx) * contact) > clearance) return
@@ -41,15 +48,31 @@ export function bikePace(bike, walker, motion, dt, others = []) {
   return bike.pace
 }
 
+// Pick a passing side before the entrance narrows. Only yield here to the
+// visitor or somebody already approaching from the other end. These claims
+// live for a frame, so a person who turns away never locks a doorway.
+function atNarrowing(actor, person, lateralX, lateralZ, canStand) {
+  const dx = person.x - actor.x, dz = person.z - actor.z
+  const ahead = dz * lateralX - dx * lateralZ
+  if (ahead <= 0 || ahead > 4.5 || Math.abs(dx * lateralX + dz * lateralZ) > .7) return false
+  if (person.yaw !== undefined && Math.cos(person.yaw - actor.yaw) > -.6) return false
+  const spot = { x: actor.x - lateralZ * .95, z: actor.z + lateralX * .95,
+    yaw: actor.yaw, radius: actor.radius, halfLength: 0 }
+  const clear = side => canStand({ ...spot, x: spot.x + lateralX * side, z: spot.z + lateralZ * side })
+  return clear(0) && !clear(.72) && !clear(-.72)
+}
+
 /** Keep one passing side until clear. A blocked pass waits in place. */
 export function steerPastWalker(actor, previous, walker, dt, canStand, others = [], occupied = []) {
   const original = { x: actor.x, z: actor.z }
-  if (Math.hypot(actor.x - walker.x, actor.z - walker.z) > 7 && !actor.sideShift) return true
+  if (Math.hypot(actor.x - walker.x, actor.z - walker.z) > obstacleRange && !actor.sideShift) return true
   const lateralX = Math.cos(actor.yaw), lateralZ = -Math.sin(actor.yaw)
   const path = actorFootprint(actor)
   // In the immediate vicinity, also leave space for students who have already
   // moved this frame. This covers opposing lanes and perpendicular crossings.
-  const obstacle = overlapsWalker(path, walker, 1) ? walker : others.find(other => overlapsWalker(path, other, 1))
+  const approaching = person => overlapsWalker(path, person, 1) ||
+    (!actor.halfLength && atNarrowing(actor, person, lateralX, lateralZ, canStand))
+  const obstacle = approaching(walker) ? walker : others.find(approaching)
   const across = obstacle ? (obstacle.x - actor.x) * lateralX + (obstacle.z - actor.z) * lateralZ : 0
   // Cross behind perpendicular traffic. Only sidestep on parallel paths.
   const crossing = obstacle && obstacle !== walker && Math.abs(Math.sin(obstacle.yaw - actor.yaw)) > .5
@@ -57,7 +80,8 @@ export function steerPastWalker(actor, previous, walker, dt, canStand, others = 
   const desired = obstacle && !crossing && !actor.halfLength
     ? sign * Math.min(1.45, Math.max(.48, actor.radius + obstacle.radius + .42 - Math.abs(across))) : 0
   const easing = 1 - Math.exp(-7 * dt)
-  const shift = (actor.sideShift ?? 0) + (desired - (actor.sideShift ?? 0)) * easing
+  const current = actor.sideShift ?? 0
+  const shift = current + Math.max(-4 * dt, Math.min(4 * dt, (desired - current) * easing))
   const candidates = Math.abs(shift) <= .015 ? [0] : actor.sideShift ? [shift, actor.sideShift] : [shift, -shift, 0]
   for (const offset of candidates) {
     actor.x = original.x + offset * lateralX
@@ -84,5 +108,16 @@ export function steerPastWalker(actor, previous, walker, dt, canStand, others = 
     return true
   }
   Object.assign(actor, previous)
+  // Forward motion may put the shoulder into a jamb. Straighten in place
+  // before trying to move forward again, keeping the lane clock stopped.
+  if (current && !desired) {
+    actor.x += (shift - current) * lateralX
+    actor.z += (shift - current) * lateralZ
+    const shape = actorFootprint(actor)
+    if (canStand(actor) && !overlapsWalker(shape, walker) &&
+        !occupied.some(peer => peer !== actor && overlapsWalker(shape, peer)) &&
+        !others.some(peer => overlapsWalker(shape, peer))) actor.sideShift = shift
+    else Object.assign(actor, previous)
+  }
   return false
 }

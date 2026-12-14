@@ -36,20 +36,23 @@ export const ARRIVAL_RADIUS = 2.5
 
 const lookAhead = 1.6, cornerSlack = .3, arrival = ARRIVAL_RADIUS
 
-// A stopped walker can move around a person on the current straight
-// segment. Commit to one side only after checking the full return path.
+// Try the shortest clear pass first. A queue can extend well past the
+// first person. Keep the rejoin on this leg and within the sensed crowd.
 export function passingLane(pose, corner, clear) {
   const dx = corner[0] - pose.x, dz = corner[1] - pose.z
   const distance = Math.hypot(dx, dz)
-  if (distance < 2.4) return null
+  if (distance < 1.5) return null
   const at = (forward, side) => ({
     x: pose.x + (dx * forward - dz * side) / distance,
     z: pose.z + (dz * forward + dx * side) / distance,
   })
-  const end = Math.min(3.4, distance)
-  for (const side of [.94, -.94, 1.65, -1.65]) {
-    const lane = [at(0, side), at(end - .9, side), at(end, 0)]
-    if (clear(lane)) return lane
+  for (const reach of [3.4, 4.8, 6.8]) {
+    const end = Math.min(reach, distance)
+    for (const side of [.94, -.94, 1.65, -1.65, .72, -.72]) {
+      const lane = [at(0, side), at(end - Math.min(.9, end * .35), side), at(end, 0)]
+      if (clear(lane)) return lane
+    }
+    if (end === distance) break
   }
   return null
 }

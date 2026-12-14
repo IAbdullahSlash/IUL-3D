@@ -28,6 +28,7 @@ The mapped academic and medical blocks each have **Façade** and **Roof** views.
 ```sh
 npm test          # Check routes, model details and walking collisions
 npm run check:walk # Test shared links, exits, Find and walking controls in Chromium
+npm run check:guides # Walk all 17 guided trips past queues and moving traffic
 npm run check:characters # Test the guide, journal, outfits and phone layouts
 npm run export:preview # Package a standalone copy
 npm run check:offline # Verify offline conversation, recording, replay and GLB download

@@ -300,16 +300,16 @@ export function createWalkSpace(outline, boxes, footprints = []) {
   // Test a short passing lane and its return to the route against the same
   // crowd and body used for movement. Require level support all the way, even
   // on a route that would normally permit steps.
-  function clearPassage(position, lane, actors) {
+  function clearPassage(position, lane, actors, radius = footRadius) {
     const probe = { x: position.x, y: position.y, z: position.z }
     for (const goal of lane) {
       const dx = goal.x - probe.x, dz = goal.z - probe.z
       const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .05))
       for (let i = 0; i < count; i++) {
         const x = probe.x + dx / count, z = probe.z + dz / count
-        const floor = supportAt(x, z, probe.y)
+        const floor = supportAt(x, z, probe.y, radius)
         if (!floor || Math.abs(floor.y - position.y) > .11 || Math.abs(floor.y - probe.y) > .11 ||
-            actorContact(actors, probe, x, floor.y, z, footRadius)) return false
+            actorContact(actors, probe, x, floor.y, z, radius)) return false
         Object.assign(probe, floor)
       }
     }
@@ -334,15 +334,17 @@ export function createWalkSpace(outline, boxes, footprints = []) {
    * anything: the whole body is checked every 5 cm along the line, climbing at
    * most a step at a time (drops are allowed). Returns the end height, or null.
    */
-  function traverse(a, b, startHeight) {
+  function traverse(a, b, startHeight, actors, radius = footRadius) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1])
     let height = startHeight ?? spawn(a, 0)?.y
     if (height === undefined || height === null) return null
     const count = Math.max(1, Math.ceil(length / 0.05))
+    const dx = (b[0] - a[0]) / count, dz = (b[1] - a[1]) / count
     for (let i = 1; i <= count; i++) {
-      const x = a[0] + (b[0] - a[0]) * i / count, z = a[1] + (b[1] - a[1]) * i / count
-      const next = floorAt(x, z, height + stepHeight, true)
-      if (!Number.isFinite(next) || next - height > stepHeight || !clear(x, next, z)) return null
+      const x = a[0] + dx * i, z = a[1] + dz * i
+      const next = floorAt(x, z, height + stepHeight, true, radius)
+      if (!Number.isFinite(next) || next - height > stepHeight || !clear(x, next, z, radius)) return null
+      if (actors?.length && actorContact(actors, { x: x - dx, z: z - dz }, x, next, z, radius)) return null
       height = next
     }
     return height

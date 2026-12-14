@@ -263,6 +263,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     // lives outdoors, so its stops and floor heights use campus coordinates.
     const campus=walking.campusSpace
     npcSim=createNpcSimulation(campusNpcs,{snap:point=>campus.spawn(point,3),
+      space:campus,trafficNear:pose=>actors.obstaclesNear(pose),
       groundAt:(x,z,y)=>campus.supportAt(x,z,y)?.y ?? campus.spawn([x,z],0)?.y,
       plan:(from,to)=>planWalkPath(from,{point:to},(target,start)=>walking.canReach(target,start))?.points ?? null,
       canPair:(npc,spot,ahead,walker)=>{
@@ -631,7 +632,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         if(!walking.paused){
           onWalkPosition(walkPose,t,false,null)
           walkAudio.update(walkPose,walking.interior,walking.riding)
-          if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand)
+          if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand,npcSim?.escort)
           // With reduced motion only a guide or companion moves: the walker asked for them.
           npcSim?.update(Math.min(dt,.12),walkPose,{escortsOnly:reducedMotion.matches,hour:atmosphere.hour})
           if(npcSim)updateEscortTalk(Math.min(dt,.12))
@@ -1234,14 +1235,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     },
     /** A guide walks ahead along route points [[x, z]…] to `placeId`, waiting for the walker. */
     startGuide(id,points,placeId,stairsFree){
-      const guide=npcSim?.byId.get(id)
-      if(!guide)return null
-      // Avoid walking through the player to get to the first waypoint.
-      const from=[guide.x,guide.z]
-      const clear=point=>stairsFree ? walking.isStepFree(from,point) : walking.canReach(point,from)
-      const skip=points.length>1 && clear(points[1])
-      if(!skip && (!points.length || !clear(points[0])))return null
-      const npc=npcSim.startGuide(id,skip?points.slice(1):points,placeId)
+      const npc=npcSim?.startGuide(id,points,placeId,(to,from)=>
+        stairsFree ? walking.isStepFree(from,to) : walking.canReach(to,from))
       if(npc)escortTalk.begin(npc,placeId)
       return npc
     },
@@ -1259,7 +1254,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     get escort(){
       const npc=npcSim?.escort
       return npc ? {id:npc.id,kind:npc.escort.kind,placeId:npc.escort.placeId ?? null,
-        waiting:npc.escort.behind>.75 || !!npc.escort.arrived} : null
+        waiting:npc.escort.behind>.75 || npc.escort.blocked>.75 || !!npc.escort.arrived} : null
     },
     previewPoint,endPreview,walkToNpc,interact:()=>inspectWalkSign(),
     get npcs(){return npcSim?.npcs ?? []},

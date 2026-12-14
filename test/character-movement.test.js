@@ -201,3 +201,36 @@ test('passing stays on the same level when both sides have steps', t => {
   assert.equal(view.pose.x, 0)
   assert.match(messages[0], /blocked/i)
 })
+
+for (const hz of [10, 30, 60]) {
+  test('auto-walk clears a five-person queue and rejoins the path at ' + hz + ' Hz', t => {
+    const obstacles = Array.from({ length: 5 }, (_, index) => {
+      const z = 2 - index * 1.1
+      return { ...person, z, az: z }
+    })
+    const { view, step, messages } = walker(t, { obstacles, hz })
+    let arrivals = 0
+    view.followPath([[0, 5], [0, -6]], { onArrive: () => arrivals++ })
+    for (let i = 0; i < hz * 10; i++) {
+      step()
+      assert.ok(obstacles.every(body => !overlapsWalker(body, view.pose)))
+    }
+    assert.equal(arrivals, 1)
+    assert.deepEqual(messages, [])
+    assert.ok(Math.hypot(view.pose.x, view.pose.z + 6) < .4)
+  })
+}
+
+test('auto-walk tries again when a passing lane opens after the initial wait', t => {
+  const obstacles = [person, ...[-1.65, -.9, .9, 1.65].map(x => ({ ...person, x, ax: x }))]
+  const { view, step, messages } = walker(t, { obstacles })
+  let arrivals = 0
+  view.followPath(trip, { onArrive: () => arrivals++ })
+  for (let i = 0; i < 200 && step().stalled < 1.1; i++) {}
+  assert.ok(step().stalled > 1.1)
+  assert.equal(view.pose.x, 0)
+  obstacles.splice(1)
+  step(360)
+  assert.equal(arrivals, 1)
+  assert.deepEqual(messages, [])
+})

@@ -78,6 +78,41 @@ test('crossing claims let approaching pairs clear the path with no overlap or st
   }
 })
 
+test('a bike clears the crossing when a walker is already alongside it', () => {
+  const bike = { x: 0, z: 0, yaw: 0, radius: .33, halfLength: .75 }
+  const walker = { x: .65, z: .4, radius: .28 }
+  assert.equal(bikePace(bike, walker, { x: 0, z: 0 }, .1), 1)
+  const ahead = { ...walker, x: 0, z: 1.5 }
+  assert.equal(bikePace(bike, ahead, { x: 0, z: 0 }, .1), 0)
+})
+
+test('opposing students take turns at a single-file door and rejoin their lanes afterwards', () => {
+  const walker = { x: 3, z: 0, radius: .28 }
+  const door = candidate => Math.abs(candidate.z) >= .85 || Math.abs(candidate.x) <= .15
+  for (const hz of [10, 30, 60]) {
+    const pair = [1, -1].map(dir => ({
+      x: 0, z: -3 * dir, station: -3, dir, radius: .3, halfLength: 0, yaw: dir > 0 ? 0 : Math.PI,
+    }))
+    let waits = 0
+    for (let i = 0; i < 10 * hz; i++) {
+      const claims = []
+      for (const actor of pair) {
+        const previous = { x: actor.x, z: actor.z }
+        actor.x = 0
+        actor.z = actor.dir * (actor.station + 1 / hz)
+        if (steerPastWalker(actor, previous, walker, 1 / hz, door, claims, pair)) actor.station += 1 / hz
+        else waits++
+        assert.ok(door(actor))
+        assert.ok(Math.hypot(actor.x - previous.x, actor.z - previous.z) < 6 / hz)
+        claims.push(actor)
+      }
+      assert.ok(!overlapsWalker(actorFootprint(pair[0]), pair[1]))
+    }
+    assert.ok(waits > 0)
+    assert.ok(pair.every(actor => actor.station > 2.5 && Math.abs(actor.x) < .01), 'door still blocked at ' + hz + ' Hz')
+  }
+})
+
 function wheelMatrices(traffic) {
   const wheels = traffic.children.find(mesh => mesh.geometry.type === 'CylinderGeometry')
   return Array.from({ length: wheels.count }, (_, i) => {

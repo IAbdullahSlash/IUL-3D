@@ -4,7 +4,7 @@ import { porchCars } from './block-b-layout.js';
 import { blockDParkedBikes } from './block-d-layout.js';
 import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
 import { frontageLine, parkingBayLine } from './site-details.js';
-import { actorFootprint, bikePace, steerPastWalker } from './walk-traffic.js';
+import { actorFootprint, bikePace, steerPastWalker, obstacleRange } from './walk-traffic.js';
 import { busBay } from './campus-amenities.js';
 import { adminCourtSlots, gateOneParkingSlots } from './onsite-spots.js';
 
@@ -549,7 +549,7 @@ export function createActors(scene, { paths, places }) {
     const nearby = [];
     for (let i = 0; i < count; i++) {
       const actor = collection[i];
-      if (Math.abs(actor.x - pose.x) < 6 && Math.abs(actor.z - pose.z) < 6)
+      if (Math.abs(actor.x - pose.x) < obstacleRange && Math.abs(actor.z - pose.z) < obstacleRange)
         nearby.push({ ...actorFootprint(actor), base: GROUND, top: GROUND + 1.8 });
     }
     return nearby;
@@ -609,12 +609,15 @@ export function createActors(scene, { paths, places }) {
         ...(traffic.group.visible ? nearbyActors(collidableVehicles, collidableVehicles.length, pose) : []),
       ];
     },
-    update(deltaSeconds, walker, canStand) {
+    update(deltaSeconds, walker, canStand, escort) {
       const dt = Math.max(0, Math.min(0.12, deltaSeconds));
       time += dt;
       // Each frame starts a new set of passing claims. Stable drawing order
       // gives the first arrival priority without leaving a doorway reserved.
       const claims = [], occupied = [];
+      // The guide moves immediately after the traffic update. Reserve their
+      // current footprint so a passing bike or pedestrian cannot take it.
+      if (escort && Math.abs(escort.y - GROUND) < 1.5) claims.push(escort);
       if (walker && students.group.visible) for (let i = 0; i < students.count; i++) {
         const peer = studentOrder[i];
         if (Math.abs(peer.x - walker.x) < 7 && Math.abs(peer.z - walker.z) < 7) occupied.push(peer);
