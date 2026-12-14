@@ -28,7 +28,9 @@ The mapped academic and medical blocks each have **Façade** and **Roof** views.
 ```sh
 npm test          # Check routes, model details and walking collisions
 npm run check:walk # Test shared links, exits, Find and walking controls in Chromium
-npm run check:characters # Test the Gate 1 pilot and phone layouts in Chromium
+npm run check:characters # Test the guide, journal, outfits and phone layouts
+npm run export:preview # Package a standalone copy
+npm run check:offline # Verify offline conversation, recording, replay and GLB download
 npm run measure:stride # Measure planted-foot drift on both animated rigs
 npm run build     # Generate dist/ for a static web host
 npm run preview   # Serve the production build locally
@@ -62,11 +64,19 @@ The **Atmosphere** controls in **Walk settings** let you choose the time of day.
 | Cycle outdoors | **B**, or **Cycle mode** in the pause menu | **Cycle mode** in the pause menu |
 | Switch camera | **V**, scroll in or out, or select the camera button | Camera button |
 | Choose a route | **R** or **Route** | **Route** |
+| Find a student, building or room | **F** or **Find** | **Find** |
+| Talk to someone nearby | **E** or click the character | Tap the character or the talk prompt |
 | Inspect a sign | Click a building sign or entrance label, or look at it and press **E** | Tap a sign |
 | Pause | **Esc** or **Pause** | **Pause** |
 | Return to the map | **Exit Walk mode** in the pause menu, or **2** | **Exit Walk mode** in the pause menu |
 
 Start a route from **Gate 1** to **Block D** and look for Aisha beside the lane. Press **E**, tap the prompt or select a nearby character to talk. **Show the way** gives directions, **Walk me there** follows a student guide, and **Maybe later** keeps your current plan. If you explore the canteen, rejoin the guide or choose **Resume from here** to get directions on your own. The conversation portraits are renders of the project's Quaternius character models.
+
+In **Find**, search for **B008**, **B009** or **B017** on the ground floor of Block B, or **B115**, **B117** or **B139** on Level 1. Select **Walk to** beside the room number. The walker compares both front entrances, takes the courtyard stairs when needed and follows the line on the mini-map. Move to take control, then choose **Resume walk** to replan from where you are. Both modeled entrances have steps. Stairs-free routing can connect rooms on the same level inside. The side door by Yuba Coffee stays closed.
+
+Ask Kabir, Sana or Meera about a two-stop walk, or open **Pause → Campus journal**. You can pause an activity and resume from your next stop. Progress stays in the current tab until you opt into **Remember on this device**. The journal saves only check-in IDs and whether you’ve met Aisha. **Clear journal** erases them. A shared viewpoint never includes your journal or starts an activity.
+
+**Pause → Settings → Outfit and bag** switches between five looks. Companions walk alongside when there’s space and follow behind through narrow stretches. Students vary their activities with the campus clock. Bikes slow down for a crossing and stay in their lanes.
 
 Walking straight toward an open doorway can help you line up with the gap by up to 18 cm. Steer sideways or hold the precision key to take full control. Walk settings can disable doorway assistance and independent touch look.
 
@@ -78,7 +88,7 @@ Run `npm run measure:stride` to check both shipped rigs over 20 strides at three
 
 In development, enable **Show collision boxes** in Walk settings or open the atlas with `?walkDebug=1`. Blue outlines show nearby geometry and red highlights the last collision, including overhead obstructions. The tests walk from Gate 1 to every destination and back, and traverse the modeled walk-in interiors and hostel porches in both directions using the scene's collision geometry.
 
-Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible steps and courtyards. [Walk mode reference](https://lucknow-3d.vercel.app/)
+Walk uses WebGL 2 and covers the modeled grounds, approaches, and accessible steps and courtyards. [Walk mode reference](https://lucknow-3d.vercel.app/) · [Character and navigation checks](docs/character-checks.md)
 
 ## Coverage and sources
 
