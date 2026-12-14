@@ -297,6 +297,25 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     if (position.grounded) position.velocity = 0
   }
+  // Test a short passing lane and its return to the route against the same
+  // crowd and body used for movement. Require level support all the way, even
+  // on a route that would normally permit steps.
+  function clearPassage(position, lane, actors) {
+    const probe = { x: position.x, y: position.y, z: position.z }
+    for (const goal of lane) {
+      const dx = goal.x - probe.x, dz = goal.z - probe.z
+      const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .05))
+      for (let i = 0; i < count; i++) {
+        const x = probe.x + dx / count, z = probe.z + dz / count
+        const floor = supportAt(x, z, probe.y)
+        if (!floor || Math.abs(floor.y - position.y) > .11 || Math.abs(floor.y - probe.y) > .11 ||
+            actorContact(actors, probe, x, floor.y, z, footRadius)) return false
+        Object.assign(probe, floor)
+      }
+    }
+    return true
+  }
+
   function isStepFree(a, b, startHeight) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1])
     const count = Math.max(1, Math.ceil(length / .22))
@@ -328,7 +347,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     }
     return height
   }
-  return { spawn, restore, clear, advance, isStepFree, traverse, debugNearby, supportAt, doorwayOffset }
+  return { spawn, restore, clear, advance, isStepFree, traverse, debugNearby, supportAt, doorwayOffset, clearPassage }
 }
 
 const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])

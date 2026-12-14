@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWalkingView } from '../src/walking.js'
 import { createWalkSpace } from '../src/walk-space.js'
+import { actorFootprint, overlapsWalker } from '../src/walk-traffic.js'
 
 const bounds = [[-15, -15], [15, -15], [15, 15], [-15, 15]]
 const wall = { x: 0, z: 0, hw: 2, hd: .12, c: 1, s: 0, base: -.2, top: 2.5 }
@@ -9,27 +10,28 @@ const doorway = (half = .55) => [-1, 1].map(side => ({ ...wall, x: side * (wall.
 const event = (target, type, data) => target.dispatchEvent(Object.assign(new Event(type), data))
 
 // Use real inputs, camera, integration and collisions without a renderer.
-function walker(t, { point = [0, 5], boxes = [], hz = 60 } = {}) {
+function walker(t, { point = [0, 5], boxes = [], obstacles = [], hz = 60 } = {}) {
   globalThis.document = new EventTarget()
   globalThis.window = new EventTarget()
   const host = new EventTarget(), canvas = new EventTarget()
   host.focus = canvas.setPointerCapture = () => {}
   canvas.hasPointerCapture = () => false
   let sample
+  const messages = []
   const view = createWalkingView({
     host, canvas, reducedMotion: { matches: false },
     createSpace: () => createWalkSpace(bounds, boxes),
     createAvatar: () => ({ update() {}, dispose() {} }),
-    onMotion: report => { sample = report }, onChange() {}, invalidate() {},
+    onAutoStatus: text => messages.push(text), onMotion: report => { sample = report }, onChange() {}, invalidate() {},
   })
   t.after(() => { view.dispose(); delete globalThis.window; delete globalThis.document })
   assert.ok(view.start(point, 0, 0))
   return {
-    view, canvas,
+    view, canvas, messages,
     down: code => event(host, 'keydown', { code }),
     up: code => event(window, 'keyup', { code }),
     step(count = 1) {
-      for (let i = 0; i < count; i++) view.update(1 / hz, [])
+      for (let i = 0; i < count; i++) view.update(1 / hz, obstacles)
       return sample
     },
   }
@@ -119,4 +121,83 @@ test('a straight head-on collision reports the blocked motion without creeping s
   assert.ok(hit.requested > .04 && hit.travelled < .001)
   assert.equal(view.pose.x, 0)
   assert.ok(view.pose.z >= .4)
+})
+
+const person = { ...actorFootprint({ x: 0, z: 1, yaw: 0, halfLength: 0, radius: .3 }), base: -.2, top: 1.65 }
+const trip = [[0, 5], [0, -4]]
+
+test('a stationary student can be passed on a clear side before returning to the same route', t => {
+  const rail = { ...wall, x: 1.15, z: 1, hw: .12, hd: 4 }
+  const { view, step, messages } = walker(t, { obstacles: [person], boxes: [rail] })
+  let arrivals = 0, left = 0
+  view.followPath(trip, { onArrive: () => arrivals++ })
+  for (let i = 0; i < 420; i++) {
+    step()
+    assert.ok(!overlapsWalker(person, view.pose))
+    assert.ok(view.pose.x <= .75)
+    left = Math.min(view.pose.x, left)
+  }
+  assert.deepEqual(messages, [])
+  assert.equal(arrivals, 1)
+  assert.ok(left < -.6)
+  assert.ok(Math.hypot(view.pose.x, view.pose.z + 4) < .4)
+})
+
+test('a crossing student clears before a sidestep is needed', t => {
+  const obstacles = [person]
+  const { view, step } = walker(t, { obstacles })
+  view.followPath(trip)
+  step(100)
+  assert.ok(view.pose.z > 1.57 && view.autoWalking)
+  obstacles.pop()
+  step(190)
+  assert.equal(view.pose.x, 0)
+  assert.ok(view.pose.z < -3.6)
+})
+
+test('a blocked narrow lane stops safely instead of forcing a pass', t => {
+  const walls = [-.66, .66].map(x => ({ ...wall, x, z: 0, hw: .11, hd: 8 }))
+  const { view, step, messages } = walker(t, { obstacles: [person], boxes: walls })
+  view.followPath(trip, { onArrive: assert.fail })
+  step(300)
+  assert.equal(view.autoWalking, false)
+  assert.match(messages[0], /blocked/i)
+  assert.equal(view.pose.x, 0)
+})
+
+test('a wall within the arrival radius must not trigger the arrival callback', t => {
+  const { view, step, messages } = walker(t, { boxes: [wall] })
+  view.followPath([[0, 5], [0, -1]], { onArrive: assert.fail })
+  step(320)
+  assert.match(messages[0], /blocked/i)
+})
+
+test('manual input cancels a passing manoeuvre at once', t => {
+  const { view, step, down, messages } = walker(t, { obstacles: [person] })
+  view.followPath(trip, { onArrive: assert.fail })
+  for (let i = 0; i < 180 && !step().passing; i++) {}
+  assert.ok(step().passing)
+  down('KeyS')
+  assert.equal(view.autoWalking, false)
+  assert.equal(step(40).passing, false)
+  assert.deepEqual(messages, [])
+})
+
+test('auto-walk can pass separate people on the same leg', t => {
+  const second = { ...person, z: -3, az: -3 }
+  const { view, step, messages } = walker(t, { obstacles: [person, second] })
+  let arrivals = 0
+  view.followPath([[0, 5], [0, -7]], { onArrive: () => arrivals++ })
+  step(690)
+  assert.deepEqual(messages, [])
+  assert.equal(arrivals, 1)
+})
+
+test('passing stays on the same level when both sides have steps', t => {
+  const steps = [-1, 1].map(s => ({ ...wall, x: 1.45 * s, z: 1, hw: .9, hd: 4, top: .04, surface: true }))
+  const { view, step, messages } = walker(t, { boxes: steps, obstacles: [person] })
+  view.followPath(trip, { onArrive: assert.fail })
+  step(300)
+  assert.equal(view.pose.x, 0)
+  assert.match(messages[0], /blocked/i)
 })

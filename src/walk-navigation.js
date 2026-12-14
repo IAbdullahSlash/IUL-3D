@@ -36,6 +36,24 @@ export const ARRIVAL_RADIUS = 2.5
 
 const lookAhead = 1.6, cornerSlack = .3, arrival = ARRIVAL_RADIUS
 
+// A stopped walker can move around a person on the current straight
+// segment. Commit to one side only after checking the full return path.
+export function passingLane(pose, corner, clear) {
+  const dx = corner[0] - pose.x, dz = corner[1] - pose.z
+  const distance = Math.hypot(dx, dz)
+  if (distance < 2.4) return null
+  const at = (forward, side) => ({
+    x: pose.x + (dx * forward - dz * side) / distance,
+    z: pose.z + (dz * forward + dx * side) / distance,
+  })
+  const end = Math.min(3.4, distance)
+  for (const side of [.94, -.94, 1.65, -1.65]) {
+    const lane = [at(0, side), at(end - .9, side), at(end, 0)]
+    if (clear(lane)) return lane
+  }
+  return null
+}
+
 export function createPathFollower(points, { stopShort = .35 } = {}) {
   let index = 1, done = points.length < 2
   const end = points.at(-1)
@@ -45,6 +63,7 @@ export function createPathFollower(points, { stopShort = .35 } = {}) {
   return {
     get done() { return done },
     get points() { return points },
+    get nextCorner() { return points[index] },
     /** Length of the route in metres. */
     get total() { return starts.at(-1) },
     /**

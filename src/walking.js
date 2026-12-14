@@ -7,7 +7,7 @@ import { bindWalkTouch } from './walk-touch.js'
 import { createWalkGyro } from './walk-gyro.js'
 import { validWalkView } from './walk-viewpoints.js'
 import { createWalkCameraRig, resolveCameraClearance, walkFov } from './walk-camera.js'
-import { ARRIVAL_RADIUS, createPathFollower } from './walk-navigation.js'
+import { ARRIVAL_RADIUS, createPathFollower, passingLane } from './walk-navigation.js'
 import { seatHeading, sitPose, standingExit } from './walk-seats.js'
 
 const defaultZoom = 4.9
@@ -260,6 +260,7 @@ export function createWalkingView({
 
   function toggleCycle() {
     if (bench) { onAutoStatus('Stand up before riding.'); return }
+    cancelAuto()
     cycling = !cycling
     jogTime = 0
     report()
@@ -429,7 +430,7 @@ export function createWalkingView({
       if (!position || paused || points.length < 2) return false
       standUp()
       const [ex, ez] = points.at(-1)
-      const end = space.spawn([ex, ez], 0)
+      const end = space.supportAt(ex, ez, position.y) ?? space.spawn([ex, ez], 0)
       auto = {
         follower: createPathFollower(points, { stopShort }), target: { x: ex, y: end?.y ?? position.y, z: ez },
         follow: !gyro.enabled, stalled: 0, best: -Infinity, onArrive, onExit,
@@ -718,7 +719,8 @@ export function createWalkingView({
         const nearEnd = Math.hypot(end[0] - position.x, end[1] - position.z) <= ARRIVAL_RADIUS &&
           auto.follower.total - Math.max(auto.best, steer.progress) <= ARRIVAL_RADIUS + .5 &&
           Math.abs((auto.target.y ?? position.y) - position.y) <= .5
-        if (auto.follower.done || (auto.stalled > .8 && nearEnd)) {
+        const reached = auto.follower.done || (auto.stalled > .8 && nearEnd)
+        if (reached && this.reachesAtHeight(end, auto.target.y)) {
           const { onArrive } = auto
           cancelAuto()
           onArrive?.()
@@ -726,11 +728,25 @@ export function createWalkingView({
           onAutoStatus('Path blocked. Choose another spot.')
           cancelAuto()
         } else {
-          const dx = steer.x - position.x, dz = steer.z - position.z, gap = Math.hypot(dx, dz) || 1
-          const guidanceSpeed = 2.75 * pace * steer.speed
+          // A brief crossing needs only a wait. After 800 ms, test a local
+          // detour once. Never steer a manually controlled walker or bike.
+          if (auto.stalled > .8 && auto.actorBlocked && !auto.pass && !riding &&
+              position.grounded && steer.progress > (auto.lastPass ?? -Infinity) + .35) {
+            auto.lastPass = steer.progress
+            auto.pass = passingLane(position, auto.follower.nextCorner,
+              lane => space.clearPassage(position, lane, nearbyFigures))
+          }
+          const next = auto.pass?.[0]
+          if (next && Math.hypot(next.x - position.x, next.z - position.z) < .18) {
+            auto.pass.shift()
+            if (!auto.pass.length) auto.pass = null
+          }
+          const aim = auto.pass?.[0] ?? steer
+          const dx = aim.x - position.x, dz = aim.z - position.z, gap = Math.hypot(dx, dz) || 1
+          const guidanceSpeed = 2.75 * pace * (aim === steer ? steer.speed : .72)
           vx = guidanceSpeed * dx / gap
           vz = guidanceSpeed * dz / gap
-          if (auto.follow) {
+          if (auto.follow && aim === steer) {
             const delta = angleDelta(Math.atan2(dx, -dz), bearing) * (1 - Math.exp(-7 * dt))
             if (orbit) orbit.heading += delta
             else heading += delta
@@ -740,7 +756,9 @@ export function createWalkingView({
       const { x, z } = position
       const count = Math.max(1, Math.ceil(dt / 0.025))
       let blocker = null
-      const contact = onMotion ? hit => {
+      if (auto) auto.actorBlocked = false
+      const contact = onMotion || auto ? hit => {
+        if (auto && hit.radius !== undefined) auto.actorBlocked = true
         blocker = hit.radius !== undefined ? (hit.dx || hit.dz ? 'bike' : 'person')
           : hit.nx !== undefined ? 'boundary' : 'geometry'
         onContact?.(hit)
@@ -766,6 +784,7 @@ export function createWalkingView({
       stride.sprinting = sprint && !riding
       onMotion?.({
         dt, requested: targetSpeed * dt, travelled, blocker, offset, bearing, pace,
+        passing: !!auto?.pass?.length, stalled: auto?.stalled ?? 0,
         action: auto ? 'auto' : riding ? 'cycle' : !position.grounded ? 'air' :
           !targetSpeed ? 'stop' : precise ? 'precision' : sprint ? 'jog' : 'walk',
       })

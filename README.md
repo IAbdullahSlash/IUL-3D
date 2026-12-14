@@ -70,7 +70,7 @@ Start a route from **Gate 1** to **Block D** and look for Aisha beside the lane.
 
 Walking straight toward an open doorway can help you line up with the gap by up to 18 cm. Steer sideways or hold the precision key to take full control. Walk settings can disable doorway assistance and independent touch look.
 
-On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. The scene automatically reduces graphics and crowd density if the device struggles to render Walk mode smoothly.
+On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. Auto-walk waits briefly for passing students and bikes. If someone stays in the way, it checks for a clear, level path around them and back to the route. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. The scene automatically reduces graphics and crowd density if the device struggles to render Walk mode smoothly.
 
 Open **Pause → Viewpoints & replay** to copy a link to your exact position and view, save a named viewpoint to this browser, or record a walk and replay it as a short fly-through. Saved viewpoints also appear under **Saved**. The latest recording is kept in the current tab.
 
