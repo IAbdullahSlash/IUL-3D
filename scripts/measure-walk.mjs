@@ -15,12 +15,15 @@ const named = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
 const tiers = named.length ? named : ['low', 'standard', 'high']
 const stations = ['gate', 'garden', 'library', 'cafeteria', 'hospital', 'boys-hostel-south']
 
-const server = await createServer({ root, logLevel: 'warn', server: { port: 0, strictPort: false } })
+const server = await createServer({ root, logLevel: 'warn', server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false, watch: null } })
 let browser
 try {
   await server.listen()
   browser = await launchBrowser()
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  // Initial shader compilation on software WebGL can exceed the default
+  // action timeout even after the campus data finishes loading.
+  page.setDefaultTimeout(180_000)
   page.on('pageerror', (error) => console.error('Page error:', error.message))
   await page.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
   await page.waitForFunction(() => window.__atlasDebug?.complete, null, { timeout: 180_000 })
@@ -51,6 +54,7 @@ try {
       await page.evaluate(() => window.__atlasDebug.metricsReset())
       await page.waitForFunction(() => window.__atlasDebug.metrics().frames >= 2, null, { timeout: 240_000, polling: 500 })
       const m = await page.evaluate(() => window.__atlasDebug.metrics())
+      console.log(tier, station, 'sampled')
       rows.push({ tier, station, drawCalls: m.drawCalls, triangles: m.triangles, actors: m.actors, updateMs: m.updateMs })
     }
   }

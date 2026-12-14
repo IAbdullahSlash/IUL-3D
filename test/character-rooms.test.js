@@ -49,6 +49,23 @@ for (const { id, interior } of doors) for (const room of walkRooms) {
   })
 }
 
+test('all room pairs route on the correct floor even at the maximum frame interval', t => {
+  const view = testWalker(t)
+  for (const start of walkRooms) for (const end of walkRooms) {
+    if (start === end) continue
+    const spawn = router.route(doors[0].interior.spawn, start.code).path.at(-1)
+    assert.ok(view.startViewIn({ ...spawn, heading: 0, pitch: 0, zoom: 4 }, { space, interior: 'block-b-interior' }))
+    const plan = router.route(view.pose, end.code)
+    assert.ok(plan, start.code + ' to ' + end.code)
+    assert.equal(!!router.route(view.pose, end.code, true), start.floor === end.floor)
+    let arrivals = 0
+    assert.ok(view.followPath(plan.points, { endHeight: plan.endHeight, onArrive: () => arrivals++ }))
+    for (let i = 0; i < 800 && view.autoWalking; i++) view.update(.24, [])
+    assert.equal(arrivals, 1)
+    assert.ok(blockBZoneLabel(view.pose).includes(end.code), start.code + ' to ' + end.code)
+  }
+})
+
 test('room planner rejects unmodeled destinations and unsupported floor changes', () => {
   assert.equal(walkRooms.length, 6)
   const start = doors[0].interior.spawn
