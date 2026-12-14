@@ -32,6 +32,7 @@ npm run check:guides # Walk all 17 guided trips past queues and moving traffic
 npm run check:characters # Test the guide, journal, outfits and phone layouts
 npm run export:preview # Package a standalone copy
 npm run check:offline # Verify offline conversation, recording, replay and GLB download
+npm run measure:walk -- low --compare # Verify 24 campus views with and without visibility checks
 npm run measure:stride # Measure planted-foot drift on both animated rigs
 npm run build     # Generate dist/ for a static web host
 npm run preview   # Serve the production build locally
@@ -77,11 +78,11 @@ In **Find**, search for **B008**, **B009** or **B017** on the ground floor of Bl
 
 Ask Kabir, Sana or Meera about a two-stop walk, or open **Pause → Campus journal**. You can pause an activity and resume from your next stop. Progress stays in the current tab until you opt into **Remember on this device**. The journal saves only check-in IDs and whether you’ve met Aisha. **Clear journal** erases them. A shared viewpoint never includes your journal or starts an activity.
 
-**Pause → Settings → Outfit and bag** switches between five looks. Companions walk alongside when there’s space and follow behind through narrow stretches. Students vary their activities with the campus clock. Bikes slow down for a crossing and stay in their lanes.
+**Pause → Settings → Outfit and bag** switches between five looks. Companions walk alongside when there’s space and follow behind through narrow stretches. Outside Block D, Zoya and Imran take turns gesturing and pause when you talk to either of them. In the afternoon, look for Rohan reading beside the library approach. Bikes slow down for a crossing and stay in their lanes.
 
 Walking straight toward an open doorway can help you line up with the gap by up to 18 cm. Steer sideways or hold the precision key to take full control. Walk settings can disable doorway assistance and independent touch look.
 
-On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. Auto-walk waits briefly for passing students and bikes. If someone stays in the way, it checks for a clear, level path around them and back to the route. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. The scene automatically reduces graphics and crowd density if the device struggles to render Walk mode smoothly.
+On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. Auto-walk waits briefly for passing students and bikes. When a queue blocks the path, the walker and guide check for a clear, level way around it and try again as gaps open. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. The scene automatically reduces graphics and crowd density if the device struggles to render Walk mode smoothly.
 
 Open **Pause → Viewpoints & replay** to copy a link to your exact position and view, save a named viewpoint to this browser, or record a walk and replay it as a short fly-through. Saved viewpoints also appear under **Saved**. The latest recording is kept in the current tab.
 
