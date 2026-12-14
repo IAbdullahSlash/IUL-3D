@@ -242,6 +242,21 @@ export function createWalkAudio(paths, canteen) {
   }
 
   return {
+    // The journal always shows the matching caption, including with sound off.
+    checkIn() {
+      if (!enabled || !playing || context?.state !== 'running') return
+      const tone = context.createOscillator(), gain = context.createGain()
+      const now = context.currentTime
+      tone.frequency.setValueAtTime(523.25, now)
+      tone.frequency.setValueAtTime(659.25, now + .11)
+      gain.gain.setValueAtTime(.0001, now)
+      gain.gain.exponentialRampToValueAtTime(.08, now + .02)
+      gain.gain.exponentialRampToValueAtTime(.0001, now + .36)
+      tone.connect(gain).connect(master)
+      tone.onended = () => { tone.disconnect(); gain.disconnect() }
+      tone.start(now)
+      tone.stop(now + .37)
+    },
     async setEnabled(next) {
       const id = ++request
       enabled = next

@@ -1928,6 +1928,25 @@ dialog::backdrop {
   background: #deeee4;
   border-color: #7aab91;
 }
+#walk-outings section {
+  border-top: 1px solid var(--line, #d8ddd6);
+  padding: 12px 0;
+}
+#walk-outings h3 {
+  font-size: 15px;
+  margin: 0;
+}
+#walk-outings p {
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+#walk-outings .secondary {
+  margin: 0;
+  width: 100%;
+}
+#walk-journal-status:empty {
+  display: none;
+}
 #walk-jump-dialog .primary {
   margin-top: 12px;
 }

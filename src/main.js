@@ -17,6 +17,8 @@ import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
 import { campusNpcs } from './campus-npcs.js'
+import { walkOutfits } from './character-pack.js'
+import { createWalkJournal, outings } from './walk-journal.js'
 import { dialogues } from './campus-dialogue.js'
 import { defaultWalkHour } from './walk-atmosphere.js'
 import { campusTime, clockLabel, isNightHour } from './walk-clock.js'
@@ -222,6 +224,16 @@ $('#app').innerHTML = `<header class="topbar">
     <button class="primary" data-action="jump-walk" disabled>${icon('map-pin', 16)} Jump</button>
   </div>
 </dialog>
+<dialog id="walk-journal-dialog" aria-labelledby="walk-journal-title">
+  <div class="modal-body">
+    <div class="modal-head"><h2 id="walk-journal-title">Campus journal</h2><button class="icon-btn" data-action="close-walk-journal" aria-label="Back to pause menu">${icon('x', 18)}</button></div>
+    <p class="walk-modal-note">Try a two-stop walk from a campus character. Pause anytime and pick up at your next stop.</p>
+    <div id="walk-outings"></div>
+    <label class="walk-option"><input type="checkbox" id="walk-remember"> Remember on this device<small>Only activity progress and meeting Aisha are saved. Shared links leave these out.</small></label>
+    <button class="secondary" data-action="reset-journal">Clear journal</button>
+    <p class="walk-modal-note" role="status" id="walk-journal-status"></p>
+  </div>
+</dialog>
 <dialog id="walk-pause-dialog" aria-labelledby="walk-pause-title">
   <div class="modal-body">
     <div class="modal-head"><h2 id="walk-pause-title">Walk paused</h2></div>
@@ -230,6 +242,7 @@ $('#app').innerHTML = `<header class="topbar">
       <button class="secondary" data-action="walk-view"><span>First person</span></button>
       <button class="secondary" data-action="walk-cycle" aria-pressed="false" aria-keyshortcuts="B">Cycle mode</button>
       <p id="walk-cycle-status" class="walk-modal-note" hidden>Cycle mode resumes outdoors.</p>
+      <button class="secondary" data-action="walk-journal" aria-haspopup="dialog">${icon('bookmark', 16)} Campus journal</button>
       <button class="secondary" data-action="walk-spots">${icon('bookmark', 16)} Viewpoints &amp; replay</button>
       <button class="secondary" data-action="open-walk-jump" aria-haspopup="dialog">${icon('map-pin', 16)} Jump to a place</button>
       <button class="secondary" data-action="walk-settings" aria-haspopup="dialog">${icon('list', 16)} Settings</button>
@@ -241,6 +254,8 @@ $('#app').innerHTML = `<header class="topbar">
 <dialog id="walk-settings-dialog" aria-labelledby="walk-settings-title">
   <div class="modal-body walk-settings-body">
     <div class="modal-head"><h2 id="walk-settings-title">Walk settings</h2><button class="icon-btn" data-action="close-walk-settings" aria-label="Close walk settings">${icon('x')}</button></div>
+    <label>Outfit and bag <select id="walk-outfit" aria-describedby="walk-outfit-status">${walkOutfits.map(({id, label}) => `<option value="${id}">${label}</option>`).join('')}</select></label>
+    <p id="walk-outfit-status" class="walk-modal-note" role="status" hidden></p>
     <label>Look sensitivity <input id="walk-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1"></label>
     <label>Third-person camera distance <input id="walk-camera-distance" type="range" min="2.5" max="7.2" step="0.1" value="4.9"></label>
     <label class="walk-option"><input id="walk-invert-look" type="checkbox"> Invert vertical look</label>
@@ -312,6 +327,7 @@ $('#app').innerHTML = `<header class="topbar">
 
 const walkRoutePicker = $('#walk-route-picker')
 const walkSettingsDialog = $('#walk-settings-dialog')
+const walkJournalDialog = $('#walk-journal-dialog')
 const walkPauseDialog = $('#walk-pause-dialog')
 const walkJumpDialog = $('#walk-jump-dialog')
 const walkLandmarkDialog = $('#walk-landmark-dialog')
@@ -974,12 +990,12 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   $('#walk-guidance-panel').hidden = false
   const nav = walkNav
   const name = byId(nav.to).shortName
-  let complete = nav.arrived && activeTour?.index === firstDayTour.length - 1
+  let complete = nav.arrived && activeTour?.index === tourStops().length - 1
   const reached = `You’ve reached ${nav.to === 'library' ? 'the ' : ''}${name}`
   if (nav.arrived) {
     // Arrived: keep showing it (also after walking back out of a building).
     $('#walk-instruction').textContent = complete ? 'Tour complete' : reached
-    $('#walk-remaining').textContent = complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''
+    $('#walk-remaining').textContent = complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${tourStops().length}` : ''
     return
   }
   // Resume from the actual exit or the spot where we left our guide.
@@ -1019,9 +1035,14 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
       updateGuideButtons(null)
     }
     nav.arrived = true
+    const outing = activeTour?.outing
+    if (outing && journal.arrive(outing, nav.to)) {
+      showNpcSpeech({ name: npcScripts.get(outing.host).name, line: outing.notes[activeTour.index] })
+      scene.playCheckIn()
+    }
     // An automatic walk along this route ends where guidance announces arrival.
     if (nav.autoWalk && scene.walking.autoWalking) scene.walking.stopAutoWalk()
-    complete = activeTour?.index === firstDayTour.length - 1
+    complete = activeTour?.index === tourStops().length - 1
   }
   if (nav.arrived || Math.abs(view.progress - (nav.renderedProgress ?? 0)) >= .15) {
     nav.renderedProgress = view.progress
@@ -1031,8 +1052,8 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   if (view.announce && !view.rerouted) $('#announcer').textContent = nav.arrived ? cue : view.announce
   $('#walk-instruction').textContent = cue
   $('#walk-remaining').textContent = nav.arrived
-    ? (complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${firstDayTour.length}` : '')
-    : `${Math.max(1, Math.round(view.remaining))} m remaining${nav.stairsFree ? ' · Stairs-free' : ''}${activeTour ? ` · Stop ${activeTour.index + 1} of ${firstDayTour.length}` : ''}`
+    ? (complete ? reached : activeTour ? `Stop ${activeTour.index + 1} of ${tourStops().length}` : '')
+    : `${Math.max(1, Math.round(view.remaining))} m remaining${nav.stairsFree ? ' · Stairs-free' : ''}${activeTour ? ` · Stop ${activeTour.index + 1} of ${tourStops().length}` : ''}`
   $('#walk-arrival-details').hidden = !nav.arrived
   $('#walk-next-stop').hidden = !nav.arrived || !activeTour || complete
   const arrow = nav.arrived ? null : view.maneuver
@@ -1265,11 +1286,56 @@ function showNpcSpeech({ name, line }) {
 // The talk panel shows one node of the NPC's dialogue (campus-dialogue.js) and
 // the choices it offers, plus the right goodbye while someone walks with you.
 let walkTalkChoices = []
-let metAisha = false
+const journal = createWalkJournal()
+const outingFor = id => outings.find(outing => outing.host === id)
+function tourStops() {
+  return activeTour?.outing?.stops ?? firstDayTour
+}
+function renderJournal() {
+  $('#walk-remember').checked = journal.saved
+  $('#walk-journal-status').textContent = ''
+  $('#walk-outings').replaceChildren(...outings.map(outing => {
+    const index = journal.progress(outing)
+    const active = activeTour?.outing === outing && !walkNav?.arrived
+    const done = index === outing.stops.length
+    const row = document.createElement('section')
+    const heading = document.createElement('h3')
+    heading.textContent = outing.title + ' · ' + npcScripts.get(outing.host).name
+    const detail = document.createElement('p')
+    detail.textContent = outing.stops.map((stop, i) => (i < index ? '✓ ' : '') + byId(stop).shortName).join(' → ')
+    row.append(heading, detail)
+    const button = document.createElement('button')
+    button.className = 'secondary'
+    button.dataset.host = outing.host
+    button.dataset.action = active ? 'pause-outing' : 'start-outing'
+    const replacing = (walkNav && !walkNav.arrived || roomTrip && !roomTrip.arrived) && !active
+    button.textContent = done ? 'Completed' : active ? 'Pause activity'
+      : replacing ? 'Replace route with activity' : journal.started(outing) ? 'Resume activity' : 'Start activity'
+    button.disabled = done
+    row.append(button)
+    return row
+  }))
+}
+function startOuting(outing) {
+  if (!outing) return
+  const index = journal.progress(outing)
+  if (!outing.stops[index]) return
+  if (walkTalkDialog.open) walkTalkDialog.close()
+  if (walkJournalDialog.open) walkJournalDialog.close()
+  if (walkPauseDialog.open) walkPauseDialog.close()
+  if (routeFromHere(outing.stops[index], { outing, index })) {
+    journal.start(outing)
+    showWalkMessage(outing.title + ' · Follow the route at your own pace.')
+  }
+}
 function talkChoices(npc, options) {
   const escort = scene.escort
   const withYou = escort?.id === npc.id
   const choices = options.filter((option) => !(option.join && (withYou || !npc.companion)))
+  const outing = outingFor(npc.id)
+  if (outing && options === dialogues[npc.id].start.options && journal.progress(outing) < outing.stops.length) {
+    choices.push({ label: 'Tell me about ' + outing.title, outing })
+  }
   if (withYou) choices.unshift({ label: escort.kind === 'guide' ? 'Let’s stop here, thanks' : 'You can head back now', leave: true })
   return choices
 }
@@ -1311,10 +1377,10 @@ function openWalkTalk(id) {
   $('#walk-talk-role').textContent = `${npc.role} · fictional character`
   const escort = scene.escort
   if (escort?.id === id) renderTalk(npc, escort.kind === 'guide' ? 'Still with me? We are nearly there.' : 'What is it?', null, talkChoices(npc, dialogues[id].start.options))
-  else if (id === 'aisha' && metAisha) {
+  else if (id === 'aisha' && journal.metAisha) {
     renderTalk(npc, 'Welcome back! Where are you headed this time?', null, talkChoices(npc, dialogues[id].start.options))
   } else renderNode(npc, 'start')
-  if (id === 'aisha') metAisha = true
+  if (id === 'aisha') journal.meetAisha()
   walkTalkDialog.showModal()
   walkTalkDialog.querySelector('[data-action="walk-talk-option"]')?.focus()
 }
@@ -1322,6 +1388,14 @@ function chooseWalkTalkOption(index) {
   const npc = npcScripts.get(walkTalkId)
   const option = walkTalkChoices[index]
   if (!npc || !option) return
+  if (option.outing) {
+    const outing = option.outing
+    const label = walkNav && !walkNav.arrived || roomTrip && !roomTrip.arrived ? 'Replace route with activity'
+      : journal.started(outing) ? 'Resume activity' : 'Start activity'
+    renderTalk(npc, outing.invite, null, [{ label, startOuting: outing }, { label: 'Maybe later', next: 'start' }])
+    return
+  }
+  if (option.startOuting) return startOuting(option.startOuting)
   if (option.next) return renderNode(npc, option.next)
   if (option.about) {
     const place = byId(option.about)
@@ -1741,12 +1815,37 @@ document.addEventListener('click', (ev) => {
       syncEscortBar()
       break
     }
+    case 'walk-journal':
+      renderJournal()
+      walkJournalDialog.showModal()
+      break
+    case 'close-walk-journal':
+      walkJournalDialog.close()
+      break
+    case 'pause-outing':
+      if (activeTour?.outing?.host === target.dataset.host) {
+        clearWalkGuidance(false)
+        renderJournal()
+        $('#walk-journal-status').textContent = 'Paused. Resume here when you’re ready.'
+      }
+      break
+    case 'start-outing':
+      startOuting(outingFor(target.dataset.host))
+      break
+    case 'reset-journal': {
+      const removed = journal.reset()
+      if (activeTour?.outing) clearWalkGuidance(false)
+      renderJournal()
+      $('#walk-journal-status').textContent = removed ? 'Journal cleared.' : 'Session cleared. Device storage is unavailable.'
+      break
+    }
     case 'walk-tour':
       routeFromHere(firstDayTour[0], { index: 0 })
       break
     case 'next-walk-stop': {
       const index = (activeTour?.index ?? -1) + 1
-      if (walkNav?.arrived && index < firstDayTour.length) routeFromHere(firstDayTour[index], { index }, walkNav.stairsFree)
+      const stops = tourStops()
+      if (walkNav?.arrived && activeTour && index < stops.length) routeFromHere(stops[index], { ...activeTour, index }, walkNav.stairsFree)
       break
     }
     case 'start-walk-route': {
@@ -1998,6 +2097,12 @@ document.addEventListener('input', async (ev) => {
     walkLiveTime = ev.target.checked
     if (walkLiveTime) syncWalkClock(true)
     else showWalkHour(Number($('#walk-hour').value), false)
+  } else if (ev.target.id === 'walk-remember') {
+    const ok = journal.remember(ev.target.checked)
+    ev.target.checked = journal.saved
+    $('#walk-journal-status').textContent = ok
+      ? journal.saved ? 'Saved on this device.' : 'Only remembered until this page closes.'
+      : 'Device storage is unavailable. Your progress still works for this session.'
   } else if (ev.target.id === 'walk-sound') {
     const status = $('#walk-sound-status')
     status.hidden = true
@@ -2005,6 +2110,13 @@ document.addEventListener('input', async (ev) => {
       ev.target.checked = false
       status.textContent = 'Sound could not start in this browser.'
       status.hidden = false
+    }
+  } else if (ev.target.id === 'walk-outfit') {
+    const status = $('#walk-outfit-status')
+    status.hidden = scene.setWalkOutfit(ev.target.value)
+    if (!status.hidden) {
+      status.textContent = 'This outfit hasn’t loaded yet. Your current look stays on.'
+      ev.target.value = scene.walkOutfit
     }
   } else if (ev.target.id === 'walk-quality') {
     scene.setGraphicsQuality(ev.target.value)
@@ -2081,7 +2193,7 @@ walkTalkDialog.addEventListener('close', () => {
   if (walkTalkId) scene.endConversation(walkTalkId)
   walkTalkId = null
 })
-for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJumpDialog, walkSpotsDialog, walkTalkDialog, walkFindDialog]) {
+for (const dialog of [walkRoutePicker, walkSettingsDialog, walkLandmarkDialog, walkPauseDialog, walkJournalDialog, walkJumpDialog, walkSpotsDialog, walkTalkDialog, walkFindDialog]) {
   dialog.addEventListener('close', () => {
     if (!state.walking || walkJumping || walkReplaying || walkPreview || document.querySelector('dialog[open]')) return
     // The last walk dialog to close resumes walking, whichever one paused it.

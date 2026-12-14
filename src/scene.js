@@ -31,7 +31,7 @@ import {createInteractionFocus,selectInteractable} from './walk-interactions.js'
 import {createEscortTalk} from './walk-escort.js'
 import {seatFromAnchor} from './walk-seats.js'
 import {findApproachPoint,planWalkPath} from './walk-navigation.js'
-import {characterIds,characterPack} from './character-pack.js'
+import {characterIds,characterPack,walkOutfits} from './character-pack.js'
 import {createAnimatedCharacter,loadCharacterPack,loadFigureLooks} from './walk-character.js'
 import {createCrowdCharacters} from './crowd-characters.js'
 import {selectVisibleCells} from './walk-world-budget.js'
@@ -204,6 +204,24 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     selectVisibleCells(kit.meshes,pose,graphics().drawRange,graphics().detailRange)
   }
   let walkAvatar=null, charactersRequested=false, disposed=false
+  let characterModels=null, outfit=characterPack.player
+  function attachPlayer(player,id){
+    const host=activeWorld==='block-b' && blockBInterior.scene ? blockBInterior.scene : world
+    player.group.userData.outfit=id
+    player.group.visible=false
+    host.add(player.group)
+    walkAvatar.useCharacter(player)
+    outfit=id
+    markDirty()
+  }
+  function setWalkOutfit(id){
+    if(!walkOutfits.some(option=>option.id===id))return false
+    if(id===outfit)return true
+    const model=characterModels?.get(id)
+    if(!model || !walkAvatar || disposed)return false
+    attachPlayer(createAnimatedCharacter(model,{name:'Walk character'}),id)
+    return true
+  }
   // Animated characters load after the first walk starts; until then, and if
   // they fail, the procedural figures stay. Shaders compile before they show.
   function loadCharacters(){
@@ -227,8 +245,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       for(const character of [player,...byNpc.values()].filter(Boolean))warm.remove(character.group)
       if(disposed){for(const character of [player,...byNpc.values()])character?.dispose();crowdCharacters?.dispose();return}
       // A walk that is already inside Block B gets its character there.
-      const host=activeWorld==='block-b' && blockBInterior.scene ? blockBInterior.scene : world
-      if(player){host.add(player.group);player.group.visible=false;walkAvatar?.useCharacter(player)}
+      characterModels=models
+      if(player)attachPlayer(player,characterPack.player)
       npcView?.attachCharacters(byNpc,()=>graphics().animatedNpcs)
       markDirty()
     })
@@ -1196,6 +1214,9 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       return graphics().name
     },
     get graphicsQuality(){return {mode:qualityMode,tier:graphics().name}},
+    setWalkOutfit,
+    get walkOutfit(){return outfit},
+    playCheckIn(){walkAudio.checkIn()},
     setWalkSound(enabled){return walkAudio.setEnabled(enabled)},
     get walkSession(){return session.state},
     /** The NPC turns to the walker and the view turns to the NPC; endConversation releases both. */

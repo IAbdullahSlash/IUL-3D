@@ -8,6 +8,15 @@
 // with flat colours baked into vertex colours, so it is one draw call per
 // body part. Figures stand at real height in metres with their feet at the
 // origin. One animation file per rig serves every figure on it.
+// Walk settings use looks from the existing CC0 pack. Both body rigs use
+// the same walker, collision body, camera and distance-driven animation.
+export const walkOutfits = [
+  { id: 'player', label: 'Navy hoodie · Olive pack' },
+  { id: 'crowd-3', label: 'Maroon hoodie · Black pack' },
+  { id: 'crowd-6', label: 'Blue shirt · Teal pack' },
+  { id: 'crowd-8', label: 'Lilac top · Violet pack' },
+  { id: 'crowd-2', label: 'Gold top · Sling bag' },
+]
 const hair = '#1b1512'
 export const characterPack = {
   name: 'Ultimate Modular Men & Women',
