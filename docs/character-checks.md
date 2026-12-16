@@ -1,6 +1,16 @@
 # Character and navigation checks
 
-## Plan review · 16 December 2026
+## Phone and access checks · 16 December 2026
+
+**W25** remains open for physical Android Chrome and iPhone Safari. The public `?walkCheck=1` link starts at Gate 1 and offers an opt-in tour. The timer measures 15 active minutes even if the tour finishes earlier. A foreground stall of more than a second used to restart the graphics controller on every sample. Auto now counts repeated stalls, keeps isolated pauses out of its decision and still discards hidden-tab time. The exported statistics retain slow frames, including during tier changes. Each five-minute summary shows how the walk changed over time. A change in frame time alone cannot establish device temperature.
+
+**W27** now includes an audit of the modeled route from every gate to each of 29 other places, 18 indoor stops and six Block B rooms. Run `npm run check:access -- access.csv` for 159 rows with distance estimates and field questions. The audit checks both Block B thresholds, both directions of every available stairs-free indoor trip and the building approaches. Every gate has 13 named destinations and six indoor stops reachable both ways without modeled steps. All five hostel routes end outdoors. Check visitor permissions, gate hours and continuous accessible paths with staff.
+
+An earlier check counted the hospital and Examination Cell lobbies as stairs-free because their remaining rise above the pavement was within the paving tolerance. The model now identifies the stair treads directly. The tests reject those crossings both ways, and preserve short level walks within either lobby.
+
+Run `npm run check:deployment` against the current local production build. For the live branch, provide `-- HTTPS_URL EXPECTED_SHA`. This uses the public controls to start the guided test, rotate the viewport, download a report, check the revision and verify the two stair warnings and the OPD route. Record any authentication or network failure separately from a successful deployment status.
+
+## Earlier plan review · 16 December 2026
 
 The application checks below used `9964afe` on the characters branch. Later commits add test scripts and documentation. The comparison uses the plan’s original revision `159f6e8`. Both used the same dependency lockfile. The [offline field sheet](walk-field-checks.html) covers the three items that still need evidence outside the development environment.
 
@@ -78,7 +88,7 @@ These are directed trips between 30 named places, excluding trips to the same pl
 
 The campus test starts at each of the new stops and Gate 1. It checks 306 directed trips between different stops, 36 Gate 1 trips and 19 starts already at the destination. Each must finish on the right floor within 36 cm of its target, with one arrival. This test uses the actual collision geometry at 240 ms per update without moving pedestrians. The separate guide runs below include traffic.
 
-From Gate 1, eight of the 18 stops have modeled stairs-free paths. They are the Examination Cell lobby, OPD entrance lobby and atrium, both canteen stops, hospital entrance lobby, Medical Block lobby and gym floor. Each segment is checked, including the last approach inside the building. These results describe the reconstruction. Physical access requires confirmation on site.
+From each of the three gates, six of the 18 stops have modeled stairs-free paths. They are the OPD entrance lobby and atrium, both canteen stops, Medical Block lobby and gym floor. Each segment is checked, including the last approach inside the building. These results describe the reconstruction. Physical access requires confirmation on site.
 
 ### How the guide trips work
 

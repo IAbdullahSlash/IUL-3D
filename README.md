@@ -29,6 +29,7 @@ The mapped academic and medical blocks each have **Façade** and **Roof** views.
 npm test          # Check routes, model details and walking collisions
 npm run check:walk # Test shared links, exits, Find and walking controls in Chromium
 npm run check:routes # Walk every ordered pair of places and each available stairs-free route
+npm run check:access -- access.csv # Compare gate approaches, indoor stops and Block B rooms
 npm run check:guides # Walk all 17 guided trips past queues and moving traffic
 npm run check:characters # Test the guide, journal, outfits and phone layouts
 npm run export:preview # Package a standalone copy
@@ -38,6 +39,7 @@ npm run measure:stride # Measure planted-foot drift on both animated rigs
 npm run build     # Generate dist/ for a static web host
 npm run check:phone # Test touch, both share links and timing downloads against the production build
 npm run check:field # Test the offline field sheet with sample results
+npm run check:deployment # Try the guided phone test and stairs-free search against dist/
 npm run preview   # Serve the production build locally
 ```
 
@@ -90,6 +92,10 @@ Walking straight toward an open doorway can help you line up with the gap by up 
 On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. Auto-walk waits briefly for passing students and bikes. When a queue blocks the path, the walker and guide check for a clear, level way around it and try again as gaps open. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. In **Auto**, the renderer reduces detail and crowd density if frames slow down. If Low is still too slow, the 3D view can drop to 85% or 72% resolution. The menus and labels stay at their original size. Sustained smooth walking restores resolution. Choose a fixed tier to keep the same settings throughout a walk.
 
 To measure performance, open **Pause → Settings → Check performance**. Start a measurement, resume walking, then reopen Settings to see average frames per second, median frame time and the 95th percentile. A lower frame time means smoother movement. Measurement stops after 15 active minutes or when you leave Walk. Select **Download results (.json)** before reloading to keep the latest result. The file separates graphics tiers and resolution changes and includes approximate JavaScript memory use when available. It contains no locations or controls.
+
+For a repeatable phone check, add `?walkCheck=1` to the atlas URL. Choose **Start guided test** and use **Next stop** after each arrival. The walk goes from Gate 1 to the canteen, Block B, the ground and back to Gate 1. Use **Resume walk** if you take over. The measurement ends after 15 active minutes, independently of tour progress. Download the JSON from **Pause → Settings → Check performance** before closing the tab. The file includes five-minute summaries to help spot changes over time. Heat and total device memory require separate observations.
+
+To test a hosted branch from a machine with access, run `npm run check:deployment -- https://your-preview.vercel.app COMMIT` with the deployment URL and expected Git SHA. Vercel builds record the public commit hash if the platform supplies it. Use `VITE_CAMPUS_REVISION` to stamp a build explicitly.
 
 Download the [Walk field sheet](docs/walk-field-checks.html) and open the HTML file in a browser. It works offline. Import timing files, record anonymous visitor feedback and note which entrances campus staff have confirmed. Use **Save notes** to keep an editable copy or **Print or save PDF** to share the results.
 
