@@ -144,11 +144,15 @@ function validate(data) {
   expect(data.profiles.every(p => sample(p) && tiers.includes(p.tier)
     && (p.mode === 'auto' || p.mode === p.tier) && [1,.85,.72].includes(p.scale)))
   expect(data.profiles.reduce((count, p) => count + p.count, 0) === data.count)
+  if (data.periods !== undefined) {
+    expect(Array.isArray(data.periods) && data.periods.length >= 1 && data.periods.length <= 3)
+    expect(data.periods.every(sample) && data.periods.reduce((n, p) => n + p.count, 0) === data.count)
+  }
   const heap = data.jsHeapMB
   expect(heap === null || heap && [heap.start, heap.peak, heap.end].every(number))
   // Limit saved data to the displayed metrics, even for hand-edited files.
   return JSON.parse(JSON.stringify(data, ['format','revision','count','seconds','fps','p95','median',
-    'profiles','mode','tier','scale','jsHeapMB','start','peak','end']))
+    'profiles','periods','mode','tier','scale','jsHeapMB','start','peak','end']))
 }
 function draw(i) {
   const r = results[i]
@@ -170,6 +174,9 @@ function draw(i) {
     lines.push(label + ' at ' + Math.round(p.scale * 100) + '% · ' + p.count + ' frames · p95 ' + ms(p.p95)
       + (p.p95 > goal ? ' · above target' : ''))
   }
+  if (r.periods?.length > 1) r.periods.forEach((p, i) => {
+    lines.push('After ' + (i * 5) + ' min · ' + p.seconds + ' s · ' + p.fps + ' fps · p95 ' + ms(p.p95))
+  })
   lines.push(heap ? 'JS heap in MB, start / sampled peak / end · ' + [heap.start, heap.peak, heap.end].join(' / ') : 'JS heap unavailable')
   out.value = lines.join('\n')
 }

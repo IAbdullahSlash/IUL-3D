@@ -42,6 +42,14 @@ try {
   })
   await select('#import0', data)
   await page.getByText(/Full duration/).waitFor()
+  assert.match(await page.innerText('#reading0'), /After 10 min · 300 s · 50 fps/)
+  await select('#import0', { ...data, periods: data.periods.slice(1) })
+  await page.getByText(/Could not read/).waitFor()
+  // Retain compatibility with exports written before the five-minute breakdown.
+  const { periods, ...olderReport } = data
+  await select('#import1', olderReport)
+  assert.match(await page.innerText('#reading1'), /Full duration/)
+  assert.doesNotMatch(await page.innerText('#reading1'), /After 10 min/)
   if (process.argv[2]) {
     await page.setInputFiles('#import1', process.argv[2])
     await page.getByText(/Short run/).waitFor()

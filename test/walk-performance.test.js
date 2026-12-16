@@ -77,6 +77,7 @@ test('a completed walk reports delivered frames by tier, not the settings select
       { mode: 'auto', tier: 'standard', scale: 1, seconds: 60, count: 3000, median: 20, p95: 20, fps: 50 },
       { mode: 'auto', tier: 'low', scale: .85, seconds: 1, count: 25, median: 40, p95: 40, fps: 25 },
     ],
+    periods: [{ seconds: 61, count: 3025, median: 20, p95: 20, fps: 50 }],
     jsHeapMB: { start: 40, peak: 58, end: 45 },
   })
   timing.start()
@@ -92,4 +93,57 @@ test('missing memory permission is explicit and export omits an invalid build id
   const report = timing.report('unknown')
   assert.equal(report.jsHeapMB, null)
   assert.equal(report.revision, null)
+})
+
+test('Auto steps down after repeated one-second stalls without counting an isolated pause', () => {
+  const quality = createWalkQuality({ initialLevel: 1 })
+  let now = 0
+  const frame = ms => quality.sample(now += ms, 60)
+  frame(0)
+  for (let i = 0; i < 15; i++) {
+    assert.equal(frame(1600), false)
+    for (let j = 0; j < 30; j++) assert.equal(frame(17), false)
+  }
+  for (let i = 0; i < 6; i++) assert.equal(frame(1267), false)
+  assert.equal(frame(1267), true)
+  assert.equal(quality.level, 0)
+  assert.equal(quality.scale, 1)
+  // A change in tab visibility must discard even a very slow frame.
+  for (let i = 0; i < 12; i++) {
+    quality.reset()
+    assert.equal(frame(1500), false)
+    assert.equal(frame(1200), false)
+  }
+  assert.equal(quality.scale, 1)
+})
+
+test('a mix of sub-second and longer stalls reduces resolution on Low', () => {
+  const quality = createWalkQuality({ initialLevel: 0, cooldownMs: 0 })
+  let t = 0
+  quality.sample(t, 30)
+  for (let i = 0; i < 22; i++) quality.sample(t += i % 2 ? 1300 : 880, 30)
+  assert.equal(quality.scale, .72)
+  assert.equal(quality.level, 0)
+})
+
+test('five-minute readings expose later slowdowns and completion fires only on reaching the active limit', () => {
+  const timing = createWalkTiming()
+  let completions = 0
+  timing.start(() => completions++)
+  timing.frame(0)
+  timing.frame(50)
+  timing.stop()
+  assert.equal(completions, 0)
+  timing.start(() => completions++)
+  for (const [start, step] of [[0, 20], [600_000, 25], [920_000, 40]]) {
+    timing.interrupt()
+    for (let elapsed = 0; elapsed <= 300_000; elapsed += step) timing.frame(start + elapsed)
+  }
+  timing.frame(1_300_000)
+  timing.stop()
+  const report = timing.report()
+  assert.equal(completions, 1)
+  assert.equal(report.seconds, 900)
+  assert.deepEqual(report.periods.map(p => [p.seconds, p.p95, p.fps]), [[300, 20, 50], [300, 25, 40], [300, 40, 25]])
+  assert.equal(report.periods.reduce((n, p) => n + p.count, 0), report.count)
 })

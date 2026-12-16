@@ -44,19 +44,20 @@ export function renderPixelRatio(profile, deviceRatio, width, height) {
  * Samples the timestamps of delivered frames. A window of about three seconds is
  * over budget when the mean interval exceeds the target by 20% and most frames
  * miss it by 30%. Two such windows in a row drop one tier, followed by a cooldown.
- * Gaps longer than a second (tab switches, dialogs, flights) restart the
- * sampling; slower frames than that still count, so a device crawling at a few
- * frames a second is stepped down too. Callers also reset on lifecycle events.
+ * Ignore isolated pauses. When even adjacent frames take hundreds of
+ * milliseconds, count repeated stalls toward the next quality reduction.
+ * Lifecycle events, dialogs and flights reset sampling in the scene.
  */
 export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownMs = 10000 } = {}) {
   // Below Low, change only the 3D drawing buffer. The HUD stays at the
   // browser's native scale. Reclaim resolution after sustained recovery.
   const scales = [1, .85, .72]
-  let reduction = 0, stableWindows = 0
+  let reduction = 0, stableWindows = 0, stalled = false
   let level = initialLevel, frames = 0, slow = 0, elapsed = 0, overWindows = 0, cooldownUntil = 0, previous
   function reset() {
     frames = slow = elapsed = overWindows = stableWindows = 0
     previous = undefined
+    stalled = false
   }
   return {
     get level() { return level },
@@ -64,14 +65,19 @@ export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownM
     restoreScale() { reduction = 0; reset() },
     reset,
     sample(timestamp, targetFps) {
-      if (previous === undefined || timestamp - previous > 1000) {
+      const gap = timestamp - previous
+      previous = timestamp
+      if (timestamp < cooldownUntil || !Number.isFinite(gap)) return false
+      if (gap <= 0 || gap > 10_000 || (gap > 1000 && !stalled)) {
         reset()
         previous = timestamp
+        stalled = gap > 1000 && gap <= 10_000
         return false
       }
-      const interval = timestamp - previous
-      previous = timestamp
-      if (timestamp < cooldownUntil) return false
+      stalled = gap >= 200
+      // A single frozen frame must never fill an entire sampling window.
+      // The performance report separately retains the full frame time.
+      const interval = Math.min(gap, 1000)
       const budget = 1000 / targetFps
       frames++
       elapsed += interval

@@ -29,7 +29,7 @@ function intervals() {
 }
 
 export function createWalkTiming(limitMs = 15 * 60 * 1000, readHeap = () => undefined) {
-  let all, previous, profiles, heap, nextSample, running = false
+  let all, previous, profiles, periods, heap, nextSample, onComplete, running = false
   function sampleHeap() {
     // Chromium can expose approximate JS heap usage. Other engines may omit
     // it. Never infer device RAM, GPU use or temperature from this number.
@@ -43,9 +43,12 @@ export function createWalkTiming(limitMs = 15 * 60 * 1000, readHeap = () => unde
   function stop() {
     if (running) sampleHeap()
     running = false
+    onComplete = undefined
   }
   return {
-    start() {
+    start(completed) {
+      onComplete = completed
+      periods = []
       all = intervals()
       profiles = new Map()
       previous = heap = undefined
@@ -62,9 +65,17 @@ export function createWalkTiming(limitMs = 15 * 60 * 1000, readHeap = () => unde
         const key = mode + '/' + tier + '/' + scale
         if (!profiles.has(key)) profiles.set(key, { mode, tier, scale, samples: intervals() })
         profiles.get(key).samples.add(gap)
+        // Keep five-minute groups of active frames to expose slowdowns
+        // later in the walk. Each interval belongs to the group it began in.
+        const index = Math.floor(all.elapsed / 300_000)
+        const period = periods[index] ??= intervals()
+        period.add(gap)
         all.add(gap)
-        if (all.elapsed >= limitMs) stop()
-        else if (all.elapsed >= nextSample) {
+        if (all.elapsed >= limitMs) {
+          const completed = onComplete
+          stop()
+          completed?.()
+        } else if (all.elapsed >= nextSample) {
           sampleHeap()
           nextSample = all.elapsed + 60000
         }
@@ -82,6 +93,7 @@ export function createWalkTiming(limitMs = 15 * 60 * 1000, readHeap = () => unde
         ...all.summary(),
         profiles: [...profiles.values()].map(({ mode, tier, scale, samples }) =>
           ({ mode, tier, scale, ...samples.summary() })),
+        periods: periods.map(samples => samples.summary()),
         jsHeapMB: heap ?? null,
       }
     },
