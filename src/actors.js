@@ -5,6 +5,7 @@ import { blockDParkedBikes } from './block-d-layout.js';
 import { hospitalAmbulanceBays, hospitalParking } from './clinical-layouts.js';
 import { frontageLine, parkingBayLine } from './site-details.js';
 import { actorFootprint, bikePace, steerPastWalker, obstacleRange } from './walk-traffic.js';
+import { createWalkingGroup, groupWalks } from './walk-groups.js';
 import { busBay } from './campus-amenities.js';
 import { adminCourtSlots, gateOneParkingSlots } from './onsite-spots.js';
 
@@ -391,7 +392,8 @@ function stopped(parts, x, z, yaw) {
 }
 
 export function createActors(scene, { paths, places }) {
-  const pedestrians = [];
+  const pedestrians = [], groups = [];
+  const crowdRank = index => Math.imul(index + 1, 0x9e3779b1) >>> 0;
   const vehicles = [];
   // Students riding the campus drives' motorbikes; each follows its bike.
   const riders = [];
@@ -407,6 +409,23 @@ export function createActors(scene, { paths, places }) {
       const offset = side * (roadway ? path.width * 0.5 - 0.38 : Math.min(path.width * 0.22, 0.65));
       const phase = ((i + 0.34 + (k % 5) * 0.09) / count + (k % 2) * 0.5) % 1;
       pedestrians.push(Object.assign(mobile(student(k), lane, phase, 0.95 + 0.09 * (k % 5), offset, true, k), { radius: .3, halfLength: 0 }));
+    }
+    // Assign existing pedestrians to a pair or trio. Keep each group together
+    // in the population budget so low graphics still has social walking.
+    let first = pedestrians.length - count;
+    for (const [name, index, inset, size] of groupWalks) {
+      if (path.name !== name || first + size > pedestrians.length) continue;
+      const start = path.points[index], end = path.points[index + 1];
+      if (!start || !end) continue;
+      const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
+      if (length - inset < 12) continue;
+      const a = start.map((v, axis) => v + (end[axis] - v) * inset / length);
+      const members = pedestrians.slice(first, first + size);
+      const group = createWalkingGroup(members, a, end, .28 + .12 * (groups.length % 4), 1.14 + .05 * (groups.length % 4));
+      const rank = Math.min(...members.map((_, i) => crowdRank(first + i)));
+      members.forEach(member => { member.groupRank = rank; });
+      groups.push(group);
+      first += size;
     }
     if (!roadway || lane.length < 34) continue;
     // Kursi Road is busy. Campus drives carry about one bike per 150 m.
@@ -529,8 +548,9 @@ export function createActors(scene, { paths, places }) {
     }
   }
   // Spread the budget across the whole campus. The remaining students keep their lanes and phase.
-  const studentOrder = pedestrians.map((actor, index) => ({ actor, order: Math.imul(index + 1, 0x9e3779b1) >>> 0 }))
+  const studentOrder = pedestrians.map((actor, index) => ({ actor, order: actor.groupRank ?? crowdRank(index) }))
     .sort((a, b) => a.order - b.order).map(({ actor }) => actor);
+  for (const group of groups) group.first = studentOrder.indexOf(group.members[0]);
   // Instanced box figures until the student figures (crowd-figures.js) load.
   let students = batchActors(scene, studentOrder), population = 1;
   const traffic = batchActors(scene, vehicles);
@@ -622,11 +642,23 @@ export function createActors(scene, { paths, places }) {
         const peer = studentOrder[i];
         if (Math.abs(peer.x - walker.x) < 7 && Math.abs(peer.z - walker.z) < 7) occupied.push(peer);
       }
+      if (students.group.visible && groups.length) {
+        const local = walker && walker.y <= GROUND + 1.8 ? [walker, ...claims, ...occupied] : [];
+        for (const group of groups) {
+          if (group.first >= students.count) continue;
+          const lead = group.members[0];
+          const near = walker && Math.hypot(lead.x - walker.x, lead.z - walker.z) < 16;
+          group.update(dt, near ? local : [], near ? canStand : undefined);
+          if (near) for (let i = 0; i < group.members.length && group.first + i < students.count; i++)
+            claims.push(group.members[i]);
+        }
+      }
       const vx = lastWalker && walker && dt ? (walker.x - lastWalker.x) / dt : 0;
       const vz = lastWalker && walker && dt ? (walker.z - lastWalker.z) / dt : 0;
       const motion = Math.hypot(vx, vz) < 12 ? { x: vx, z: vz } : { x: 0, z: 0 };
       lastWalker = walker ? { x: walker.x, z: walker.z } : null;
       const place = actor => {
+        if (actor.grouped) return;
         if (!walker || !actor.radius || walker.y > GROUND + 1.8) {
           actor.sideShift = 0;
           actor.pace = 1;
