@@ -102,7 +102,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const quality=createWalkQuality({initialLevel})
   let qualityMode='auto'
   const graphics=()=>qualityProfile(qualityMode,quality.level)
-  const timing=createWalkTiming()
+  const timing=createWalkTiming(undefined,()=>performance.memory?.usedJSHeapSize)
   const pixelRatio=()=>Math.max(.25,quality.scale*renderPixelRatio(graphics(),window.devicePixelRatio||1,host.clientWidth||1,host.clientHeight||1))
   renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled=true
@@ -620,7 +620,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       // Frames are delivered at the tier's target rate (30 or 60 fps). The 4 ms of
       // slack lets 120/144 Hz displays reach the target instead of skipping to every
       // third refresh. The Block B interior renders every frame.
-      const targetFps=graphics().fps
+      const profile=graphics(), targetFps=profile.fps
       if(activeWorld!=='block-b' && !dirty && t-previous<1000/targetFps-4)return
       const interval=t-previous
       const dt=THREE.MathUtils.clamp(interval/1000,0,.24)
@@ -692,7 +692,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       frameMetrics?.record({interval,update:submitStart-updateStart,submit:performance.now()-submitStart,
         calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,actors:actors.drawnCount,shadow:shadowPass})
       if(!shown)firstFrame()
-      if(measuring)timing.frame(t)
+      if(measuring)timing.frame(t,qualityMode,profile.name,quality.scale)
       if(qualityMode==='auto' && measuring && !still){
         const lastLevel=quality.level
         if(quality.sample(t,targetFps)){

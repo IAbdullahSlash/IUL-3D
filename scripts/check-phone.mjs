@@ -2,8 +2,12 @@
 // visitor gets, without enabling dev hooks or relying on exact render times.
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
+import { readFile } from 'node:fs/promises'
 import { preview } from 'vite'
-import { decodeWalkView } from '../src/walk-viewpoints.js'
+import { decodeWalkView, encodeWalkView } from '../src/walk-viewpoints.js'
+import { createBlockBInteriorSpace } from '../src/block-b-interior.js'
+import { createBlockBRouter } from '../src/block-b-navigation.js'
+import { getBlockBPortals } from '../src/block-b-interior-layout.js'
 import { launchBrowser } from './browser.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -87,6 +91,14 @@ try {
   assert.doesNotMatch(result, /Resume walking/)
   await page.locator('.walk-timing').scrollIntoViewIfNeeded()
   await shot('timing')
+  const [download] = await Promise.all([page.waitForEvent('download'), tap('download-walk-timing')])
+  const report = JSON.parse(await readFile(await download.path(), 'utf8'))
+  assert.equal(report.format, 'iul-walk-performance-v1')
+  assert.equal(report.profiles.length, 1)
+  assert.equal(report.profiles[0].tier, 'battery')
+  assert.ok(report.count > 0 && report.p95 >= report.median)
+  if (process.env.VITE_CAMPUS_REVISION) assert.equal(report.revision, process.env.VITE_CAMPUS_REVISION)
+  if (capture) await download.saveAs(capture + '/chromium-timing.json')
   await tap('close-walk-settings')
   await tap('resume-walk')
   await tap('open-walk-find')
@@ -104,6 +116,25 @@ try {
     }
     await shot('find-' + width)
   }
+  await tap('close-walk-find')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const router = createBlockBRouter(createBlockBInteriorSpace())
+  const room = router.route(getBlockBPortals()[0].interior.spawn, 'B139').path.at(-1)
+  const indoor = { x: room.x, y: room.y, z: room.z, heading: 1, pitch: -.12, zoom: 4, world: 'block-b' }
+  // Open the seven-field interior link, then the original six-field link.
+  // Compare the actual restored camera through the public Share action.
+  for (const view of [indoor, start]) {
+    await page.evaluate(encoded => { location.hash = new URLSearchParams({ walk: encoded }).toString() }, encodeWalkView(view))
+    const label = page.locator('#walk-origin')
+    if (view.world) await label.filter({ hasText: /Level 1.*B139/ }).waitFor()
+    else await label.waitFor({ state: 'hidden' })
+    const restored = await spot()
+    assert.equal(restored.world, view.world)
+    for (const key of ['x', 'y', 'z', 'heading', 'pitch', 'zoom']) {
+      assert.ok(Math.abs(restored[key] - view[key]) < .001, key + ' did not survive link restoration')
+    }
+  }
+  console.log('Production app restored both Block B Level 1 and original campus share links.')
   assert.deepEqual(errors, [])
   console.log('Frame statistics and both phone orientations passed for 11 people and 24 indoor destinations.')
 } finally {

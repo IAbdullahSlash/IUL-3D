@@ -270,9 +270,10 @@ $('#app').innerHTML = `<header class="topbar">
     <p id="walk-quality-status" class="walk-modal-note" role="status"></p>
     <details class="walk-timing">
       <summary>Check performance</summary>
-      <p>Measure up to 15 minutes of active walking. Reopen Settings to see results. Only this tab keeps the numbers.</p>
+      <p>Measure 15 active minutes or stop early. Includes approximate JavaScript memory use where available. Results stay in this tab unless you download them.</p>
       <output id="walk-timing-result" aria-live="polite"></output>
       <button type="button" class="secondary" data-action="walk-timing">Start measurement</button>
+      <button type="button" class="secondary" data-action="download-walk-timing" hidden>Download results (.json)</button>
     </details>
     ${import.meta.env.DEV ? '<label class="walk-option"><input id="walk-debug-toggle" type="checkbox"> Show collision boxes</label>' : ''}
     <div class="walk-gyro-settings">
@@ -1511,6 +1512,7 @@ function showGraphicsQuality() {
   const output = $('#walk-timing-result')
   output.hidden = !running && !count
   output.textContent = running ? `${result} Resume walking to collect frames.`.trim() : result
+  $('[data-action="download-walk-timing"]').hidden = running || !count
   $('[data-action="walk-timing"]').textContent = running ? 'Stop measurement' : count ? 'Measure again' : 'Start measurement'
 }
 function updateWalkSettings() {
@@ -1960,6 +1962,17 @@ document.addEventListener('click', (ev) => {
       else scene.timing.start()
       showGraphicsQuality()
       break
+    case 'download-walk-timing': {
+      const report = scene.timing.report(import.meta.env.VITE_CAMPUS_REVISION)
+      if (!report) break
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'iul-walk-performance.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+      break
+    }
     case 'close-walk-settings':
       walkSettingsDialog.close()
       break

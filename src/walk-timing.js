@@ -1,8 +1,9 @@
-// Optional on-device check. Count millisecond buckets instead of storing
-// frame timestamps, inputs or positions. Retain one result for this tab.
-export function createWalkTiming(limitMs = 15 * 60 * 1000) {
-  let buckets, previous, count = 0, elapsed = 0, running = false
-  const quantile = fraction => {
+// Aggregate on the device. Never retain individual frames, inputs or locations.
+// The final histogram bucket includes every interval of five seconds or more.
+function intervals() {
+  const buckets = new Uint32Array(5001)
+  let count = 0, elapsed = 0
+  function percentile(fraction) {
     let left = Math.ceil(count * fraction)
     for (let i = 0; i < buckets.length; i++) {
       left -= buckets[i]
@@ -10,32 +11,79 @@ export function createWalkTiming(limitMs = 15 * 60 * 1000) {
     }
   }
   return {
+    get elapsed() { return elapsed },
+    add(gap) {
+      buckets[Math.min(buckets.length - 1, Math.round(gap))]++
+      count++
+      elapsed += gap
+    },
+    summary() {
+      const result = { count, seconds: Math.floor(elapsed / 1000) }
+      if (count) Object.assign(result, {
+        fps: Math.round(1000 * count / elapsed),
+        median: percentile(.5), p95: percentile(.95),
+      })
+      return result
+    },
+  }
+}
+
+export function createWalkTiming(limitMs = 15 * 60 * 1000, readHeap = () => undefined) {
+  let all, previous, profiles, heap, nextSample, running = false
+  function sampleHeap() {
+    // Chromium can expose approximate JS heap usage. Other engines may omit
+    // it. Never infer device RAM, GPU use or temperature from this number.
+    try {
+      const bytes = readHeap()
+      if (!(Number.isFinite(bytes) && bytes > 0)) return
+      const mb = Math.round(bytes / 1e6)
+      heap = { start: heap?.start ?? mb, peak: Math.max(heap?.peak ?? 0, mb), end: mb }
+    } catch { /* Measurement still works when browser metrics are restricted. */ }
+  }
+  function stop() {
+    if (running) sampleHeap()
+    running = false
+  }
+  return {
     start() {
-      buckets = new Uint32Array(5001)
-      count = elapsed = 0
-      previous = undefined
+      all = intervals()
+      profiles = new Map()
+      previous = heap = undefined
+      nextSample = 60000
       running = true
+      sampleHeap()
     },
     interrupt() { previous = undefined },
-    stop() { running = false },
-    frame(time) {
+    stop,
+    frame(time, mode = 'auto', tier = 'standard', scale = 1) {
       if (!running) return
       if (previous !== undefined && time > previous) {
         const gap = time - previous
-        buckets[Math.min(buckets.length - 1, Math.round(gap))]++
-        count++
-        elapsed += gap
-        if (elapsed >= limitMs) running = false
+        const key = mode + '/' + tier + '/' + scale
+        if (!profiles.has(key)) profiles.set(key, { mode, tier, scale, samples: intervals() })
+        profiles.get(key).samples.add(gap)
+        all.add(gap)
+        if (all.elapsed >= limitMs) stop()
+        else if (all.elapsed >= nextSample) {
+          sampleHeap()
+          nextSample = all.elapsed + 60000
+        }
       }
       previous = time
     },
     summary() {
-      const result = { running, count, seconds: Math.floor(elapsed / 1000) }
-      if (count) Object.assign(result, {
-        fps: Math.round(1000 * count / elapsed),
-        median: quantile(.5), p95: quantile(.95),
-      })
-      return result
+      return { running, ...(all?.summary() ?? { count: 0, seconds: 0 }) }
+    },
+    report(revision) {
+      if (running || !all?.elapsed) return null
+      return {
+        format: 'iul-walk-performance-v1',
+        revision: /^[a-f0-9]{7,40}$/i.test(revision) ? revision : null,
+        ...all.summary(),
+        profiles: [...profiles.values()].map(({ mode, tier, scale, samples }) =>
+          ({ mode, tier, scale, ...samples.summary() })),
+        jsHeapMB: heap ?? null,
+      }
     },
   }
 }

@@ -59,3 +59,37 @@ test('active measurement stops after fifteen minutes and ignores later frames', 
   for (let i = 0; i <= 46000; i++) timing.frame(i * 20)
   assert.deepEqual(timing.summary(), { running: false, count: 45000, seconds: 900, fps: 50, median: 20, p95: 20 })
 })
+
+test('a completed walk reports delivered frames by tier, not the settings selected afterwards', () => {
+  const heap = [40, 58, 45]
+  const timing = createWalkTiming(61_000, () => heap.shift() * 1e6)
+  assert.equal(timing.report(), null)
+  timing.start()
+  for (let i = 0; i <= 3000; i++) timing.frame(i * 20, 'auto', 'standard', 1)
+  assert.equal(timing.report(), null)
+  timing.interrupt()
+  for (let i = 0; i <= 25; i++) timing.frame(90000 + i * 40, 'auto', 'low', .85)
+  const report = timing.report('b83aa8b')
+  assert.deepEqual(report, {
+    format: 'iul-walk-performance-v1', revision: 'b83aa8b',
+    seconds: 61, count: 3025, median: 20, p95: 20, fps: 50,
+    profiles: [
+      { mode: 'auto', tier: 'standard', scale: 1, seconds: 60, count: 3000, median: 20, p95: 20, fps: 50 },
+      { mode: 'auto', tier: 'low', scale: .85, seconds: 1, count: 25, median: 40, p95: 40, fps: 25 },
+    ],
+    jsHeapMB: { start: 40, peak: 58, end: 45 },
+  })
+  timing.start()
+  assert.equal(timing.report(), null)
+})
+
+test('missing memory permission is explicit and export omits an invalid build identifier', () => {
+  const timing = createWalkTiming(100, () => { throw new Error('unsupported') })
+  timing.start()
+  timing.frame(0)
+  timing.frame(50)
+  timing.stop()
+  const report = timing.report('unknown')
+  assert.equal(report.jsHeapMB, null)
+  assert.equal(report.revision, null)
+})
