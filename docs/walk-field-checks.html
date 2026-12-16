@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walk field checks · Integral University Campus Atlas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f1;color:#16352d;font:16px/1.5 system-ui,sans-serif}
+header{background:#103f36;color:#fff}
+.wrap,main{max-width:1000px;margin:auto;padding:26px clamp(14px,4vw,40px)}
+.wrap{position:relative;overflow:hidden}
+nav,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{justify-content:space-between;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#cbe3d5}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,5vw,56px);line-height:1.14;letter-spacing:-.04em;margin:30px 0 10px}
+h2{font-size:23px;letter-spacing:-.02em}
+h3{font-size:16px}
+p{max-width:68ch;color:#426259;margin:7px 0 16px}
+header p{color:#d9ebe0;margin-bottom:4px;max-width:51ch}
+svg{width:30%;position:absolute;right:0;bottom:4px}
+section{background:white;border:1px solid #d9e3dc;border-radius:14px;padding:clamp(14px,3vw,26px);margin:18px 0 24px}
+.bar>b{background:#e8f2ee;color:#18624f;font:600 13px ui-monospace,monospace;padding:6px 8px;border-radius:5px}
+output{display:block;font-size:14px;font-weight:600;color:#185c48}
+.bar output{margin-left:auto}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid #b8ccc3;border-radius:7px;background:white;max-width:100%;min-height:44px;padding:8px 11px}
+button{font-weight:600;font-size:14px;cursor:pointer}
+button:hover{background:#e9f4ef}
+button.primary{background:#10654e;color:white;border-color:#10654e}
+:focus-visible{outline:3px solid #c37813;outline-offset:2px}
+label{display:grid;gap:5px;align-content:start;font-weight:600;font-size:13px;min-width:0}
+input,select,textarea{font-weight:400;width:100%;font-size:16px;min-width:0}
+textarea{resize:vertical;min-height:65px}
+input[type=file]{padding:7px;font-size:13px}
+input::file-selector-button{cursor:pointer;background:#e4efe9;border:0;border-radius:4px;color:#134b3d;font-weight:600;padding:7px 10px}
+.row,.grid{display:grid;gap:12px;align-items:start}
+.row{grid-template-columns:74px 1fr 1fr 1.6fr;padding:13px 0;border-top:1px solid #d9e3dc}
+.row h3{margin-top:4px;font-size:14px}
+.grid{grid-template-columns:1fr 1fr}
+.device{padding:15px;border:1px solid #d9e3dc;border-radius:10px;display:grid;gap:12px;min-width:0}
+.reading{padding:12px;background:#edf4ef;white-space:pre-line;font-weight:500;overflow-wrap:anywhere;border-radius:6px}
+small{font-size:13px;color:#4e655e}
+footer{font-size:14px}
+#feedback{margin:10px 0}
+@media(max-width:760px){svg{display:none}.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr}.row h3,.row label:last-child{grid-column:1/-1}.bar output{margin-left:0}}
+@media(max-width:410px){.row{grid-template-columns:1fr}.device{padding:10px}section{padding:12px}h2{font-size:20px}}
+@media print{header,body{background:#fff;color:#123}nav,header p{color:#123}svg,.actions,input[type=file],button{display:none}.row,.device{break-inside:avoid}.wrap,main,section{padding:6px}label{break-inside:avoid}textarea{height:auto;overflow:visible}section{margin-bottom:10px}h1{font-size:28px}}
+</style>
+<header><div class="wrap">
+<nav>Integral University · Lucknow <span>Campus Atlas / Phase 1</span></nav>
+<svg viewBox="0 0 280 155" fill="none" aria-hidden="true">
+ <path stroke="#457566" d="M0 98L92 6l170 170M25 132L137 20l160 160M90 162L239 13M134 189L264 59M40 76l106 106M61 48l102 102M165 0l130 130"/>
+ <path d="M42 116L112 46l64 64 59-59" stroke="#8edeba" stroke-width="5" stroke-linejoin="round"/>
+ <g stroke="#8edeba" stroke-width="3" fill="#103f36"><circle cx="42" cy="116" r="7"/><circle cx="112" cy="46" r="5"/><circle cx="176" cy="110" r="5"/></g>
+ <path fill="#ffc876" d="M235 57c-9-12-17-19-17-29a17 17 0 1 1 34 0c0 10-8 17-17 29Z"/><circle cx="235" cy="28" r="6" fill="#103f36"/>
+</svg>
+<h1>Walk field checks</h1>
+<p>Record the Gate 1 trip, compare phone performance and check which entrances visitors can use.</p>
+</div></header>
+<main>
+<div class="bar actions">
+<button class="primary" id="save">Save notes</button>
+<button id="load">Open saved notes</button><input type="file" id="open" accept=".json" hidden>
+<button id="print">Print or save PDF</button>
+</div>
+<output id="feedback" role="status"></output>
+<small>Works offline. Use anonymous notes. Save before closing the page to keep your work.</small>
+<section>
+<div class="bar"><b>01</b><h2>First visits</h2><output id="progress"></output></div>
+<p>Give each new visitor the same task. “Start at Gate 1 and find Block D. Take a detour, talk to someone, then finish your trip.” Offer no hints unless asked. Record any point where they needed help.</p>
+<div id="visits"></div>
+<small>Target at least four unaided finishes in five attempts and no unrecoverable stops.</small>
+</section>
+<section>
+<div class="bar"><b>02</b><h2>Phone walks</h2></div>
+<p>On each phone, let the map load, then open <strong>Pause → Settings → Check performance</strong>. Measure 15 active minutes around Gate 1, the canteen, Block B and the ground. Try a guide, change outfits and rotate the screen. Reopen Settings and download the results.</p>
+<div id="devices" class="grid"></div>
+<p><small>Compare the 95th percentile with 22 ms on Standard and 40 ms on Low. Each tier is shown separately. JavaScript heap estimates exclude graphics memory. Use device tools for heat and total memory, or mark them unavailable.</small></p>
+</section>
+<section>
+<div class="bar"><b>03</b><h2>Access on site</h2></div>
+<p>Confirm each approach with campus staff. Record the date, location, restrictions and source. A path in the model alone cannot verify permission or accessibility.</p>
+<div id="access" class="grid"></div>
+</section>
+<footer>Integral University Campus Atlas · Offline review sheet</footer>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const visitors = [1, 2, 3, 4, 5]
+const devices = ['Android Chrome', 'iPhone Safari']
+const results = [null, null]
+const feedback = byId('feedback')
+const textField = (name, caption) => '<label>' + caption + '<textarea name="' + name + '" maxlength="800"></textarea></label>'
+for (const n of visitors) {
+  byId('visits').insertAdjacentHTML('beforeend',
+    '<div class="row"><h3>Visit ' + n + '</h3>' +
+    '<label>Result<select name="result' + n + '"><option value="">Pending</option><option>Unaided</option><option>Assisted</option><option>Unfinished</option></select></label>' +
+    '<label>Unrecoverable stop<select name="stop' + n + '"><option value="">Pending</option><option>No</option><option>Yes</option></select></label>' +
+    textField('note' + n, 'Where did they get stuck?') + '</div>')
+}
+devices.forEach((name, i) => {
+  byId('devices').insertAdjacentHTML('beforeend',
+    '<div class="device"><h3>' + name + '</h3>' +
+    '<label>Model and browser version<input name="phone' + i + '" maxlength="128"></label>' +
+    '<label>Import timing file<input type="file" accept=".json" id="import' + i + '"></label>' +
+    '<output class="reading" id="reading' + i + '"></output>' +
+    textField('heat' + i, 'Heat and memory observations') + textField('controls' + i, 'Guide, controls and orientation') +
+    '<button id="clear' + i + '" hidden>Remove measurement</button></div>')
+  byId('clear' + i).onclick = () => {
+    results[i] = null
+    draw(i)
+  }
+  byId('import' + i).onchange = event => readFile(event.target, report => {
+    results[i] = validate(report)
+    draw(i)
+    feedback.value = 'Loaded a measurement for ' + name + '.'
+  })
+})
+for (const [key, caption] of Object.entries({
+  gates: 'Kursi Road and Gates 1–3', hostels: 'Hostel entrances and visitor limits',
+  steps: 'Stairs-free paths, ramps and lifts', interiors: 'Clinical areas and academic interiors',
+})) byId('access').insertAdjacentHTML('beforeend', textField(key, caption))
+
+const fields = [...document.querySelectorAll('[name]:is(select, textarea, input)')]
+function score() {
+  const count = selector => visitors.filter(n => selector(n)).length
+  const value = key => document.querySelector('[name="' + key + '"]').value
+  const done = count(n => value('result' + n) && value('stop' + n))
+  const solo = count(n => value('result' + n) === 'Unaided')
+  const stops = count(n => value('stop' + n) === 'Yes')
+  const verdict = done < 5 ? 'In progress' : solo >= 4 && !stops ? 'Target met' : 'Needs review'
+  byId('progress').value = done + '/5 recorded · ' + solo + ' unaided · ' + stops + ' stops · ' + verdict
+}
+function expect(ok) {
+  if (!ok) throw new Error('File not recognized. Choose a Walk timing file or saved notes for the matching control.')
+}
+function validate(data) {
+  const number = n => Number.isSafeInteger(n) && n >= 0
+  const sample = p => p && [p.seconds, p.count, p.fps, p.median, p.p95].every(number)
+    && p.count > 0 && p.p95 >= p.median && p.p95 <= 5000
+  expect(data?.format === 'iul-walk-performance-v1' && sample(data))
+  expect(data.revision === null || typeof data.revision === 'string' && /^[a-f0-9]{7,40}$/i.test(data.revision))
+  const tiers = ['low','battery','standard','high']
+  expect(Array.isArray(data.profiles) && data.profiles.length && data.profiles.length <= 12)
+  expect(data.profiles.every(p => sample(p) && tiers.includes(p.tier)
+    && (p.mode === 'auto' || p.mode === p.tier) && [1,.85,.72].includes(p.scale)))
+  expect(data.profiles.reduce((count, p) => count + p.count, 0) === data.count)
+  const heap = data.jsHeapMB
+  expect(heap === null || heap && [heap.start, heap.peak, heap.end].every(number))
+  // Limit saved data to the displayed metrics, even for hand-edited files.
+  return JSON.parse(JSON.stringify(data, ['format','revision','count','seconds','fps','p95','median',
+    'profiles','mode','tier','scale','jsHeapMB','start','peak','end']))
+}
+function draw(i) {
+  const r = results[i]
+  const out = byId('reading' + i)
+  byId('clear' + i).hidden = !r
+  if (!r) {
+    out.value = 'No device result yet.'
+    return
+  }
+  const ms = n => n === 5000 ? '5000+ ms' : n + ' ms'
+  const heap = r.jsHeapMB
+  const lines = [
+    (r.seconds < 900 ? 'Short run' : 'Full duration') + ' · ' + r.seconds + ' s · ' + (r.revision?.slice(0, 7) || 'local build'),
+    r.fps + ' fps · Median ' + ms(r.median) + ' · p95 ' + ms(r.p95),
+  ]
+  for (const p of r.profiles) {
+    const goal = p.tier === 'low' || p.tier === 'battery' ? 40 : 22
+    const label = p.mode === 'auto' ? 'Auto / ' + p.tier : p.tier
+    lines.push(label + ' at ' + Math.round(p.scale * 100) + '% · ' + p.count + ' frames · p95 ' + ms(p.p95)
+      + (p.p95 > goal ? ' · above target' : ''))
+  }
+  lines.push(heap ? 'JS heap in MB, start / sampled peak / end · ' + [heap.start, heap.peak, heap.end].join(' / ') : 'JS heap unavailable')
+  out.value = lines.join('\n')
+}
+async function readFile(input, apply) {
+  const file = input.files[0]
+  if (!file) return
+  input.value = ''
+  try {
+    expect(file.size < 256 * 1024)
+    apply(JSON.parse(await file.text()))
+  } catch {
+    feedback.value = 'Could not read that file. Choose a Walk timing file under a phone or use Open saved notes.'
+    feedback.scrollIntoView({ block: 'nearest' })
+  }
+}
+byId('open').onchange = e => readFile(e.target, data => {
+  expect(data?.format === 'iul-walk-checks-v1' && data.fields && data.results?.length === devices.length)
+  const incoming = data.results.map(report => report === null ? null : validate(report))
+  for (const f of fields) {
+    const value = data.fields[f.name]
+    expect(typeof value === 'string' && (f.options ? [...f.options].some(o => o.value === value) : value.length <= f.maxLength))
+  }
+  fields.forEach(f => { f.value = data.fields[f.name] })
+  incoming.forEach((report, i) => { results[i] = report; draw(i) })
+  score()
+  feedback.value = 'Saved notes loaded.'
+})
+byId('load').onclick = () => byId('open').click()
+byId('save').onclick = () => {
+  const notes = { format: 'iul-walk-checks-v1', fields: Object.fromEntries(fields.map(f => [f.name, f.value])), results }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(notes, null, 2)], { type: 'application/json' }))
+  link.download = 'iul-walk-checks.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+byId('print').onclick = () => window.print()
+addEventListener('beforeprint', () => document.querySelectorAll('textarea').forEach(f => { f.style.height = f.scrollHeight + 4 + 'px' }))
+addEventListener('afterprint', () => document.querySelectorAll('textarea').forEach(f => { f.style.height = '' }))
+byId('visits').oninput = score
+score()
+devices.forEach((_, i) => draw(i))
+</script>
+</html>

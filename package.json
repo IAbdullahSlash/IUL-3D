@@ -14,6 +14,7 @@
     "check:walk": "node scripts/check-walk.mjs",
     "check:characters": "node scripts/check-characters.mjs",
     "check:phone": "node scripts/check-phone.mjs",
+    "check:field": "node scripts/check-field.mjs",
     "measure:walk": "node scripts/measure-walk.mjs",
     "measure:stride": "node scripts/measure-stride.mjs",
     "build:characters": "node scripts/build-characters.mjs",
