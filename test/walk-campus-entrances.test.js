@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene } from 'three'
-import { siteOutline } from '../src/campus-site.js'
+import { campusPaths, siteOutline } from '../src/campus-site.js'
+import { createWalkingGroup, groupWalks } from '../src/walk-groups.js'
 import { assembleCampus } from '../src/campus-model.js'
 import { frontEdge, frontWing, entryDoors } from '../src/block-b-layout.js'
 import { blockDLocal } from '../src/block-d-layout.js'
@@ -38,6 +39,27 @@ function campusWalker(t) {
   t.after(() => { walker.dispose(); delete globalThis.window; delete globalThis.document })
   return walker
 }
+
+test('student groups traverse their actual footpaths in both directions without catching a paving edge', t => {
+  const walker = campusWalker(t)
+  assert.ok(walker.start(placeById.get('gate').entrance, 0, 0))
+  for (const [name, index, inset, count] of groupWalks) {
+    const points = campusPaths.find(path => path.name === name).points
+    const a = points[index], end = points[index + 1]
+    const length = Math.hypot(end[0] - a[0], end[1] - a[1])
+    const start = a.map((v, axis) => v + (end[axis] - v) * inset / length)
+    const members = Array.from({ length: count }, () => ({}))
+    const group = createWalkingGroup(members, start, end)
+    const distance = ([x, z]) => Math.hypot(members[0].x - x, members[0].z - z)
+    let reachedEnd = false, returned = false
+    for (let i = 0; i < (length * 2 + 8) * 10 && !returned; i++) {
+      group.update(.1, [], walker.actorCanStand)
+      if (distance(end) < 3) reachedEnd = true
+      if (reachedEnd && distance(start) < 3) returned = true
+    }
+    assert.ok(returned, name + ' segment ' + index)
+  }
+})
 
 test('the automatic walker reaches both Block B triggers from Gate 1 via real campus paths', t => {
   const walker = campusWalker(t)

@@ -503,8 +503,9 @@ export function createWalkingView({
       // Pedestrians have a circular footprint. A bike also needs clearance
       // at its front and rear.
       return (halfLength ? [-1, 0, 1] : [0]).every(side => {
-        const point = [x + dx * side, z + dz * side]
-        const floor = space.spawn(point, 0)
+        // Sample the same footprint we clear. With the smaller player radius,
+        // a paving edge under a student's outer foot could look like a wall.
+        const floor = space.supportAt(x + dx * side, z + dz * side, .24, radius)
         return floor && Math.abs(floor.y - .24) < .28 && space.clear(floor.x, floor.y, floor.z, radius, 1.75)
       })
     },
