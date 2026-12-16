@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { getBlockBPortals } from '../src/block-b-interior-layout.js'
 import { campusNpcs } from '../src/campus-npcs.js'
+import { indoorStops } from '../src/indoor-stops.js'
+import { walkRooms } from '../src/block-b-navigation.js'
 import { launchBrowser } from './browser.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -109,6 +111,36 @@ try {
   assert.equal(await page.evaluate(() => window.__atlasDebug.walking.autoWalking), false)
   assert.deepEqual(errors, [])
   console.log('The walker crossed the east entrance and continued automatically to B009.')
+
+  // Pick a new interior while still in Block B. The first leg has local
+  // coordinates. The automatic walk continues outside in campus coordinates.
+  await tap('open-walk-find')
+  await page.locator('#walk-find-filter [data-kind="room"]').tap()
+  assert.equal(await page.locator('#walk-find-results button').count(), walkRooms.length + indoorStops.length)
+  await page.fill('#walk-find-query', 'atrium opd')
+  await page.locator('#walk-find-results [data-id="opd-atrium"]').tap()
+  await waitForWorld('campus')
+  await page.waitForFunction(() => window.__atlasDebug.walking.autoWalking &&
+    document.querySelector('#walk-instruction').textContent.includes('OPD atrium'))
+  await page.keyboard.press('a')
+  await page.locator('#walk-room-go').waitFor()
+  await tap('walk-room-go')
+  await page.waitForFunction(() => window.__atlasDebug.walking.autoWalking)
+  await tap('clear-walk-guidance')
+
+  const library = indoorStops.find(stop => stop.code === 'library-reading')
+  await page.evaluate(point => window.__atlasDebug.walking.start(point, 0, 0), library.point)
+  await page.setViewportSize({ width: 360, height: 740 })
+  await tap('open-walk-find')
+  await page.fill('#walk-find-query', 'library reading')
+  if (process.env.CAMPUS_CAPTURE_DIR) await page.screenshot({ path: process.env.CAMPUS_CAPTURE_DIR + '/find.png' })
+  await page.locator('#walk-find-results [data-id="library-reading"]').tap()
+  await page.waitForFunction(() => document.querySelector('#walk-instruction').textContent.includes('reached Reading room'))
+  await page.locator('#walk-arrival-details').waitFor()
+  await tap('walk-arrival-details')
+  await page.locator('#walk-landmark-dialog').waitFor()
+  assert.deepEqual(errors, [])
+  console.log('Indoor search, automatic exit to the OPD route, resume and library arrival passed.')
 } finally {
   await browser?.close()
   await server.close()

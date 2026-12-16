@@ -13,6 +13,7 @@ import { createCampusPlan } from './plan.js'
 import { buildNavigation, createNavigationSession, itinerary } from './navigation-session.js'
 import { getBlockBPortals } from './block-b-interior-layout.js'
 import { walkRooms } from './block-b-navigation.js'
+import { indoorStops } from './indoor-stops.js'
 import { drawBlockBInteriorMinimap, drawWalkMinimap } from './walk-minimap.js'
 import { createLandmarkTracker } from './walk-landmarks.js'
 import { interiorLabels, landmarkZones } from './campus-walk-data.js'
@@ -311,6 +312,11 @@ $('#app').innerHTML = `<header class="topbar">
   <div class="modal-body">
     <div class="modal-head"><h2 id="walk-find-title">Find on campus</h2><button class="icon-btn" data-action="close-walk-find" aria-label="Close finder">${icon('x')}</button></div>
     <label class="walk-find-search">${icon('search', 16)}<input id="walk-find-query" type="search" placeholder="Buildings, rooms, offices or people" aria-label="Search buildings, rooms, offices and people" autocomplete="off"></label>
+    <div id="walk-find-filter" role="group" aria-label="Filter search results">
+      <button data-action="walk-find-filter" data-kind="all" aria-pressed="true">All</button>
+      <button data-action="walk-find-filter" data-kind="room" aria-pressed="false">Rooms &amp; halls</button>
+      <button data-action="walk-find-filter" data-kind="npc" aria-pressed="false">People</button>
+    </div>
     <ul id="walk-find-results" class="walk-find-results" aria-label="Results"></ul>
     <p id="walk-find-status" class="walk-modal-note" role="status"></p>
   </div>
@@ -1118,25 +1124,36 @@ function showRoomProgress(pose, indoors) {
   const { room, plan, arrived } = roomTrip
   const active = scene.walking.autoWalking
   let instruction = 'Walk paused'
-  if (arrived) instruction = `You’ve reached ${room.code}`
+  const name = room.name ?? room.code
+  if (arrived) instruction = `You’ve reached ${name}`
+  else if (active && indoors && plan.exit) instruction = `Leave Block B · ${plan.exit.label}`
   else if (active && !indoors && plan.door) instruction = `Enter Block B · ${plan.door.label}`
-  else if (active && Math.abs(pose.y - plan.endHeight) > .35) {
+  else if (active && indoors && Math.abs(pose.y - plan.endHeight) > .35) {
     instruction = 'Take the courtyard stairs ' + (pose.y < plan.endHeight ? 'up' : 'down')
-  } else if (active) instruction = `Walk to ${room.code}`
+  } else if (active) instruction = `Walk to ${name}`
   $('#walk-guidance-panel').hidden = false
   $('#walk-instruction').textContent = instruction
-  $('#walk-remaining').textContent = `${room.code} · ${roomLevel(room)} · ${room.detail ?? room.category}`
+  if (room.placeId) {
+    const progress = scene.walking.autoProgress
+    const remaining = active && !indoors ? Math.max(1, Math.round(plan.distance - progress)) + ' m · ' : ''
+    $('#walk-remaining').textContent = remaining + (active || arrived ? room.building : name)
+    if (active && !indoors && roomTrip.progress !== progress) {
+      scene.setWalkRouteProgress(progress)
+      roomTrip.progress = progress
+    }
+  } else $('#walk-remaining').textContent = `${room.code} · ${roomLevel(room)} · ${room.detail ?? room.category}`
   $('#walk-room-go').hidden = active || arrived
 }
 // A room trip has one live leg. Replan on the other side of the actual door,
 // or from the walker's new position after they take over.
 function walkToRoom(code, stairsFree = state.stairsFree) {
-  const room = walkRooms.find(r => r.code === code)
+  const room = walkRooms.find(r => r.code === code) ?? indoorStops.find(r => r.code === code)
   if (!room) return
   const plan = scene.planRoom(code, stairsFree)
   if (!plan) {
     const message = stairsFree
-      ? scene.activeWorld === 'block-b' ? 'No stairs-free route here. Try a room on this floor.' : 'Both modeled Block B entrances have steps.'
+      ? room.placeId && scene.activeWorld !== 'block-b' ? 'No stairs-free route to this spot from here.'
+        : scene.activeWorld === 'block-b' ? 'No stairs-free route here. Try a room on this floor.' : 'Both modeled Block B entrances have steps.'
       : 'No clear route to this room. Move into the open and try again.'
     if (walkFindDialog.open) $('#walk-find-status').textContent = message
     else showWalkMessage(message)
@@ -1147,19 +1164,26 @@ function walkToRoom(code, stairsFree = state.stairsFree) {
   const trip = roomTrip = { room, plan, stairsFree, arrived: false }
   updateGuideButtons(null)
   $('#walk-arrival-details').hidden = $('#walk-next-stop').hidden = $('#walk-recover').hidden = true
-  if (plan.door) {
-    setWalkDestination(`To ${code}`)
+  const name = room.name ?? code
+  if (scene.activeWorld === 'campus') {
+    setWalkDestination(`To ${name}`)
     scene.setRoute(plan.points)
+  }
+  function continueTrip() {
+    if (roomTrip === trip) walkToRoom(code, stairsFree)
   }
   scene.walking.followPath(plan.points, {
     endHeight: plan.endHeight,
-    onEnter: plan.door ? () => {
-      if (roomTrip === trip) walkToRoom(code, stairsFree)
-    } : undefined,
+    // Building arrival radii would allow stopping on the wrong side of a door.
+    arrivalRadius: .6,
+    onEnter: plan.door ? continueTrip : undefined,
+    onExit: plan.exit ? continueTrip : undefined,
     onArrive: () => {
-      if (roomTrip !== trip || scene.activeWorld !== 'block-b') return
+      if (roomTrip !== trip || plan.door || plan.exit) return
       trip.arrived = true
-      $('#announcer').textContent = `You’ve reached ${code}`
+      scene.setRoute(null)
+      $('#walk-arrival-details').hidden = !room.placeId
+      $('#announcer').textContent = `You’ve reached ${name}`
     },
   })
   $('#viewport').focus({ preventScroll: true })
@@ -1175,15 +1199,27 @@ function findEntries() {
     detail: `Block B · ${roomLevel(room)} · ${room.detail ?? room.category}`,
     terms: [room.code, 'Block B ' + room.code, room.category, room.detail ?? ''],
   })
+  for (const stop of indoorStops) entries.push({
+    kind: 'room', id: stop.code, title: `Walk to ${stop.name}`, detail: stop.building,
+    terms: [stop.name, stop.building, byId(stop.placeId).name, ...stop.aliases],
+  })
   for (const place of places) for (const unit of buildingProfiles[place.id]?.units ?? []) entries.push({
     kind: 'place', id: place.id, title: unit.name, detail: place.shortName, terms: [unit.name, ...(unit.aliases ?? [])],
   })
   for (const npc of scene.npcs) entries.push({ kind: 'npc', id: npc.id, title: npc.name, detail: npc.role, terms: [npc.name, npc.role] })
   return entries
 }
-function renderWalkFind() {
-  const query = $('#walk-find-query').value.trim().toLowerCase()
-  const matches = findEntries().filter((entry) => !query || entry.terms.some((term) => term.toLowerCase().includes(query))).slice(0, 12)
+function renderWalkFind(kind) {
+  const filter = $('#walk-find-filter')
+  if (kind) for (const button of filter.children) button.setAttribute('aria-pressed', String(button.dataset.kind === kind))
+  const selected = filter.querySelector('[aria-pressed="true"]').dataset.kind
+  const query = $('#walk-find-query').value.trim().toLowerCase().split(/\s+/)
+  const matches = findEntries().filter(entry => {
+    if (selected !== 'all' && entry.kind !== selected) return false
+    const text = entry.terms.join(' ').toLowerCase()
+    return query.every(word => text.includes(word))
+  })
+  $('#walk-find-results').scrollTop = 0
   $('#walk-find-results').replaceChildren(...matches.map((entry) => {
     const item = document.createElement('li')
     const button = document.createElement('button')
@@ -1203,7 +1239,7 @@ function openWalkFind() {
   if (!state.walking || walkPreview || document.querySelector('dialog[open]')) return
   scene.walking.releaseInput()
   $('#walk-find-query').value = ''
-  renderWalkFind()
+  renderWalkFind('all')
   walkFindDialog.showModal()
   $('#walk-find-query').focus()
 }
@@ -1787,10 +1823,14 @@ document.addEventListener('click', (ev) => {
       chooseWalkRoute()
       break
     case 'walk-arrival-details':
-      if (walkNav?.arrived) showWalkLandmark(walkNav.to)
+      if (roomTrip?.arrived && roomTrip.room.placeId) showWalkLandmark(roomTrip.room.placeId)
+      else if (walkNav?.arrived) showWalkLandmark(walkNav.to)
       break
     case 'open-walk-find':
       openWalkFind()
+      break
+    case 'walk-find-filter':
+      renderWalkFind(target.dataset.kind)
       break
     case 'walk-find-pick':
       previewWalkTarget(target.dataset.kind, target.dataset.id)

@@ -35,6 +35,7 @@ import {characterIds,characterPack,walkOutfits} from './character-pack.js'
 import {createAnimatedCharacter,loadCharacterPack,loadFigureLooks} from './walk-character.js'
 import {createCrowdCharacters} from './crowd-characters.js'
 import {createWalkRenderer,selectVisibleCells} from './walk-world-budget.js'
+import {indoorStops,planIndoorStop} from './indoor-stops.js'
 
 const byId=new Map(places.map(p=>[p.id,p]))
 const homeYaw=.37, homePitch=Math.PI*.258
@@ -393,6 +394,12 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   function planRoom(code,stairsFree){
     const pose=walking.pose
     if(!pose)return null
+    const stop=indoorStops.find(s=>s.code===code)
+    if(stop){
+      if(activeWorld!=='block-b')return planIndoorStop(walking,stop,stairsFree)
+      const best=planExit({stairsFree,point:stop.point})
+      return best ? {...best.leg,exit:best.door} : null
+    }
     if(activeWorld==='block-b')return blockBInterior.navigation.route(pose,code,stairsFree)
     const canReach=(to,from)=>stairsFree ? walking.isStepFree(from??[pose.x,pose.z],to,!from) : walking.canReach(to,from)
     const choice=chooseRoomEntrance(blockBInterior.navigation,code,door=>{
@@ -406,7 +413,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     },stairsFree)
     return choice ? {...choice.outside,door:choice.door} : null
   }
-  function walkToExit(onExit,{stairsFree=false,placeId}={}){
+  function planExit({stairsFree=false,placeId,point}={}){
     const pose=walking.pose
     if(!pose || activeWorld!=='block-b')return null
     const campus=walking.campusSpace
@@ -416,13 +423,17 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       if(stairsFree && !campus.isStepFree(triggerCenter,exitSpawn))continue
       const leg=blockBInterior.navigation.route(pose,door.id,stairsFree)
       if(!leg)continue
-      const outside=placeId && planWalkPath(exitSpawn,{placeId},
+      const outside=(placeId||point) && planWalkPath(exitSpawn,{placeId,point},
         (to,from)=>campus.traverse(from??exitSpawn,to)!==null,
         {stairsFree,stepFreeEdge:(a,b)=>walking.stepFreeEdge(a,b)})
-      if(placeId && !outside)continue
+      if((placeId||point) && !outside)continue
       const cost=leg.distance+(outside?.distance??0)
       if(!best || cost<best.cost)best={cost,door,leg}
     }
+    return best
+  }
+  function walkToExit(onExit,options){
+    const best=planExit(options)
     if(!best)return null
     return walking.followPath(best.leg.points,{endHeight:best.leg.endHeight,onExit}) ? best.door : null
   }

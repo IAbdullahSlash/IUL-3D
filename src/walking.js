@@ -420,6 +420,7 @@ export function createWalkingView({
     get onAutoEnter() { return auto?.onEnter },
     get autoPath() { return auto && [[position.x, position.z], ...auto.follower.remainingPoints] },
     get autoWalking() { return !!auto },
+    get autoProgress() { return Math.max(0, auto?.best ?? 0) },
     stopAutoWalk() { cancelAuto() },
     get seated() { return bench?.phase === 'seated' || bench?.phase === 'sitting' },
     /**
@@ -428,14 +429,14 @@ export function createWalkingView({
      * movement input cancels it, including an optional continuation through
      * an interior exit.
      */
-    followPath(points, { stopShort = .35, onArrive, onExit, onEnter, endHeight } = {}) {
+    followPath(points, { stopShort = .35, arrivalRadius = ARRIVAL_RADIUS, onArrive, onExit, onEnter, endHeight } = {}) {
       if (!position || paused || points.length < 2) return false
       standUp()
       const [ex, ez] = points.at(-1)
       const end = space.supportAt(ex, ez, position.y) ?? space.spawn([ex, ez], 0)
       auto = {
         follower: createPathFollower(points, { stopShort }), target: { x: ex, y: endHeight ?? end?.y ?? position.y, z: ez },
-        follow: !gyro.enabled, stalled: 0, best: -Infinity, onArrive, onExit, onEnter,
+        follow: !gyro.enabled, stalled: 0, best: -Infinity, arrivalRadius, onArrive, onExit, onEnter,
       }
       invalidate()
       return true
@@ -723,8 +724,8 @@ export function createWalkingView({
         // Held up inside the arrival radius counts as arrival only when the route is
         // nearly walked too (not a hairpin's far side) and the end is at this level.
         const end = auto.follower.points.at(-1)
-        const nearEnd = Math.hypot(end[0] - position.x, end[1] - position.z) <= ARRIVAL_RADIUS &&
-          auto.follower.total - Math.max(auto.best, steer.progress) <= ARRIVAL_RADIUS + .5 &&
+        const nearEnd = Math.hypot(end[0] - position.x, end[1] - position.z) <= auto.arrivalRadius &&
+          auto.follower.total - Math.max(auto.best, steer.progress) <= auto.arrivalRadius + .5 &&
           Math.abs((auto.target.y ?? position.y) - position.y) <= .5
         const reached = auto.follower.done || (auto.stalled > .8 && nearEnd)
         if (reached && this.reachesAtHeight(end, auto.target.y)) {

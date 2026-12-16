@@ -1904,6 +1904,7 @@ dialog::backdrop {
 }
 .walk-find-search input {
   flex: 1;
+  min-width: 0;
   min-height: 42px;
   border: 0;
   background: transparent;
@@ -1914,10 +1915,38 @@ dialog::backdrop {
   outline: 2px solid #2f6b4f;
   outline-offset: 1px;
 }
+#walk-find-filter {
+  display: grid;
+  grid-template-columns: 1fr 1.75fr 1fr;
+  gap: 3px;
+  margin-top: 10px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #edf2ec;
+}
+#walk-find-filter button {
+  min-height: 38px;
+  padding: 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 7px;
+  color: var(--green);
+}
+#walk-find-filter [aria-pressed="true"] {
+  color: white;
+  background: var(--green);
+}
+@media (max-width: 480px), (max-height: 540px) {
+  #walk-find-dialog .modal-body { padding: 14px; }
+  #walk-find-dialog .modal-head { margin-bottom: 8px; }
+  #walk-find-dialog .modal-head h2 { margin: 0; font-size: 19px; }
+  #walk-find-filter, .walk-find-search { margin-top: 6px; }
+}
 .walk-find-results {
   display: grid;
   gap: 6px;
-  max-height: 46vh;
+  max-height: min(46vh, max(108px, 100dvh - 240px));
+  overscroll-behavior: contain;
   margin: 12px 0 0;
   padding: 0;
   overflow-y: auto;

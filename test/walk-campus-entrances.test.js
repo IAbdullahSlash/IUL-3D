@@ -13,6 +13,7 @@ import { gymLayout } from '../src/service-buildings.js'
 import { getBlockBPortals } from '../src/block-b-interior-layout.js'
 import { createBlockBInteriorWorld } from '../src/interior-world.js'
 import { createWalkingView } from '../src/walking.js'
+import { indoorStops, planIndoorStop } from '../src/indoor-stops.js'
 import { planWalkPath } from '../src/walk-navigation.js'
 import { walkSpaceFromScene } from '../src/walk-space.js'
 
@@ -26,7 +27,7 @@ const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) 
 const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
 grounds.dispose()
 
-test('the automatic walker reaches both Block B triggers from Gate 1 via real campus paths', t => {
+function campusWalker(t) {
   globalThis.document = new EventTarget()
   globalThis.window = new EventTarget()
   const walker = createWalkingView({
@@ -35,6 +36,11 @@ test('the automatic walker reaches both Block B triggers from Gate 1 via real ca
     onChange() {}, invalidate() {}, onAutoStatus: text => assert.fail(text),
   })
   t.after(() => { walker.dispose(); delete globalThis.window; delete globalThis.document })
+  return walker
+}
+
+test('the automatic walker reaches both Block B triggers from Gate 1 via real campus paths', t => {
+  const walker = campusWalker(t)
   const world = createBlockBInteriorWorld(), origin = placeById.get('gate').entrance
   for (const { id, exterior: { exitSpawn, triggerCenter } } of getBlockBPortals()) {
     const route = planWalkPath(origin, { point: exitSpawn }, (to, from) => space.traverse(from ?? origin, to) !== null)
@@ -124,3 +130,38 @@ for (const [id, layout] of [['boys-hostel-south', boysHostelSouth], ['boys-hoste
     follow([...points].reverse(), inside)
   })
 }
+
+test('all searchable campus interiors connect to Gate 1 and to each other at the longest frame interval', t => {
+  const walker = campusWalker(t)
+  const gate = { code: 'gate', point: placeById.get('gate').entrance }
+  const stations = [...indoorStops, gate]
+  assert.equal(new Set(stations.map(s => s.code)).size, 19)
+  for (const from of stations) for (const to of stations) {
+    const label = from.code + ' to ' + to.code
+    assert.ok(walker.start(from.point, 0, 0), label)
+    const plan = planIndoorStop(walker, to)
+    assert.ok(plan, label)
+    let arrivals = 0
+    assert.ok(walker.followPath(plan.points, { endHeight: plan.endHeight, arrivalRadius: .6, onArrive: () => arrivals++ }), label)
+    for (let i = 0; i < 4000 && walker.autoWalking; i++) walker.update(.24, [])
+    assert.equal(arrivals, 1, label)
+    assert.ok(Math.abs(walker.pose.y - plan.endHeight) <= .15, label + ' floor')
+    assert.ok(Math.hypot(walker.pose.x - to.point[0], walker.pose.z - to.point[1]) <= .36, label)
+  }
+})
+
+test('stairs-free search checks the final indoor leg as well as campus paths', t => {
+  const walker = campusWalker(t)
+  const gate = placeById.get('gate').entrance
+  const free = new Set(['exam-lobby', 'opd-lobby', 'opd-atrium', 'canteen-north', 'canteen-east',
+    'hospital-lobby', 'medical-lobby', 'gym-floor'])
+  assert.ok(walker.start(gate, 0, 0))
+  for (const stop of indoorStops) {
+    const plan = planIndoorStop(walker, stop, true)
+    assert.equal(!!plan, free.has(stop.code), stop.code)
+    if (!plan) continue
+    for (let i = 1; i < plan.points.length; i++) {
+      assert.ok(space.isStepFree(plan.points[i - 1], plan.points[i]), stop.code + ' leg ' + i)
+    }
+  }
+})
