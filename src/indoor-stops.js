@@ -44,6 +44,12 @@ export function planIndoorStop(walking, stop, stairsFree = false) {
   if (endHeight == null) return null
   const clear = (to, from) => walking.canReach(to, from) &&
     (!stairsFree || walking.isStepFree(from ?? origin, to, !from))
+  // A lobby isolated by stairs may have no link to the outdoor graph.
+  // Keep short, unobstructed same-floor trips possible inside that lobby.
+  const distance = Math.hypot(stop.point[0] - pose.x, stop.point[1] - pose.z)
+  if (distance <= 3 && clear(stop.point)) {
+    return { points: [origin, stop.point], endHeight, distance }
+  }
   const path = planWalkPath(origin, { point: stop.point }, clear, { stairsFree, stepFreeEdge: walking.stepFreeEdge })
   if (!path) return null
   // A search from the destination itself can have just one graph point.

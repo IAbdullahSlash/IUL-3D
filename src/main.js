@@ -480,8 +480,9 @@ function directory() {
    <div class="list-heading"><span id="list-title"></span><span id="count"></span></div><div id="results" class="scroll"></div>${footer()}`
 }
 function placeDescription(place) {
-  if (place.category === 'Residential') return place.description + ' Check visitor access with the hostel before going inside.'
+  if (place.category === 'Residential') return place.description + ' The route ends outside. Ask hostel staff about visitor access before entering.'
   if (place.category === 'Access') return place.description + ' Check current entry rules with campus staff.'
+  if (hasStairEntrance(place.id)) return place.description + ' The modeled main entrance has steps. Ask the university about accessible entrances.'
   return place.description
 }
 function detail(p) {
@@ -805,7 +806,7 @@ function stairsFreeOptions(stairsFree = state.stairsFree) {
 }
 function routeFailure(stairsFree, to) {
   if (!stairsFree) return 'No walking route connects those places.'
-  if (hasStairEntrance(to)) return 'This modeled entrance has stairs. Choose another destination or turn off stairs-free routing.'
+  if (hasStairEntrance(to)) return 'This modeled entrance has stairs. Check with the university for an accessible entrance.'
   return 'No stairs-free route found in the campus model.'
 }
 function startWalkingRoute(from, to) {
@@ -1176,7 +1177,7 @@ function walkToRoom(code, stairsFree = state.stairsFree) {
   const plan = scene.planRoom(code, stairsFree)
   if (!plan) {
     const message = stairsFree
-      ? room.placeId && scene.activeWorld !== 'block-b' ? 'No stairs-free route to this spot from here.'
+      ? room.placeId && scene.activeWorld !== 'block-b' ? routeFailure(true, room.placeId)
         : scene.activeWorld === 'block-b' ? 'No stairs-free route here. Try a room on this floor.' : 'Both modeled Block B entrances have steps.'
       : 'No clear route to this room. Move into the open and try again.'
     if (walkFindDialog.open) $('#walk-find-status').textContent = message

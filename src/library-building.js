@@ -562,7 +562,7 @@ export function buildLibrary(b, p, kit) {
   passageFloor(exam, 2.55, -examinationCell.depth, .54, .44)
   for (let i = 0; i < 3; i++) {
     const top = .44 - i * .115
-    exam.box(0, top / 2, .33 + i * .37, 2.62, top, .4, '#983d32')
+    exam.part('stair', 0, top / 2, .33 + i * .37, 2.62, top, .4, '#983d32')
   }
   exam.box(0, 3.19, .42, 2.72, .15, 1.12, '#ded7c9')
   for (const side of [-1, 1]) {

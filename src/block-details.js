@@ -86,7 +86,7 @@ export function entranceSteps(b, width, rise, count = 3) {
   const tread = 0.43
   for (let i = 0; i < count; i++) {
     const top = rise * (count - i) / count
-    b.box(0, top / 2, (i + 0.5) * tread, width, top, tread + 0.028, '#b6b2a8')
+    b.part('stair', 0, top / 2, (i + 0.5) * tread, width, top, tread + 0.028, '#b6b2a8')
     b.box(0, top - 0.03, (i + 1) * tread, width, 0.055, 0.067, '#8b8f89')
   }
 }

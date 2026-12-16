@@ -308,7 +308,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
       for (let i = 0; i < count; i++) {
         const x = probe.x + dx / count, z = probe.z + dz / count
         const floor = supportAt(x, z, probe.y, radius)
-        if (!floor || Math.abs(floor.y - position.y) > .11 || Math.abs(floor.y - probe.y) > .11 ||
+        if (!floor || onStair(x, z, floor.y) || Math.abs(floor.y - position.y) > .11 || Math.abs(floor.y - probe.y) > .11 ||
             actorContact(actors, probe, x, floor.y, z, radius)) return false
         Object.assign(probe, floor)
       }
@@ -316,15 +316,22 @@ export function createWalkSpace(outline, boxes, footprints = []) {
     return true
   }
 
+  // Paving can partly cover an entrance step, leaving a rise smaller than
+  // the normal ground tolerance. Check the modeled tread on the current
+  // floor in both directions, including steps at the start of a segment.
+  const stairs = boxes.filter(box => box.stair)
+  function onStair(x, z, y) {
+    return stairs.some(box => Math.abs(box.top - y) < epsilon && walkSolid(box) && hitsSolid(box, x, z, footRadius))
+  }
   function isStepFree(a, b, startHeight) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1])
     const count = Math.max(1, Math.ceil(length / .22))
     let height = startHeight ?? spawn(a, 0)?.y
-    if (height === undefined) return false
+    if (height === undefined || onStair(a[0], a[1], height)) return false
     for (let i = 1; i <= count; i++) {
       const x = a[0] + (b[0] - a[0]) * i / count, z = a[1] + (b[1] - a[1]) * i / count
       const next = floorAt(x, z, height + .115, true)
-      if (Math.abs(next - height) > .115 || !clear(x, next, z)) return false
+      if (Math.abs(next - height) > .115 || onStair(x, z, next) || !clear(x, next, z)) return false
       height = next
     }
     return true
@@ -352,7 +359,7 @@ export function createWalkSpace(outline, boxes, footprints = []) {
   return { spawn, restore, clear, advance, isStepFree, traverse, debugNearby, supportAt, doorwayOffset, clearPassage }
 }
 
-const solidShapes = new Set(['box', 'brick', 'cylinder', 'round', 'bush'])
+const solidShapes = new Set(['box', 'brick', 'stair', 'cylinder', 'round', 'bush'])
 
 // Use the model's existing wall, post and stair instances so the walking
 // surface follows the same dimensions and rotations as the rendered campus.
@@ -382,7 +389,7 @@ export function walkSpaceFromScene(outline, meshes, context, blockB) {
       if ((layer === 'terrain' && (!surface || top - base < 0.02)) ||
         (level && !hasFooting && top < 0.45 && top - base < 0.04) || lowTrim) continue
       const circular = level && (shape === 'cylinder' || shape === 'round') && Math.abs(hw - hd) < 0.001
-      boxes.push({ x: e[12], z: e[14], c, s, hw, hd, base, top, surface, circular, mesh })
+      boxes.push({ x: e[12], z: e[14], c, s, hw, hd, base, top, surface, circular, mesh, stair: shape === 'stair' })
     }
   }
   // Block B's curved terrace is an extruded outline, unlike the slab boxes.

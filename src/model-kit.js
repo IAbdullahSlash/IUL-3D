@@ -314,7 +314,7 @@ export function modelKit(scene, onTextureLoad) {
         }
       } else groups.set(null, instances)
       for (const [cell, members] of groups) {
-        const geometry = geometries[{brick:'box',canopyGlass:'box'}[shape] || shape]
+        const geometry = geometries[{brick:'box',canopyGlass:'box',stair:'box'}[shape] || shape]
         const glass = shape==='canopyGlass'
         const mesh = new THREE.InstancedMesh(geometry,glass ? canopyGlass : surfaces[shape] || material,members.length)
         mesh.userData.layer=layer

@@ -164,8 +164,8 @@ test('all searchable campus interiors connect to Gate 1 and to each other at the
 test('stairs-free search checks the final indoor leg as well as campus paths', t => {
   const walker = campusWalker(t)
   const gate = placeById.get('gate').entrance
-  const free = new Set(['exam-lobby', 'opd-lobby', 'opd-atrium', 'canteen-north', 'canteen-east',
-    'hospital-lobby', 'medical-lobby', 'gym-floor'])
+  const free = new Set(['opd-lobby', 'opd-atrium', 'canteen-north', 'canteen-east',
+    'medical-lobby', 'gym-floor'])
   assert.ok(walker.start(gate, 0, 0))
   for (const stop of indoorStops) {
     const plan = planIndoorStop(walker, stop, true)
@@ -176,3 +176,21 @@ test('stairs-free search checks the final indoor leg as well as campus paths', t
     }
   }
 })
+
+for (const code of ['exam-lobby', 'hospital-lobby']) {
+  test(code + ' rejects low entrance steps in both directions without blocking the lobby floor', t => {
+    const walker = campusWalker(t)
+    const room = indoorStops.find(stop => stop.code === code)
+    const gate = { point: placeById.get('gate').entrance }
+    const options = { stairsFree: true, stepFreeEdge: walker.stepFreeEdge }
+    assert.equal(getRoute('gate', room.placeId, options), null)
+    for (const [from, to] of [[gate, room], [room, gate]]) {
+      assert.ok(walker.start(from.point, 0, 0))
+      assert.ok(planIndoorStop(walker, to))
+      assert.equal(planIndoorStop(walker, to, true), null)
+    }
+    const [x, z] = room.point
+    assert.ok(walker.start([x + .4, z], 0, 0))
+    assert.ok(planIndoorStop(walker, room, true))
+  })
+}
