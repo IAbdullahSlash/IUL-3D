@@ -270,7 +270,12 @@ $('#app').innerHTML = `<header class="topbar">
     <p id="walk-quality-status" class="walk-modal-note" role="status"></p>
     <details class="walk-timing">
       <summary>Check performance</summary>
-      <p>Measure 15 active minutes or stop early. Includes approximate JavaScript memory use where available. Results stay in this tab unless you download them.</p>
+      <p>Measure 15 active minutes or stop early. Results show frame times in five-minute intervals and JavaScript memory use where available. They stay in this tab unless you download them.</p>
+      <section id="walk-field" hidden>
+        <strong>Phone test · Gate 1</strong>
+        <p>Walk automatically to the canteen, Block B and the ground. Tap Next stop at each arrival. Try turning your phone and changing outfits. Keep moving for 15 active minutes, then download your results here.</p>
+        <button type="button" class="primary" data-action="walk-field-start">Start guided test</button>
+      </section>
       <output id="walk-timing-result" aria-live="polite"></output>
       <button type="button" class="secondary" data-action="walk-timing">Start measurement</button>
       <button type="button" class="secondary" data-action="download-walk-timing" hidden>Download results (.json)</button>
@@ -348,6 +353,7 @@ const walkSpotsDialog = $('#walk-spots-dialog')
 const walkTalkDialog = $('#walk-talk-dialog')
 const walkFindDialog = $('#walk-find-dialog')
 const firstDayTour = ['library', 'cafeteria', 'block-d']
+const fieldTour = ['cafeteria', 'block-b', 'ground', 'gate']
 
 function titleBar(kicker, title, subtitle) {
   return `<div class="sidebar-title"><div class="title-line"><span class="eyebrow"><i></i>${kicker}</span><button class="mobile-close icon-btn" data-action="drawer" aria-label="Close directory">${icon('x', 17)}</button></div><h1>${title}</h1><div class="subtitle">${icon('map-pin', 14)}${subtitle}</div></div>`
@@ -1293,9 +1299,9 @@ function endWalkPreview(go) {
     if (go) walkToFindResult(target)
   })
 }
-function walkToFindResult(target, stairsFree = state.stairsFree) {
+function walkToFindResult(target, stairsFree = state.stairsFree, tour = null) {
   if (target.kind === 'npc' && roomTrip) clearWalkGuidance(false)
-  if (target.kind === 'place' && !routeFromHere(target.id, null, stairsFree)) return
+  if (target.kind === 'place' && !routeFromHere(target.id, tour, stairsFree)) return
   const nav = walkNav
   // After the door transition the route is replanned from the actual exit.
   // Never feed campus coordinates to the indoor path follower.
@@ -1312,7 +1318,7 @@ function walkToFindResult(target, stairsFree = state.stairsFree) {
       else showWalkMessage(`Walking to ${target.name}. Move to take over.`)
     } else if (nav === walkNav && !nav.arrived && !nav.route.portal && scene.walking.followPath(nav.route.points)) {
       nav.autoWalk = true
-      showWalkMessage(`Walking to ${byId(target.id).shortName}. Move to take over.`)
+      showWalkMessage(`Walking to ${byId(target.id).shortName.replace(/\.$/, '')}. Move to take over.`)
     }
   }
   if (scene.activeWorld !== 'block-b') return startOutside()
@@ -1356,7 +1362,7 @@ let walkTalkChoices = []
 const journal = createWalkJournal()
 const outingFor = id => outings.find(outing => outing.host === id)
 function tourStops() {
-  return activeTour?.outing?.stops ?? firstDayTour
+  return activeTour?.field ? fieldTour : activeTour?.outing?.stops ?? firstDayTour
 }
 function renderJournal() {
   $('#walk-remember').checked = journal.saved
@@ -1515,6 +1521,9 @@ function onGyroStatus(status) {
   field.hidden = !message
 }
 const qualityNames = { high: 'High', standard: 'Standard', low: 'Low', battery: 'Battery saver' }
+function startWalkMeasurement() {
+  scene.timing.start(() => showWalkMessage('15 minutes complete. Download your results in Pause → Settings → Check performance.'))
+}
 function showGraphicsQuality() {
   const { mode, tier, scale } = scene.graphicsQuality
   const resolution = scale < 1 ? ` at ${Math.round(scale * 100)}% 3D resolution` : ''
@@ -1931,7 +1940,11 @@ document.addEventListener('click', (ev) => {
     case 'next-walk-stop': {
       const index = (activeTour?.index ?? -1) + 1
       const stops = tourStops()
-      if (walkNav?.arrived && activeTour && index < stops.length) routeFromHere(stops[index], { ...activeTour, index }, walkNav.stairsFree)
+      if (walkNav?.arrived && activeTour && index < stops.length) {
+        const tour = { ...activeTour, index }
+        if (tour.field) walkToFindResult({ kind: 'place', id: stops[index] }, walkNav.stairsFree, tour)
+        else routeFromHere(stops[index], tour, walkNav.stairsFree)
+      }
       break
     }
     case 'start-walk-route': {
@@ -1943,7 +1956,7 @@ document.addEventListener('click', (ev) => {
     }
     case 'walk-room-go':
       if (roomTrip) walkToRoom(roomTrip.room.code, roomTrip.stairsFree)
-      else if (walkNav?.autoWalk && !walkNav.arrived) walkToFindResult({ kind: 'place', id: walkNav.to }, walkNav.stairsFree)
+      else if (walkNav?.autoWalk && !walkNav.arrived) walkToFindResult({ kind: 'place', id: walkNav.to }, walkNav.stairsFree, activeTour)
       break
     case 'clear-walk-guidance': {
       // Ending directions keeps a route planned on the Directions page; say so.
@@ -1975,9 +1988,19 @@ document.addEventListener('click', (ev) => {
       showGraphicsQuality()
       walkSettingsDialog.showModal()
       break
+    case 'walk-field-start':
+      if ($('#walk-field').hidden) break
+      $('#walk-field').hidden = true
+      walkSettingsDialog.close()
+      walkPauseDialog.close()
+      scene.walking.setPaused(false)
+      startWalkMeasurement()
+      walkToFindResult({ kind: 'place', id: fieldTour[0] }, state.stairsFree, { field: true, index: 0 })
+      break
     case 'walk-timing':
+      $('#walk-field').hidden = true
       if (scene.timing.summary().running) scene.timing.stop()
-      else scene.timing.start()
+      else startWalkMeasurement()
       showGraphicsQuality()
       break
     case 'download-walk-timing': {
@@ -2350,7 +2373,18 @@ function startCampus() {
   new ResizeObserver(positionLabels).observe($('#viewport'))
   if (import.meta.env.DEV) $('#walk-debug-toggle').checked = new URLSearchParams(location.search).get('walkDebug') === '1'
   window.addEventListener('hashchange', openSharedWalk)
-  openSharedWalk()
+  // Field-test links open the controls only. Shared viewpoints keep their
+  // original behavior, and a visitor must explicitly start measurement.
+  if (!fallback && !location.hash && new URLSearchParams(location.search).get('walkCheck') === '1'
+      && startWalking({ placeId: 'gate' })) {
+    pauseWalk()
+    showGraphicsQuality()
+    $('#walk-field').hidden = false
+    $('.walk-timing').open = true
+    walkSettingsDialog.addEventListener('close', () => { $('#walk-field').hidden = true }, { once: true })
+    walkSettingsDialog.showModal()
+    $('[data-action="walk-field-start"]').focus()
+  } else openSharedWalk()
 }
 // Paint the header and directory before the campus model is built.
 requestAnimationFrame(() => setTimeout(startCampus, 0))
