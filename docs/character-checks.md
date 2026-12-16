@@ -1,5 +1,23 @@
 # Character and navigation checks
 
+## Plan review · 16 December 2026
+
+The application checks below used `9964afe` on the characters branch. Later commits add test scripts and documentation. The comparison uses the plan’s original revision `159f6e8`. Both used the same dependency lockfile. The [offline field sheet](walk-field-checks.html) covers the three items that still need evidence outside the development environment.
+
+| Plan items | What was checked | Result |
+| --- | --- | --- |
+| W01–W02 | The Gate 1 pilot records view, seed, pace, tier and update time at two phone sizes and desktop. Developer diagnostics expose intended and actual movement, action, world, floor and obstruction. | Browser and controller checks passed. |
+| W03–W05 | Turning, stopping, precision, both avatar rigs, independent look and the doorway assist | Movement tests passed at 30, 60 and 120 Hz. Maximum median planted-foot drift was 4.36 cm. |
+| W06–W07 | Aisha’s three choices, a detour, waiting and a single arrival with place details | Browser pilot passed. |
+| W08 | Gate 1 to Block D with five first-time visitors | **Pending.** No visitor results were collected. |
+| W09–W12 | Interaction focus, the 11 fictional characters, daily routines and guide or companion spacing | All dialogue destinations and 17 guided journeys passed automated checks. |
+| W13–W16 | Passing, bike braking, doorway priority, queue recovery and manual takeover | All 680 guide trials passed. Permanent obstructions stopped the follower within 2.5 seconds at 10, 30 and 60 Hz. |
+| W17–W20 | Block B front portals, stairs, six rooms, indoor navigation and a changed exit | All 24 room and portal directions and 30 directed room pairs passed. The upstairs share link restored Level 1. |
+| W21–W24 | Three voluntary activities, opt-in journal, five looks, gesture timing, captions and optional sound | Activity, privacy, rig and crossing tests passed. Web Audio also passed a separate Chromium check. |
+| W25 | Sustained phone performance and control access | **Pending.** Touch, measurement and export passed in desktop Chromium. Physical Android and iOS walks are outstanding. |
+| W26 | Campus routes, stairs-free coverage, both share formats, saving, offline replay and model export | Automated checks passed. See the results below. |
+| W27 | Evidence for access, tested preview and fallback | **Partial.** Offline builds of this branch and main passed local checks. Campus access needs confirmation. Hosted checks must reference the exact pushed commit. |
+
 ## Priorities for the characters branch
 
 | Rank | Work | Progress and next check |
@@ -29,17 +47,30 @@ Run these from the project root after installing dependencies. On machines using
 | Command | What it exercises |
 | --- | --- |
 | `npm test` | Continuous motion, collision geometry, character interactions, guided travel, crossings, room links, saved views, journal privacy and model freshness |
+| `npm run check:routes` | All ordered campus trips with the real movement controller and every available stairs-free trip, including a regression check for the original 14 connected stops |
 | `npm run check:guides` | 680 continuous guide trips over the campus collision geometry, including queues, moving students, bikes and parked vehicles |
 | `npm run measure:stride` | Two animation rigs at 1.3, 2.75 and 4.7 m/s over 20 strides each. The acceptance target is at most 5 cm median planted-foot drift. |
 | `npm run check:characters` | Aisha’s choices, a detour, arrival, outfit swaps and a journal round trip at desktop and phone viewport sizes |
 | `npm run check:walk` | Both front exits, all eleven character search results, room selection, takeover, the portal handoff, and nine HUD sizes with the mini-map open and closed |
 | `npm run build` | Production assets for a static host |
-| `npm run check:phone` | Chromium against the production build in `dist/`. Uses touch contacts for the joystick and second thumb, verifies travel via share links, reads local frame statistics and checks the last result in portrait and landscape |
+| `npm run check:phone` | Chromium against the production build in `dist/`. Uses touch contacts for the joystick and second thumb, verifies campus and Level 1 share links, downloads frame statistics and checks the last search result in portrait and landscape |
+| `npm run check:field` | Offline sheet, visitor scoring, timing file validation, save and restore at widths from 320 to 1,100 pixels. Pass `-- path/to/short-run.json` to include a real short timing export. |
 | `npm run export:preview` then `npm run check:offline` | A single HTML document supplied to an offline Chromium context, with conversation, a recorded walk, replay and a binary model download |
 | `npm run measure:walk` | Per-tier scene workload at six locations, including draw calls and submitted triangles |
 | `npm run measure:walk -- low --compare` | At each station, compare the pixels at four headings with and without the extra visibility checks |
 
 The browser pilot moves between fixed stations to skip long roads during software rendering. The Node tests run the motion controller through both approaches to Block B, then from each entrance to all six rooms and back. They restore a shared view in each room and check all 30 directed room-to-room trips at the maximum 240 ms frame interval. Set `CAMPUS_CAPTURE_DIR` to an existing directory to capture pilot screenshots locally.
+
+### Campus trips
+
+The route check starts at the entrance selected by the router and advances the same path follower used in Walk at ten updates per second over the campus collision geometry. Each trip must arrive once within 36 cm of its target. For stairs-free trips the check also tests each segment in both directions. Moving traffic has a separate guide test.
+
+| Source revision | Standard routes completed | Stairs-free routes completed | Pairs without a modeled stairs-free route |
+| --- | ---: | ---: | ---: |
+| Original plan, `159f6e8` | 870 / 870 | 182 / 182 | 688 |
+| Characters, `9964afe` | 870 / 870 | 182 / 182 | 688 |
+
+These are directed trips between 30 named places, excluding trips to the same place. All 14 previously connected stairs-free destinations retained routes between each other. A route ends at the mapped approach. An accessible approach to a porch alone does not establish permission to go inside.
 
 ### Rooms, halls and courtyards
 
@@ -59,20 +90,25 @@ Each run checks for contact with traffic, a single arrival for the visitor and g
 
 ### Group walking, destination search and phones
 
-All 310 Node tests passed. The guide check passed 510 queue trials and 170 moving-traffic trials. Both animation rigs met the 5 cm median foot-drift target at each speed. The production build and standalone export completed. Vite reported a large main script of 1.28 MB before compression and 411 kB with gzip.
+All 320 Node tests passed without skips. The guide check passed 510 queue trials and 170 moving-traffic trials. Both animation rigs met the 5 cm median foot-drift target at each speed. The production build and standalone export completed. Vite flagged the main script at 1.29 MB before compression and 413 kB with gzip.
 
-The browser checks covered the two Block B exits, the OPD route, the library arrival card and the Gate 1 to Block D controls at nine viewport sizes. The character check timed out waiting for Aisha during simultaneous software GPU tests. It passed in isolation, including the detour, arrival, outfit changes, and journal reset. The offline check loaded the conversation portrait, replayed the recorded walk and verified the downloaded GLB without network access.
+The browser checks covered the two Block B exits, the OPD route, the library arrival card and the Gate 1 to Block D controls at nine viewport sizes. The character pilot passed, including the detour, arrival, outfit changes and journal reset. Interrupting a trip to a building now offers **Resume walk**. The browser verified that the walk continued from the interruption point. A separate Web Audio check registered the two tones of a yielding bike with sound enabled, one activity chime and no new tones by default, when silenced or after muting.
+
+The fresh GLB on disk was 11,590,908 bytes. Offline Chromium loaded the 22,978,753-byte standalone file with 23 embedded character assets. It displayed the portrait during conversation, replayed a walk, returned to the player and verified a fresh 11,590,952-byte model download. Live characters can be in a different pose when the model is downloaded.
 
 The four walking groups reuse ten existing students. Pairs and trios passed a narrow doorway and stepped around a stationary visitor at 10, 30 and 60 updates per second. A separate check made each group turn around and come back on its own modeled path. It exposed a stall on West walk when the floor check used a narrower footprint than the student's body. The regression failed before the footprint fix and passed afterwards.
 
-The phone check used Chromium 156 on Linux with software WebGL, reduced motion, Comfort view and Battery saver. It compared two shared positions before and after moving with two simultaneous touch contacts. It also checked joystick release, the timing result and access to the last search result at 320 × 568 and 568 × 320. These are functional checks. They cannot establish sustained phone performance.
+The phone check used Chromium 156 on Linux with software WebGL, reduced motion, Comfort view and Battery saver. It compared two shared positions before and after moving with two simultaneous touch contacts. It also checked joystick release, the timing result and access to the last search result at 320 × 568 and 568 × 320. The walker traveled 8.3 m. The production app restored the original campus link and a Level 1 link to B139. It exposed no development hooks.
+
+The timing export captured 18 seconds with 17 frame intervals on the shared software renderer. It averaged 1 fps, with a 1,067 ms median and a 4,000 ms 95th percentile. The field sheet marked it as a short run. This exercise verified the file format and revealed very slow software graphics. It cannot establish sustained phone performance. The sheet also passed visitor scoring, invalid file handling, save and reopen while offline.
 
 ### How to measure a phone
 
 1. Open **Pause → Settings** and note the graphics mode and active tier. To test automatic fallback, leave **Auto** selected. To compare phones at the same tier, choose the same fixed setting on each one.
 2. Open **Check performance**, select **Start measurement** and resume. Use the same route on each phone. Include the Gate 1 approach, the library doorway, the canteen and an outfit change. Check memory and thermal behavior separately with the device tools.
 3. Reopen Settings to see the active duration, average frames per second, median frame interval and 95th percentile. Record the phone, browser, orientation, graphics tier and 3D resolution along with those numbers. At 30 fps a frame takes about 33 ms. A much larger 95th percentile points to occasional long frames.
-4. The check ends after 15 active minutes, on leaving Walk or when stopped manually. Pauses, hidden tabs, flights, replay and still frames skipped by reduced motion are excluded. **Measure again** replaces the previous result. Reloading clears it. Only aggregated frame times stay in this tab.
+4. The check ends after 15 active minutes, on leaving Walk or when stopped manually. Pauses, hidden tabs, flights, replay and still frames skipped by reduced motion are excluded. **Measure again** replaces the previous result. Reloading clears it. Use **Download results (.json)** to save before reloading. The export contains aggregates for each active mode, tier and resolution scale. If the browser exposes JavaScript heap figures, the file includes starting, sampled peak and ending estimates. These exclude GPU memory. Set `VITE_CAMPUS_REVISION` to the Git commit hash when building to label the export.
+5. Open the [field sheet](walk-field-checks.html) locally and import each phone’s file. Record the browser, orientation, heat, total memory and any trouble with guides or controls. Use **Save notes** to keep an editable copy. The sheet starts blank on reload.
 
 ### Earlier baseline
 
@@ -100,4 +136,8 @@ The table compares the same settled view at each station, with 260 actors report
 - Give five first-time visitors the Gate 1 to Block D task without telling them which controls to use. Record where help was needed. The target is at least four unaided completions and no unrecoverable stalls.
 - On physical iOS and Android devices, record the browser, graphics tier, median and 95th-percentile frame intervals, memory and thermal behavior over a 15-minute walk. Include a door, a busy path and an outfit change. Headless Chromium uses software graphics here.
 - Check real entrance permissions, the hostel limits and accessible paths with campus staff before describing the model as on-site guidance. Both front entrances to Block B have steps in the reconstruction. The Yuba Coffee door is closed. Only modeled rooms appear in room search. See [sources and limitations](../SOURCES.md).
-- For deployment, record the reviewed commit and the preceding production build. Verify the preview against that commit and keep the preceding build available for rollback.
+- Check the Vercel status on the exact pushed commit. Before production promotion, repeat the first walk on the hosted preview, verify the current production revision and retain that deployment for rollback.
+
+### Fallback build
+
+The review also rebuilt `main` at `6ba0fbf` with its own source and identical dependency lockfile. In the offline version, Chromium opened the atlas, entered Walk, paused and returned to the map. The release archive includes a separate static build of that revision. It can serve as a fallback if main still points to that code. It is a local rebuild. Confirm the active deployment before using it.

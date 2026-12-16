@@ -223,6 +223,14 @@ Which block hosted the tournament is not stated, so the model applies the design
 
 The model connects the documented entrances and court geometry of Blocks B, D, E and F with reconstructed passages. The avenue entrance serves the Administration Block and the approach from Block A. The covered public vestibules at the Administration Block, Block N, Medical Block, Integral Hospital and Girls Hostel are limited to the areas immediately inside their modeled doors. Their depth, finish and risers are interpreted. The Examination Cell’s floor address comes from the tower sign. Individual offices, teaching rooms, wards and residential rooms require more detailed sources. [Campus film](https://github.com/abhi200216/IntegralUniversity/blob/78cc8a23c66c6a7f19ba2f9d20f10f6b6f36c339/picvdo/iul.mp4) · [2024 prospectus](https://www.iul.ac.in/PDF/Prospectus.pdf) · [University hostel photographs](https://www.iul.ac.in/Admissions/Hostel_Facility)
 
+### Walk routes and real visitor access
+
+The modeled paths use the [site geometry](#site-geometry), the [Gate 1 films](#gate-1) and the [Gate 2 street photographs](#gate-2) for the approaches from Kursi Road. These show the location of the university and hospital entrances. Opening hours, current visitor rules and permitted vehicle access still need confirmation. The Gate 3 approach and [hostel photographs](https://www.iul.ac.in/Admissions/Hostel_Facility) are visual references only. Reaching a porch in Walk does not establish permission to enter a residence.
+
+**Stairs-free** checks the modeled surfaces in both directions. The route may end outside an entrance. Both front entrances to Block B have steps, and the side door beside Yuba Coffee is closed in this reconstruction. The [route checks](docs/character-checks.md#rooms-halls-and-courtyards) list which indoor stops the model can reach from Gate 1 without steps. No on-site measurements establish actual slopes, clearances or availability of ramps and lifts.
+
+On 16 December 2026, requests from the test environment to the [university homepage](https://iul.ac.in/), hostel page and [contact page](https://www.iul.ac.in/admissioninfo/Contact.aspx) returned HTTP 503. The access questions remain open. Use the [field sheet](docs/walk-field-checks.html) to record the date, location, source and any limits confirmed by campus staff.
+
 ### Central Auditorium entrance
 
 The university campus film (00:31) and a 2026 reel frame (Instagram, @integralunilko_official, reel `Db0DmV6ywNq`) show the entrance in detail:

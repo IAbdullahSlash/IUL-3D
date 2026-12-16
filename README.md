@@ -28,6 +28,7 @@ The mapped academic and medical blocks each have **Façade** and **Roof** views.
 ```sh
 npm test          # Check routes, model details and walking collisions
 npm run check:walk # Test shared links, exits, Find and walking controls in Chromium
+npm run check:routes # Walk every ordered pair of places and each available stairs-free route
 npm run check:guides # Walk all 17 guided trips past queues and moving traffic
 npm run check:characters # Test the guide, journal, outfits and phone layouts
 npm run export:preview # Package a standalone copy
@@ -35,7 +36,8 @@ npm run check:offline # Verify offline conversation, recording, replay and GLB d
 npm run measure:walk -- low --compare # Verify 24 campus views with and without visibility checks
 npm run measure:stride # Measure planted-foot drift on both animated rigs
 npm run build     # Generate dist/ for a static web host
-npm run check:phone # Test touch, settings and search against the production build
+npm run check:phone # Test touch, both share links and timing downloads against the production build
+npm run check:field # Test the offline field sheet with sample results
 npm run preview   # Serve the production build locally
 ```
 
@@ -75,19 +77,21 @@ The **Atmosphere** controls in **Walk settings** let you choose the time of day.
 
 Start a route from **Gate 1** to **Block D** and look for Aisha beside the lane. Press **E**, tap the prompt or select a nearby character to talk. **Show the way** gives directions, **Walk me there** follows a student guide, and **Maybe later** keeps your current plan. If you explore the canteen, rejoin the guide or choose **Resume from here** to get directions on your own. The conversation portraits are renders of the project's Quaternius character models.
 
-Use **Find → Rooms & halls** for 24 destinations. Try **library reading**, **OPD atrium** or **Block D courtyard** to walk to the specific spot. Open **Place details** on arrival for information about the building. The 18 stops outside Block B use existing doors and modeled spaces. **Find → People** lists the 11 fictional campus characters. Select **All** to include buildings and offices.
+Use **Find → Rooms & halls** for 24 destinations. Try **library reading**, **OPD atrium** or **Block D courtyard** to walk to the specific spot. Open **Place details** on arrival for information about the building. The 18 stops outside Block B use existing doors and modeled spaces. **Find → People** lists the 11 fictional campus characters. Select **All** to include buildings and offices. If you interrupt an automatic walk to a building or a room, choose **Resume walk** to plan again from where you are. The trip keeps your stairs preference.
 
 For Block B, search for **B008**, **B009** or **B017** on the ground floor, or **B115**, **B117** or **B139** on Level 1. Select **Walk to** beside the room number. The walker compares both front entrances, takes the courtyard stairs when needed and follows the line on the mini-map. Move to take control, then choose **Resume walk** to replan from where you are. Both modeled entrances have steps. Stairs-free routing can connect rooms on the same level inside. The side door by Yuba Coffee stays closed.
 
 Ask Kabir, Sana or Meera about a two-stop walk, or open **Pause → Campus journal**. You can pause an activity and resume from your next stop. Progress stays in the current tab until you opt into **Remember on this device**. The journal saves only check-in IDs and whether you’ve met Aisha. **Clear journal** erases them. A shared viewpoint never includes your journal or starts an activity.
 
-**Pause → Settings → Outfit and bag** switches between five looks. Companions walk alongside when there’s space and follow behind through narrow stretches. Outside Block D, Zoya and Imran take turns gesturing and pause when you talk to either of them. In the afternoon, look for Rohan reading beside the library approach. On West walk and Library walk, pairs of students share a pace. Look for trios around the ground. They move into single file to pass you and regroup once everyone is clear. Bikes slow down for a crossing and stay in their lanes.
+**Pause → Settings → Outfit and bag** switches between five looks. Companions walk alongside when there’s space and follow behind through narrow stretches. Outside Block D, Zoya and Imran take turns gesturing and pause when you talk to either of them. In the afternoon, look for Rohan reading beside the library approach. On West walk and Library walk, pairs of students share a pace. Look for trios around the ground. They move into single file to pass you and regroup once everyone is clear. Bikes slow down for a crossing and stay in their lanes. When a nearby rider brakes for you, a caption tells you which way to look. Turn on **Campus sounds** to hear a short bell as well. Road and canteen sounds soften while you talk.
 
 Walking straight toward an open doorway can help you line up with the gap by up to 18 cm. Steer sideways or hold the precision key to take full control. Walk settings can disable doorway assistance and independent touch look.
 
 On a phone, double-tap a nearby open surface to walk to the marker. Steering manually cancels the move. Auto-walk waits briefly for passing students and bikes. When a queue blocks the path, the walker and guide check for a clear, level way around it and try again as gaps open. **Tilt to look** in Walk settings uses the phone’s motion sensors when available. In **Auto**, the renderer reduces detail and crowd density if frames slow down. If Low is still too slow, the 3D view can drop to 85% or 72% resolution. The menus and labels stay at their original size. Sustained smooth walking restores resolution. Choose a fixed tier to keep the same settings throughout a walk.
 
-To measure performance, open **Pause → Settings → Check performance**. Start a measurement, resume walking, then reopen Settings to see average frames per second, median frame time and the 95th percentile. A lower frame time means smoother movement. Measurement stops after 15 active minutes or when you leave Walk. Only this tab keeps the latest result. The check records no locations or controls.
+To measure performance, open **Pause → Settings → Check performance**. Start a measurement, resume walking, then reopen Settings to see average frames per second, median frame time and the 95th percentile. A lower frame time means smoother movement. Measurement stops after 15 active minutes or when you leave Walk. Select **Download results (.json)** before reloading to keep the latest result. The file separates graphics tiers and resolution changes and includes approximate JavaScript memory use when available. It contains no locations or controls.
+
+Download the [Walk field sheet](docs/walk-field-checks.html) and open the HTML file in a browser. It works offline. Import timing files, record anonymous visitor feedback and note which entrances campus staff have confirmed. Use **Save notes** to keep an editable copy or **Print or save PDF** to share the results.
 
 Open **Pause → Viewpoints & replay** to copy a link to your exact position and view, save a named viewpoint to this browser, or record a walk and replay it as a short fly-through. Saved viewpoints also appear under **Saved**. The latest recording is kept in the current tab.
 
