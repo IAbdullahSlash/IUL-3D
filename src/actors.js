@@ -657,16 +657,20 @@ export function createActors(scene, { paths, places }) {
       const vz = lastWalker && walker && dt ? (walker.z - lastWalker.z) / dt : 0;
       const motion = Math.hypot(vx, vz) < 12 ? { x: vx, z: vz } : { x: 0, z: 0 };
       lastWalker = walker ? { x: walker.x, z: walker.z } : null;
+      let crossing = null;
       const place = actor => {
         if (actor.grouped) return;
         if (!walker || !actor.radius || walker.y > GROUND + 1.8) {
           actor.sideShift = 0;
           actor.pace = 1;
+          actor.brakingForVisitor = false;
           actor.locate(time - (actor.delay ?? 0));
           return;
         }
         const previous = { x: actor.x, z: actor.z, yaw: actor.yaw, swing: 0, bob: 0 };
+        const braking = actor.brakingForVisitor;
         const pace = actor.halfLength ? bikePace(actor, walker, motion, dt, claims) : 1;
+        if (!braking && actor.brakingForVisitor && traffic.group.visible && !actor.parked) crossing = actor;
         actor.delay += dt * (1 - pace);
         actor.locate(time - actor.delay);
         if (!steerPastWalker(actor, previous, walker, dt, canStand, claims, occupied)) actor.delay += dt * pace;
@@ -675,6 +679,7 @@ export function createActors(scene, { paths, places }) {
       students.update(time, place);
       traffic.update(time, place);
       mounted.update(time, follow);
+      return crossing && { x: crossing.x, y: crossing.y ?? GROUND, z: crossing.z };
     },
     /** Rewrites the students' and riders' instances where they stand (after a stand-in handoff). */
     redraw() {

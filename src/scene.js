@@ -14,7 +14,7 @@ import {createWalkSignposts} from './walk-signposts.js'
 import {walkedFraction} from './walk-guidance.js'
 import {routePieces} from './route-pieces.js'
 import {createWalkAtmosphere} from './walk-atmosphere.js'
-import {createWalkAudio} from './walk-audio.js'
+import {createBikeNotice,createWalkAudio} from './walk-audio.js'
 import {createWalkTiming} from './walk-timing.js'
 import {createWalkQuality,initialWalkQuality,qualityProfile,renderPixelRatio} from './walk-quality.js'
 import {replayBearing,replayPoint} from './walk-viewpoints.js'
@@ -95,7 +95,7 @@ function walkEntry(place, points) {
   return { point, yaw: length > 0.75 ? Math.atan2(-dx, dz) : Math.atan2(place.x - point[0], point[1] - place.z) }
 }
 
-export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkInteract=()=>{},onWalkTalk,onWalkUnlock,onAutoStatus=()=>{},onNpcSpeech=()=>{},onGyroStatus,onWalkChange=()=>{},onWorldChange=()=>{},onFirstFrame=()=>{},joystick}={}) {
+export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},onWalkAt,onWalkPosition=()=>{},onWalkInspect,onWalkInteract=()=>{},onWalkTalk,onWalkUnlock,onAutoStatus=()=>{},onNpcSpeech=()=>{},onBikeNotice=()=>false,onGyroStatus,onWalkChange=()=>{},onWorldChange=()=>{},onFirstFrame=()=>{},joystick}={}) {
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
   const touchDevice=window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0
   const initialLevel=initialWalkQuality({touch:touchDevice,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency})
@@ -192,6 +192,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   tierEffects()
   const walkAudio=createWalkAudio(paths,byId.get('cafeteria'))
+  const bikeNotice=createBikeNotice()
   const walkSigns=createWalkSignposts(world,places)
   let walkDestination=null, walkFlight=null, replay=null, activeCover=null
   const session=createWalkSession()
@@ -612,7 +613,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         timing.interrupt()
         if(!walking.paused)onWalkPosition(walking.pose,t,false,activeWorld==='block-b'?blockBInterior.zoneLabel(walking.pose):null)
         if(walking.paused)walkAudio.silence()
-        else walkAudio.update(walking.pose,walking.interior,walking.riding)
+        else walkAudio.update(walking.pose,walking.interior,walking.riding,!!conversationId)
         previous=t
         return
       }
@@ -650,8 +651,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         const walkPose=walking.pose
         if(!walking.paused){
           onWalkPosition(walkPose,t,false,null)
-          walkAudio.update(walkPose,walking.interior,walking.riding)
-          if(!reducedMotion.matches)actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand,npcSim?.escort)
+          walkAudio.update(walkPose,walking.interior,walking.riding,!!conversationId)
+          if(!reducedMotion.matches){
+            const bike=actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand,npcSim?.escort)
+            if(bike && !conversationId && !walking.interior && bikeNotice(bike,walkPose,t,walking.canSee,onBikeNotice))walkAudio.bikeBell()
+          }
           // With reduced motion only a guide or companion moves: the walker asked for them.
           npcSim?.update(Math.min(dt,.12),walkPose,{escortsOnly:reducedMotion.matches,hour:atmosphere.hour})
           if(npcSim)updateEscortTalk(Math.min(dt,.12))

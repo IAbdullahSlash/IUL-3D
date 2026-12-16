@@ -43,6 +43,9 @@ export function bikePace(bike, walker, motion, dt, others = []) {
     target = Math.min(target, gap < .06 ? 0 : gap / brakingDistance)
   }
   yieldTo(walker, motion.x, motion.z)
+  // One cue per approach. Ignore braking for someone else and use a
+  // separate release threshold so small steering corrections stay quiet.
+  bike.brakingForVisitor = target < (bike.brakingForVisitor ? 1 : .85)
   for (const other of others) yieldTo(other, 0, 0)
   bike.pace = Math.min(target, (bike.pace ?? 1) + dt * 1.4)
   return bike.pace

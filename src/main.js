@@ -1423,6 +1423,8 @@ function openWalkTalk(id) {
   if (!conversation) return
   walkTalkDialog.classList.toggle('speaker-right', conversation.speakerX > 0)
   walkTalkId = id
+  clearTimeout(speechTimer)
+  $('#walk-speech').hidden = true
   $('#walk-talk-portrait').src = new URL(`./portraits/${npc.id}.png`, import.meta.url).href
   $('#walk-talk-name').textContent = npc.name
   $('#walk-talk-role').textContent = `${npc.role} · fictional character`
@@ -2275,6 +2277,11 @@ sidebar()
 const mapLoaded = () => $('.map-loading')?.remove()
 const opts = {
   onNpcSpeech: showNpcSpeech,
+  onBikeNotice(line) {
+    if (!state.walking || document.querySelector('dialog[open]') || !$('#walk-speech').hidden || !$('#walk-message').hidden) return false
+    showWalkMessage(line)
+    return true
+  },
   onSelect: pick, onCameraChange, onWalkChange, onFirstFrame: mapLoaded, onWalkPosition: refreshWalkHud, onWalkInspect: showWalkLandmark, onWalkInteract: showWalkInteractable, onWalkTalk: openWalkTalk, onWalkUnlock: pauseWalk, onAutoStatus: showWalkMessage, onGyroStatus, joystick: $('#walk-stick'),
   onWalkAt: (point, yaw) => startWalking({ point, yaw }, 'Selected point'),
   onWorldChange({ world, zone }) {

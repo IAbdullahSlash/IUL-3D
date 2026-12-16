@@ -104,6 +104,24 @@ export function footstepSamples(surface, variant, sampleRate) {
   return data
 }
 
+// A rider only rings when braking for the visitor on a visible approach.
+// Suppress a whole cluster of bikes after the first caption.
+export function createBikeNotice() {
+  let next = -Infinity
+  return (bike, pose, now, visible, show) => {
+    if (!bike || now < next || Math.abs(pose.y - bike.y) > 1) return false
+    const dx = bike.x - pose.x, dz = bike.z - pose.z
+    if (Math.hypot(dx, dz) > 7 || !visible({ ...pose, y: pose.y + 1.5 }, { x: bike.x, y: bike.y + 1, z: bike.z }, .15)) return false
+    const right = dx * Math.cos(pose.heading) + dz * Math.sin(pose.heading)
+    const ahead = dx * Math.sin(pose.heading) - dz * Math.cos(pose.heading)
+    const side = Math.abs(right) > Math.abs(ahead) ? (right > 0 ? 'on your right' : 'on your left')
+      : (ahead > 0 ? 'ahead' : 'behind you')
+    if (!show('Bike ' + side + ' slowing down.')) return false
+    next = now + 8000
+    return true
+  }
+}
+
 export function createWalkAudio(paths, canteen) {
   let context, master, noise, sources, beds
   const steps = {}
@@ -242,6 +260,22 @@ export function createWalkAudio(paths, canteen) {
   }
 
   return {
+    bikeBell() {
+      if (!playing || !enabled || context?.state !== 'running') return
+      // A short metallic double tone. The visual cue is always given first.
+      const now = context.currentTime
+      for (const [frequency, delay] of [[1046, 0], [1568, .08]]) {
+        const tone = context.createOscillator(), gain = context.createGain()
+        tone.frequency.value = frequency
+        gain.gain.setValueAtTime(.0001, now + delay)
+        gain.gain.exponentialRampToValueAtTime(.08, now + delay + .008)
+        gain.gain.exponentialRampToValueAtTime(.0001, now + delay + .32)
+        tone.connect(gain).connect(master)
+        tone.onended = () => { tone.disconnect(); gain.disconnect() }
+        tone.start(now + delay)
+        tone.stop(now + delay + .34)
+      }
+    },
     // The journal always shows the matching caption, including with sound off.
     checkIn() {
       if (!enabled || !playing || context?.state !== 'running') return
@@ -278,13 +312,17 @@ export function createWalkAudio(paths, canteen) {
         return false
       }
     },
-    update(pose, interior, riding) {
+    update(pose, interior, riding, speaking = false) {
       if (!enabled || context?.state !== 'running') return
       if (!playing) {
         playing = true
         master.gain.setTargetAtTime(.32, context.currentTime, .18)
       }
       const levels = ambienceMix(pose, interior, canteen)
+      if (speaking) {
+        levels.canteen *= .2
+        levels.avenue *= .35
+      }
       setAmbientZone(levels)
       if (levels.lawn > .3 && context.currentTime > nextChirp) {
         chirp(levels.lawn)
