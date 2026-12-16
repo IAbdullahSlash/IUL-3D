@@ -1654,6 +1654,33 @@ dialog::backdrop {
   border-radius: 6px;
   padding: 8px;
 }
+.walk-timing {
+  border-block: 1px solid #dce6df;
+  padding-block: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.walk-timing summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 650;
+  color: #15604e;
+}
+.walk-timing p {
+  margin: 0 0 10px;
+}
+.walk-timing output:not([hidden]) {
+  display: block;
+  padding: 10px;
+  background: #eef6f1;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.walk-timing button {
+  min-height: 44px;
+  width: 100%;
+  margin: 10px 0;
+}
 .walk-modal-note,
 #walk-landmark-units {
   font-size: 12px;
@@ -1925,7 +1952,7 @@ dialog::backdrop {
   background: #edf2ec;
 }
 #walk-find-filter button {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 3px;
   font-size: 13px;
   font-weight: 600;
@@ -2045,7 +2072,7 @@ dialog::backdrop {
   font-size: 13px;
   font-weight: 700;
 }
-.walk-atmosphere-settings > label:first-of-type {
+.walk-atmosphere-settings > label[for="walk-hour"] {
   display: flex;
   align-items: center;
   justify-content: space-between;

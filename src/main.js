@@ -268,6 +268,12 @@ $('#app').innerHTML = `<header class="topbar">
     <label>Movement speed <select id="walk-pace"><option value="0.75">Leisurely</option><option value="1" selected>Standard</option><option value="1.2">Brisk</option></select></label>
     <label>Graphics quality <select id="walk-quality" aria-describedby="walk-quality-status"><option value="auto" selected>Auto</option><option value="high">High</option><option value="standard">Standard</option><option value="low">Low</option><option value="battery">Battery saver</option></select></label>
     <p id="walk-quality-status" class="walk-modal-note" role="status"></p>
+    <details class="walk-timing">
+      <summary>Check performance</summary>
+      <p>Measure up to 15 minutes of active walking. Reopen Settings to see results. Only this tab keeps the numbers.</p>
+      <output id="walk-timing-result" aria-live="polite"></output>
+      <button type="button" class="secondary" data-action="walk-timing">Start measurement</button>
+    </details>
     ${import.meta.env.DEV ? '<label class="walk-option"><input id="walk-debug-toggle" type="checkbox"> Show collision boxes</label>' : ''}
     <div class="walk-gyro-settings">
       <label class="walk-option"><input id="walk-gyro" type="checkbox" aria-describedby="walk-gyro-status"> Tilt to look</label>
@@ -275,7 +281,7 @@ $('#app').innerHTML = `<header class="topbar">
     </div>
     <fieldset class="walk-atmosphere-settings">
       <legend>Atmosphere</legend>
-      <label class="walk-option"><input id="walk-live-time" type="checkbox" checked> Live campus time <small>India Standard Time; turn off to choose a time</small></label>
+      <label class="walk-option"><input id="walk-live-time" type="checkbox" checked> Live campus time <small>Turn off to set a time in India Standard Time.</small></label>
       <label for="walk-hour">Time of day <output id="walk-hour-label" for="walk-hour">13:30</output></label>
       <input id="walk-hour" type="range" min="0" max="23.75" step=".25" value="${defaultWalkHour}" aria-valuetext="13:30">
       <label class="walk-option"><input id="walk-sound" type="checkbox"> Campus sounds <small>Ambience, crowds and footsteps</small></label>
@@ -311,7 +317,7 @@ $('#app').innerHTML = `<header class="topbar">
 <dialog id="walk-find-dialog" aria-labelledby="walk-find-title">
   <div class="modal-body">
     <div class="modal-head"><h2 id="walk-find-title">Find on campus</h2><button class="icon-btn" data-action="close-walk-find" aria-label="Close finder">${icon('x')}</button></div>
-    <label class="walk-find-search">${icon('search', 16)}<input id="walk-find-query" type="search" placeholder="Buildings, rooms, offices or people" aria-label="Search buildings, rooms, offices and people" autocomplete="off"></label>
+    <label class="walk-find-search">${icon('search', 16)}<input id="walk-find-query" type="search" placeholder="Find a place or person" aria-label="Search buildings, rooms, offices and people" autocomplete="off"></label>
     <div id="walk-find-filter" role="group" aria-label="Filter search results">
       <button data-action="walk-find-filter" data-kind="all" aria-pressed="true">All</button>
       <button data-action="walk-find-filter" data-kind="room" aria-pressed="false">Rooms &amp; halls</button>
@@ -1490,10 +1496,20 @@ function onGyroStatus(status) {
 }
 const qualityNames = { high: 'High', standard: 'Standard', low: 'Low', battery: 'Battery saver' }
 function showGraphicsQuality() {
-  const { mode, tier } = scene.graphicsQuality
+  const { mode, tier, scale } = scene.graphicsQuality
+  const resolution = scale < 1 ? ` at ${Math.round(scale * 100)}% 3D resolution` : ''
   $('#walk-quality-status').textContent = mode === 'auto'
-    ? `Auto is using ${qualityNames[tier]}. It lowers detail if frames slow down.`
+    ? `Auto is using ${qualityNames[tier]}${resolution}. It lowers detail if frames slow down.`
     : `${qualityNames[tier]} is fixed.`
+
+  const { running, count, seconds, fps, median, p95 } = scene.timing.summary()
+  const duration = `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  const ms = value => value === 5000 ? '5000+ ms' : `${value} ms`
+  const result = count ? `${duration} · ${fps} fps · Median frame ${ms(median)} · 95th percentile ${ms(p95)}.` : ''
+  const output = $('#walk-timing-result')
+  output.hidden = !running && !count
+  output.textContent = running ? `${result} Resume walking to collect frames.`.trim() : result
+  $('[data-action="walk-timing"]').textContent = running ? 'Stop measurement' : count ? 'Measure again' : 'Start measurement'
 }
 function updateWalkSettings() {
   scene.walking.configure({
@@ -1936,6 +1952,11 @@ document.addEventListener('click', (ev) => {
       scene.walking.releaseInput()
       showGraphicsQuality()
       walkSettingsDialog.showModal()
+      break
+    case 'walk-timing':
+      if (scene.timing.summary().running) scene.timing.stop()
+      else scene.timing.start()
+      showGraphicsQuality()
       break
     case 'close-walk-settings':
       walkSettingsDialog.close()

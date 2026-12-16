@@ -15,6 +15,7 @@ import {walkedFraction} from './walk-guidance.js'
 import {routePieces} from './route-pieces.js'
 import {createWalkAtmosphere} from './walk-atmosphere.js'
 import {createWalkAudio} from './walk-audio.js'
+import {createWalkTiming} from './walk-timing.js'
 import {createWalkQuality,initialWalkQuality,qualityProfile,renderPixelRatio} from './walk-quality.js'
 import {replayBearing,replayPoint} from './walk-viewpoints.js'
 import {walkInteriorAt} from './walk-travel.js'
@@ -101,7 +102,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   const quality=createWalkQuality({initialLevel})
   let qualityMode='auto'
   const graphics=()=>qualityProfile(qualityMode,quality.level)
-  const pixelRatio=()=>renderPixelRatio(graphics(),window.devicePixelRatio||1,host.clientWidth||1,host.clientHeight||1)
+  const timing=createWalkTiming()
+  const pixelRatio=()=>Math.max(.25,quality.scale*renderPixelRatio(graphics(),window.devicePixelRatio||1,host.clientWidth||1,host.clientHeight||1))
   renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=graphics().level===0 ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
@@ -467,6 +469,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   }
   reducedMotion.addEventListener('change',markDirty)
   const onVisibility=()=>{
+    timing.interrupt()
     quality.reset()
     if(document.hidden)walkAudio.silence()
     else{
@@ -571,6 +574,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     frame=requestAnimationFrame(animate)
     if(document.hidden || !ready){previous=t;return}
     if(walking.active){
+      const measuring=session.owner==='walk' && !walking.paused && !worldTransition.transitioning
+      if(!measuring)timing.interrupt()
       if(session.owner==='replay' && replay && renderWalkReplay(t)){quality.reset();contactShadows.hide();previous=t;return}
       if(session.owner!=='walk')cullCells(null)
       if(session.owner==='flight' && preview){renderPreview(t);previous=t;return}
@@ -600,9 +605,11 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       else if(conversationId)session.transition('conversation')
       else if(walking.seated)session.transition('seated')
       else session.transition(walking.arriving ? 'arriving' : 'exploring')
-      if(walking.paused || reducedMotion.matches)quality.reset()
       // With reduced motion a still walker needs no new frames, unless a guide or companion is moving.
-      if(!dirty && reducedMotion.matches && !walking.moving && !walkContact && !worldTransition.transitioning && !npcSim?.escort){
+      const still=reducedMotion.matches && !walking.moving && !npcSim?.escort
+      if(!measuring || still)quality.reset()
+      if(!dirty && (walking.paused || still) && !walkContact && !worldTransition.transitioning){
+        timing.interrupt()
         if(!walking.paused)onWalkPosition(walking.pose,t,false,activeWorld==='block-b'?blockBInterior.zoneLabel(walking.pose):null)
         if(walking.paused)walkAudio.silence()
         else walkAudio.update(walking.pose,walking.interior,walking.riding)
@@ -681,7 +688,14 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
       frameMetrics?.record({interval,update:submitStart-updateStart,submit:performance.now()-submitStart,
         calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,actors:actors.drawnCount,shadow:shadowPass})
       if(!shown)firstFrame()
-      if(qualityMode==='auto' && !walking.paused && !reducedMotion.matches && quality.sample(t,targetFps))applyGraphics()
+      if(measuring)timing.frame(t)
+      if(qualityMode==='auto' && measuring && !still){
+        const lastLevel=quality.level
+        if(quality.sample(t,targetFps)){
+          if(lastLevel!==quality.level)applyGraphics()
+          else { renderer.setPixelRatio(pixelRatio());markDirty() }
+        }
+      }
       return
     }
     if(!movement && !dirty && (buildingView || reducedMotion.matches || t-previous<1000/30))return
@@ -1224,10 +1238,13 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     /** 'auto', 'low', 'standard', 'high' or 'battery'. Returns the applied tier's name. */
     setGraphicsQuality(mode){
       qualityMode=mode
+      quality.restoreScale()
+      timing.interrupt()
       applyGraphics()
       return graphics().name
     },
-    get graphicsQuality(){return {mode:qualityMode,tier:graphics().name}},
+    timing,
+    get graphicsQuality(){return {mode:qualityMode,tier:graphics().name,scale:quality.scale}},
     setWalkOutfit,
     get walkOutfit(){return outfit},
     playCheckIn(){walkAudio.checkIn()},
@@ -1361,6 +1378,8 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
         onWorldChange({world:'campus',zone:null})
       }
       walking.stop()
+      timing.stop()
+      if(quality.scale!==1){quality.restoreScale();renderer.setPixelRatio(pixelRatio())}
       cullCells(null)
       contactShadows.hide()
       npcView?.setVisible(false)

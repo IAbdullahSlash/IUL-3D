@@ -49,16 +49,21 @@ export function renderPixelRatio(profile, deviceRatio, width, height) {
  * frames a second is stepped down too. Callers also reset on lifecycle events.
  */
 export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownMs = 10000 } = {}) {
+  // Below Low, change only the 3D drawing buffer. The HUD stays at the
+  // browser's native scale. Reclaim resolution after sustained recovery.
+  const scales = [1, .85, .72]
+  let reduction = 0, stableWindows = 0
   let level = initialLevel, frames = 0, slow = 0, elapsed = 0, overWindows = 0, cooldownUntil = 0, previous
   function reset() {
-    frames = slow = elapsed = overWindows = 0
+    frames = slow = elapsed = overWindows = stableWindows = 0
     previous = undefined
   }
   return {
     get level() { return level },
+    get scale() { return scales[reduction] },
+    restoreScale() { reduction = 0; reset() },
     reset,
     sample(timestamp, targetFps) {
-      if (level === 0) return false
       if (previous === undefined || timestamp - previous > 1000) {
         reset()
         previous = timestamp
@@ -73,11 +78,16 @@ export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownM
       if (interval > budget * 1.3) slow++
       if (elapsed < windowMs) return false
       const over = elapsed / frames > budget * 1.2 && slow / frames > .5
+      const steady = elapsed / frames <= budget * 1.08 && slow / frames < .05
       frames = slow = elapsed = 0
       overWindows = over ? overWindows + 1 : 0
-      if (overWindows < 2) return false
-      level--
-      overWindows = 0
+      stableWindows = steady ? stableWindows + 1 : 0
+      if (overWindows >= 2 && (level > 0 || reduction < scales.length - 1)) {
+        if (level > 0) level--
+        else reduction++
+      } else if (reduction && stableWindows >= 5) reduction--
+      else return false
+      overWindows = stableWindows = 0
       cooldownUntil = timestamp + cooldownMs
       return true
     },
