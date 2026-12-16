@@ -432,6 +432,7 @@ export function createWalkingView({
     followPath(points, { stopShort = .35, arrivalRadius = ARRIVAL_RADIUS, onArrive, onExit, onEnter, endHeight } = {}) {
       if (!position || paused || points.length < 2) return false
       standUp()
+      if (bench && bench.phase !== 'standing') return false
       const [ex, ez] = points.at(-1)
       const end = space.supportAt(ex, ez, position.y) ?? space.spawn([ex, ez], 0)
       auto = {
@@ -733,8 +734,8 @@ export function createWalkingView({
           const { onArrive } = auto
           cancelAuto()
           onArrive?.()
-        } else if (auto.stalled > 2.5) {
-          onAutoStatus('Path blocked. Choose another spot.')
+        } else if (auto.stalled >= 2.5 - 1e-6) {
+          onAutoStatus('Path blocked. Walk around it or choose another route.')
           cancelAuto()
         } else {
           // A crossing may clear while we wait, or a gap can open on the

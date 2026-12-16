@@ -246,3 +246,37 @@ test('auto-walk tries again when a passing lane opens after the initial wait', t
   assert.equal(arrivals, 1)
   assert.deepEqual(messages, [])
 })
+
+test('a fully occupied bench exit cannot leave an automatic journey running in place', t => {
+  const obstacles = [person]
+  const { view, step, messages } = walker(t, { point: [0, 1], obstacles })
+  assert.ok(view.sitOn({ x: 0, z: 1.8, facing: 0, seatHeight: .5, approach: [0, 1], exits: [[0, 1]] }))
+  step(40)
+  const route = [[0, 1.8], [0, -4]]
+  assert.equal(view.followPath(route), false)
+  assert.equal(view.autoWalking, false)
+  assert.match(messages.at(-1), /stand/)
+  obstacles.pop()
+  step()
+  assert.ok(view.followPath(route))
+  step(250)
+  assert.ok(!view.seated && !view.autoWalking && view.pose.z < -3.5)
+})
+
+for (const hz of [10, 30, 60]) {
+  test('a permanent obstruction stops the follower within the stall budget at ' + hz + ' Hz', t => {
+    const { view, step, messages } = walker(t, { boxes: [wall], hz })
+    view.followPath(trip, { onArrive: assert.fail })
+    let frames = 0
+    for (let tick = 0; tick < 6 * hz && view.autoWalking; tick++) {
+      const sample = step()
+      // Only count consecutive stalled updates. Acceleration may take
+      // several frames to move the first five centimetres.
+      frames = sample.stalled > 0 || !view.autoWalking ? frames + 1 : 0
+    }
+    assert.equal(messages.length, 1)
+    assert.match(messages[0], /blocked/)
+    assert.ok(frames > 0 && frames <= 2.5 * hz, frames + ' update intervals')
+    assert.equal(view.autoWalking, false)
+  })
+}

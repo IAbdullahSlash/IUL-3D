@@ -210,7 +210,7 @@ $('#app').innerHTML = `<header class="topbar">
     <div class="modal-head"><h2 id="walk-route-title">Walk a route</h2><button class="icon-btn" data-action="close-walk-route" aria-label="Close route picker">${icon('x')}</button></div>
     <div class="route-field"><label for="walk-from">Starting point</label><select id="walk-from"><option value="here">Current position</option>${selectOptions('')}</select></div>
     <div class="route-field"><label for="walk-to">Destination</label><select id="walk-to"><option value="">Choose a destination</option>${selectOptions('')}</select></div>
-    <label class="walk-option"><input id="walk-stairs-free" type="checkbox"> Stairs-free route</label>
+    <label class="walk-option"><input id="walk-stairs-free" type="checkbox"> Stairs-free route<small>Checks modeled steps only. Confirm accessible entrances with the university.</small></label>
     <p id="walk-route-status" role="status"></p>
     <button class="primary" data-action="start-walk-route" disabled>${icon('route', 16)} Start directions</button>
     <button class="secondary" data-action="walk-tour">${icon('footprints', 16)} First day on campus tour</button>
@@ -479,11 +479,16 @@ function directory() {
    <div class="chips" aria-label="Filter places">${['All', 'Blocks', 'Spots'].map((f, i) => `<button data-filter="${f}" aria-pressed="${state.filter === f}" class="${state.filter === f ? 'selected' : ''}">${i ? icon(i === 1 ? 'building-2' : 'map-pin', 13) : ''}${f === 'All' ? 'All places' : f}</button>`).join('')}</div></div>
    <div class="list-heading"><span id="list-title"></span><span id="count"></span></div><div id="results" class="scroll"></div>${footer()}`
 }
+function placeDescription(place) {
+  if (place.category === 'Residential') return place.description + ' Check visitor access with the hostel before going inside.'
+  if (place.category === 'Access') return place.description + ' Check current entry rules with campus staff.'
+  return place.description
+}
 function detail(p) {
   return `<div class="back-row"><button data-action="back">${icon('arrow-left', 16)} Back to ${state.page === 'saved' ? 'saved places' : 'directory'}</button><button class="icon-btn" data-action="save" aria-label="${saved.has(p.id) ? 'Remove from' : 'Add to'} saved places" aria-pressed="${saved.has(p.id)}">${icon('bookmark', 18)}</button><button class="mobile-close icon-btn" data-action="drawer" aria-label="Close directory">${icon('x', 17)}</button></div>
   <div class="detail scroll"><div class="big-icon place-icon ${meta(p).color}">${icon(poiIcon(p), 31)}</div>
   <p class="eyebrow">${esc(p.category.toUpperCase())}</p><h1>${esc(p.name)}</h1><p class="subtitle">${icon('map-pin', 15)} Phase 1 · Integral University</p>
-  <p class="desc">${esc(p.description)}</p>${inspectionControls(p)}<button class="primary" data-action="directions-here">${icon('route', 17)} Directions here ${icon('arrow-right', 16)}</button>
+  <p class="desc">${esc(placeDescription(p))}</p>${inspectionControls(p)}<button class="primary" data-action="directions-here">${icon('route', 17)} Directions here ${icon('arrow-right', 16)}</button>
   ${fallback ? '' : `<button class="secondary" data-action="walk-here">${icon('footprints', 16)} Walk here</button>`}
   <button class="secondary" data-action="save">${icon('bookmark', 16)} ${saved.has(p.id) ? 'Saved to your places' : 'Save place'}</button>
   ${buildingInformation(p)}<a class="external" href="${p.lat && p.lon ? 'https://www.google.com/maps/search/?api=1&query=' + Number(p.lat) + ',' + Number(p.lon) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.name + ' Integral University Lucknow')}" target="_blank" rel="noreferrer">Open in Google Maps ${icon('arrow-up-right', 14)}</a></div>`
@@ -503,7 +508,7 @@ function planner() {
   ${fallback ? '' : `<button class="secondary" data-action="walk-route" ${disabled}>${icon('footprints', 16)} Walk this route</button>`}
   ${state.from === state.to ? '<p class="route-note">Choose two different places.</p>' : ''}
   ${state.routeError ? `<p class="route-note" role="status">${esc(state.routeError)}</p>` : ''}
-  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>${r.stairsFree ? 'Stairs-free route in the campus model' : 'Approximate route through campus'}</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><div class="itinerary-actions"><button class="secondary" data-action="fit-route">${icon('maximize', 15)} Fit route</button><button class="secondary" data-action="clear-route">Clear route</button></div></section>` : ''}</div>`
+  ${r ? `<section class="itinerary"><h2>${Math.max(1, Math.ceil(r.distance / 75))} min walk <span>· ${Math.round(r.distance)} m</span></h2><p>${r.stairsFree ? 'No modeled steps. Confirm accessible entrances with the university.' : 'Approximate route through campus'}</p><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><div class="itinerary-actions"><button class="secondary" data-action="fit-route">${icon('maximize', 15)} Fit route</button><button class="secondary" data-action="clear-route">Clear route</button></div></section>` : ''}</div>`
 }
 function sidebar() {
   $('#sidebar').innerHTML =
@@ -942,6 +947,7 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree, guide = n
   return true
 }
 function updateGuideButtons(id) {
+  $('#walk-room-go').hidden = true
   $('#walk-solo').hidden = !id
   $('#walk-recover').hidden = !!id
   $('[data-action="clear-walk-guidance"]').textContent = id ? 'End guidance' : 'End directions'
@@ -982,6 +988,13 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
   if (!state.walking || !pose || (!force && !zoneChanged && time - lastWalkUpdate < 125)) return
   lastWalkUpdate = time
   updateWalkPlace(pose, time)
+  // Keep the destination when Find is interrupted. Reuse the room control
+  // in place of Return to path so the narrow phone HUD doesn't grow.
+  if (walkNav?.autoWalk && !roomTrip) {
+    const resume = !walkNav.arrived && !scene.walking.autoWalking
+    $('#walk-room-go').hidden = !resume
+    $('#walk-recover').hidden = resume
+  }
   if (inBlockB) {
     drawBlockBInteriorMinimap($('#walk-minimap'), pose, minimapExpanded, scene.walking.autoPath)
     const originText = activeZoneLabel ? `Block B · ${activeZoneLabel}` : 'Academic Block B'
@@ -1061,7 +1074,11 @@ function refreshWalkHud(pose, time, force = false, zoneLabel = activeZoneLabel) 
       scene.playCheckIn()
     }
     // An automatic walk along this route ends where guidance announces arrival.
-    if (nav.autoWalk && scene.walking.autoWalking) scene.walking.stopAutoWalk()
+    if (nav.autoWalk) {
+      if (scene.walking.autoWalking) scene.walking.stopAutoWalk()
+      $('#walk-room-go').hidden = true
+      $('#walk-recover').hidden = false
+    }
     complete = activeTour?.index === tourStops().length - 1
   }
   if (nav.arrived || Math.abs(view.progress - (nav.renderedProgress ?? 0)) >= .15) {
@@ -1090,7 +1107,7 @@ function showWalkLandmark(id, point) {
   if (point) scene.walking.faceToward(point)
   walkLandmarkId = id
   $('#walk-landmark-title').textContent = place.name
-  $('#walk-landmark-description').textContent = place.description
+  $('#walk-landmark-description').textContent = placeDescription(place)
   const landmarkUnits = buildingProfiles[id]?.units ?? []
   const list = $('#walk-landmark-units')
   list.replaceChildren(...landmarkUnits.map(unit => {
@@ -1275,9 +1292,9 @@ function endWalkPreview(go) {
     if (go) walkToFindResult(target)
   })
 }
-function walkToFindResult(target) {
+function walkToFindResult(target, stairsFree = state.stairsFree) {
   if (target.kind === 'npc' && roomTrip) clearWalkGuidance(false)
-  if (target.kind === 'place' && !routeFromHere(target.id)) return
+  if (target.kind === 'place' && !routeFromHere(target.id, null, stairsFree)) return
   const nav = walkNav
   // After the door transition the route is replanned from the actual exit.
   // Never feed campus coordinates to the indoor path follower.
@@ -1285,7 +1302,6 @@ function walkToFindResult(target) {
     if (target.kind === 'npc') {
       // Read the walker's position at each check: chasing an NPC replans as both move.
       // The stairs-free choice is fixed for this chase, as its route options are.
-      const stairsFree = state.stairsFree
       const canReach = (point, from) => {
         if (!stairsFree) return scene.walking.canReach(point, from)
         const pose = scene.walking.pose
@@ -1299,7 +1315,7 @@ function walkToFindResult(target) {
     }
   }
   if (scene.activeWorld !== 'block-b') return startOutside()
-  const door = scene.walkToExit(startOutside, { stairsFree: state.stairsFree, placeId: target.kind === 'place' ? target.id : undefined })
+  const door = scene.walkToExit(startOutside, { stairsFree, placeId: target.kind === 'place' ? target.id : undefined })
   if (door) {
     if (target.kind === 'place') {
       nav.exit = door
@@ -1307,7 +1323,7 @@ function walkToFindResult(target) {
       refreshWalkHud(scene.walking.pose, performance.now(), true)
     }
     showWalkMessage(`Leaving by the ${door.label.toLowerCase()}. Move to take over.`)
-  } else if (state.stairsFree) {
+  } else if (stairsFree) {
     if (target.kind === 'place') clearWalkGuidance(false)
     showWalkMessage('Both modeled Block B exits have steps.')
   } else if (target.kind === 'npc') {
@@ -1926,6 +1942,7 @@ document.addEventListener('click', (ev) => {
     }
     case 'walk-room-go':
       if (roomTrip) walkToRoom(roomTrip.room.code, roomTrip.stairsFree)
+      else if (walkNav?.autoWalk && !walkNav.arrived) walkToFindResult({ kind: 'place', id: walkNav.to }, walkNav.stairsFree)
       break
     case 'clear-walk-guidance': {
       // Ending directions keeps a route planned on the Directions page; say so.
