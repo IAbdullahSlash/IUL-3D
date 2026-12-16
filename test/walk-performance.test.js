@@ -104,7 +104,7 @@ test('Auto steps down after repeated one-second stalls without counting an isola
     assert.equal(frame(1600), false)
     for (let j = 0; j < 30; j++) assert.equal(frame(17), false)
   }
-  for (let i = 0; i < 6; i++) assert.equal(frame(1267), false)
+  for (const ms of [1267, 17, 1500, 17, 17]) assert.equal(frame(ms), false)
   assert.equal(frame(1267), true)
   assert.equal(quality.level, 0)
   assert.equal(quality.scale, 1)

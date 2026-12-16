@@ -44,20 +44,31 @@ export function renderPixelRatio(profile, deviceRatio, width, height) {
  * Samples the timestamps of delivered frames. A window of about three seconds is
  * over budget when the mean interval exceeds the target by 20% and most frames
  * miss it by 30%. Two such windows in a row drop one tier, followed by a cooldown.
- * Ignore isolated pauses. When even adjacent frames take hundreds of
- * milliseconds, count repeated stalls toward the next quality reduction.
- * Lifecycle events, dialogs and flights reset sampling in the scene.
+ * Three intervals longer than one second in six delivered frames count
+ * as sustained trouble, even if the GPU delivers intervening frames in a
+ * burst. Lifecycle events, dialogs and flights reset sampling in the scene.
  */
 export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownMs = 10000 } = {}) {
   // Below Low, change only the 3D drawing buffer. The HUD stays at the
   // browser's native scale. Reclaim resolution after sustained recovery.
   const scales = [1, .85, .72]
-  let reduction = 0, stableWindows = 0, stalled = false
+  const stalls = []
+  let reduction = 0, stableWindows = 0, delivered = 0
   let level = initialLevel, frames = 0, slow = 0, elapsed = 0, overWindows = 0, cooldownUntil = 0, previous
   function reset() {
     frames = slow = elapsed = overWindows = stableWindows = 0
     previous = undefined
-    stalled = false
+    delivered = 0
+    stalls.length = 0
+  }
+  function drop(timestamp) {
+    if (level > 0) level--
+    else if (reduction < scales.length - 1) reduction++
+    else return false
+    reset()
+    previous = timestamp
+    cooldownUntil = timestamp + cooldownMs
+    return true
   }
   return {
     get level() { return level },
@@ -65,19 +76,16 @@ export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownM
     restoreScale() { reduction = 0; reset() },
     reset,
     sample(timestamp, targetFps) {
-      const gap = timestamp - previous
+      const interval = timestamp - previous
       previous = timestamp
-      if (timestamp < cooldownUntil || !Number.isFinite(gap)) return false
-      if (gap <= 0 || gap > 10_000 || (gap > 1000 && !stalled)) {
-        reset()
-        previous = timestamp
-        stalled = gap > 1000 && gap <= 10_000
-        return false
+      if (timestamp < cooldownUntil || !Number.isFinite(interval) || interval <= 0) return false
+      delivered++
+      if (interval > 1000) {
+        frames = slow = elapsed = overWindows = stableWindows = 0
+        while (stalls.length && delivered - stalls[0] >= 6) stalls.shift()
+        stalls.push(delivered)
+        return stalls.length >= 3 && drop(timestamp)
       }
-      stalled = gap >= 200
-      // A single frozen frame must never fill an entire sampling window.
-      // The performance report separately retains the full frame time.
-      const interval = Math.min(gap, 1000)
       const budget = 1000 / targetFps
       frames++
       elapsed += interval
@@ -88,12 +96,11 @@ export function createWalkQuality({ initialLevel = 2, windowMs = 3000, cooldownM
       frames = slow = elapsed = 0
       overWindows = over ? overWindows + 1 : 0
       stableWindows = steady ? stableWindows + 1 : 0
-      if (overWindows >= 2 && (level > 0 || reduction < scales.length - 1)) {
-        if (level > 0) level--
-        else reduction++
-      } else if (reduction && stableWindows >= 5) reduction--
-      else return false
-      overWindows = stableWindows = 0
+      if (overWindows >= 2) return drop(timestamp)
+      if (!reduction || stableWindows < 5) return false
+      reduction--
+      reset()
+      previous = timestamp
       cooldownUntil = timestamp + cooldownMs
       return true
     },

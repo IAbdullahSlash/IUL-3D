@@ -1534,7 +1534,7 @@ function showGraphicsQuality() {
   const { running, count, seconds, fps, median, p95 } = scene.timing.summary()
   const duration = `${Math.floor(seconds / 60)}m ${seconds % 60}s`
   const ms = value => value === 5000 ? '5000+ ms' : `${value} ms`
-  const result = count ? `${duration} · ${fps} fps · Median frame ${ms(median)} · 95th percentile ${ms(p95)}.` : ''
+  const result = count ? `${duration} · ${fps || '<1'} fps · Median frame ${ms(median)} · 95th percentile ${ms(p95)}.` : ''
   const output = $('#walk-timing-result')
   output.hidden = !running && !count
   output.textContent = running ? `${result} Resume walking to collect frames.`.trim() : result

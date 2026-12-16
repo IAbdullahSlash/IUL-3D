@@ -72,7 +72,7 @@ footer{font-size:14px}
 </section>
 <section>
 <div class="bar"><b>02</b><h2>Phone walks</h2></div>
-<p>On each phone, let the map load, then open <strong>Pause → Settings → Check performance</strong>. Measure 15 active minutes around Gate 1, the canteen, Block B and the ground. Try a guide, change outfits and rotate the screen. Reopen Settings and download the results.</p>
+<p>On each phone, open the atlas with <strong>?walkCheck=1</strong> and tap <strong>Start guided test</strong>. Use Next stop at each arrival. Rotate the phone, change outfits and try steering. After 15 active minutes, open <strong>Pause → Settings → Check performance</strong> and download the results.</p>
 <div id="devices" class="grid"></div>
 <p><small>Compare the 95th percentile with 22 ms on Standard and 40 ms on Low. Each tier is shown separately. JavaScript heap estimates exclude graphics memory. Use device tools for heat and total memory, or mark them unavailable.</small></p>
 </section>
@@ -166,7 +166,7 @@ function draw(i) {
   const heap = r.jsHeapMB
   const lines = [
     (r.seconds < 900 ? 'Short run' : 'Full duration') + ' · ' + r.seconds + ' s · ' + (r.revision?.slice(0, 7) || 'local build'),
-    r.fps + ' fps · Median ' + ms(r.median) + ' · p95 ' + ms(r.p95),
+    (r.fps || '<1') + ' fps · Median ' + ms(r.median) + ' · p95 ' + ms(r.p95),
   ]
   for (const p of r.profiles) {
     const goal = p.tier === 'low' || p.tier === 'battery' ? 40 : 22
@@ -175,7 +175,7 @@ function draw(i) {
       + (p.p95 > goal ? ' · above target' : ''))
   }
   if (r.periods?.length > 1) r.periods.forEach((p, i) => {
-    lines.push('After ' + (i * 5) + ' min · ' + p.seconds + ' s · ' + p.fps + ' fps · p95 ' + ms(p.p95))
+    lines.push('After ' + (i * 5) + ' min · ' + p.seconds + ' s · ' + (p.fps || '<1') + ' fps · p95 ' + ms(p.p95))
   })
   lines.push(heap ? 'JS heap in MB, start / sampled peak / end · ' + [heap.start, heap.peak, heap.end].join(' / ') : 'JS heap unavailable')
   out.value = lines.join('\n')
