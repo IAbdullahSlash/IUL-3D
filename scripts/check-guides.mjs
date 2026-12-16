@@ -5,25 +5,16 @@ import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { createActors } from '../src/actors.js'
 import { dialogues } from '../src/campus-dialogue.js'
-import { assembleCampus } from '../src/campus-model.js'
 import { campusNpcs } from '../src/campus-npcs.js'
-import { campusPaths, siteOutline } from '../src/campus-site.js'
-import { modelParts } from '../src/model-kit.js'
+import { campusPaths } from '../src/campus-site.js'
 import { createNavigationSession } from '../src/navigation-session.js'
-import { getRouteFromPoint, places, placeById } from '../src/places.js'
+import { getRouteFromPoint, places } from '../src/places.js'
 import { createNpcSimulation } from '../src/walk-npcs.js'
-import { walkSpaceFromScene } from '../src/walk-space.js'
+import { campusWalkSpace } from './campus-walk-space.mjs'
 import { actorFootprint, overlapsWalker } from '../src/walk-traffic.js'
 import { createWalkingView } from '../src/walking.js'
 
-const parts = modelParts()
-const grounds = assembleCampus(parts, new Scene())
-const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) => ({
-  userData: { layer, shape }, count: instances.length,
-  getMatrixAt(index, out) { out.copy(instances[index][0]) },
-}))
-const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
-grounds.dispose()
+const space = campusWalkSpace()
 globalThis.window = new EventTarget()
 globalThis.document = new EventTarget()
 

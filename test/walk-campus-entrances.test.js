@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Scene } from 'three'
-import { campusPaths, siteOutline } from '../src/campus-site.js'
+import { campusPaths } from '../src/campus-site.js'
 import { createWalkingGroup, groupWalks } from '../src/walk-groups.js'
-import { assembleCampus } from '../src/campus-model.js'
 import { frontEdge, frontWing, entryDoors } from '../src/block-b-layout.js'
 import { blockDLocal } from '../src/block-d-layout.js'
 import { boysHall4, boysHostelNorth, boysHostelSouth, girlsHostel, girlsOldHostel } from '../src/hostel-layouts.js'
 import { examinationCell } from '../src/library-layout.js'
-import { modelParts } from '../src/model-kit.js'
 import { getRoute, places, placeById } from '../src/places.js'
 import { gymLayout } from '../src/service-buildings.js'
 import { getBlockBPortals } from '../src/block-b-interior-layout.js'
@@ -16,17 +13,9 @@ import { createBlockBInteriorWorld } from '../src/interior-world.js'
 import { createWalkingView } from '../src/walking.js'
 import { indoorStops, planIndoorStop } from '../src/indoor-stops.js'
 import { planWalkPath } from '../src/walk-navigation.js'
-import { walkSpaceFromScene } from '../src/walk-space.js'
+import { campusWalkSpace } from '../scripts/campus-walk-space.mjs'
 
-const scene = new Scene()
-const parts = modelParts()
-const grounds = assembleCampus(parts, scene)
-const meshes = Array.from(parts.batches.values(), ({ layer, shape, instances }) => ({
-  userData: { layer, shape }, count: instances.length,
-  getMatrixAt(index, out) { out.copy(instances[index][0]) },
-}))
-const space = walkSpaceFromScene(siteOutline, meshes, grounds.footprints, placeById.get('block-b'))
-grounds.dispose()
+const space = campusWalkSpace()
 
 function campusWalker(t) {
   globalThis.document = new EventTarget()

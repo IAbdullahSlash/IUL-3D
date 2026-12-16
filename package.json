@@ -10,6 +10,7 @@
     "export:preview": "node scripts/export-preview.mjs",
     "export:model": "node scripts/export-model.mjs",
     "check:offline": "node scripts/check-offline.mjs",
+    "check:routes": "node scripts/check-routes.mjs",
     "check:guides": "node scripts/check-guides.mjs",
     "check:walk": "node scripts/check-walk.mjs",
     "check:characters": "node scripts/check-characters.mjs",
