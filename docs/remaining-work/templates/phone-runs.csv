@@ -1,0 +1,5 @@
+Platform,Run ID,Revision,Device,OS and browser,Conditions,Active seconds,FPS,Median ms,p95 ms,Heap MB start / peak / end,Memory source,Heat and time,Controls and guide,File or issue,Result
+Android Chrome,A1,,,,,,,,,,,,,,
+iPhone Safari,I1,,,,,,,,,,,,,,
+Android Chrome,A2,,,,,,,,,,,,,,
+iPhone Safari,I2,,,,,,,,,,,,,,

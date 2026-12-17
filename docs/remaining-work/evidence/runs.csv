@@ -1,0 +1,20 @@
+Application,Method,Observed output,Scope
+4789567,npm test,tests 325,Local Linux
+4789567,npm test,pass 325,Local Linux
+4789567,npm test,fail 0,Local Linux
+4789567,npm test,skipped 0,Local Linux
+4789567,npm run check:routes,"Standard 870 arrivals, 0 unavailable",Local Linux
+4789567,npm run check:routes,"Stairs-free 182 arrivals, 688 unavailable",Local Linux
+4789567,npm run check:guides,680 guide trips passed,Local Linux
+4789567,npm run check:access,159 gate and destination pairs checked. 57 with stairs-free directions both ways.,Local Linux
+4789567,npm run check:walk,West exit cleared the room label and Find returned all 11 characters.,Local Linux
+4789567,npm run check:walk,"Room search, floor guidance, takeover, resume and cancel passed.",Local Linux
+4789567,npm run check:walk,Walk there crossed the east exit and followed the campus route.,Local Linux
+4789567,npm run check:walk,Gate 1 to Block D controls passed at 9 sizes with both map sizes.,Local Linux
+4789567,npm run check:walk,An outdoor room trip replaced campus directions and picked a front door.,Local Linux
+4789567,npm run check:walk,The walker crossed the east entrance and continued automatically to B009.,Local Linux
+4789567,npm run check:walk,"Indoor search, automatic exit to the OPD route, resume and library arrival passed.",Local Linux
+4789567,npm run check:characters,"Gate 1 greeting, keyboard, portrait, cancel, return visit, directions and escort passed.",Local Linux
+4789567,npm run check:characters,"Guide wait, resume on foot and arrival with place details passed.",Local Linux
+4789567,npm run check:characters,"Both avatar rigs, journal opt-in, activity start, pause, resume and reset passed.",Local Linux
+4789567,npm run check:field,"Offline field sheet passed layout, scoring, report validation, save and reopen checks.",Local Linux

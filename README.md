@@ -2,6 +2,8 @@
 
 An interactive 3D model of the Phase 1 campus in Lucknow. Walk the campus, search 30 mapped destinations and the departments and offices directory, or plan a route between campus entrances. The atlas runs from local assets and requires no map API key.
 
+**[Remaining Walk work and field tests](docs/remaining-work/README.md)** · [36 actions](docs/remaining-work/actions.md) · [Editable tracker](docs/remaining-work/registers/actions.csv)
+
 ![Campus overview](docs/campus-overview.png)
 
 ## Open the model

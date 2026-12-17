@@ -1,0 +1,160 @@
+Origin,Destination,Type,Standard outward (m),Stairs-free outward (m),Stairs-free return (m),Field check needed
+Gate 1,Academic Block A,Campus,54,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Academic Block B,Campus,116,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Academic Block D,Campus,197,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Academic Block E,Campus,361,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Academic Block F,Campus,285,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Central Library · Block C,Campus,216,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Medical Academic Block N,Campus,310,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Medical Block,Campus,379,379,379,Approach only. Confirm entry and actual step-free access.
+Gate 1,University Ground,Campus,345,345,345,Approach only. Confirm entry and actual step-free access.
+Gate 1,Campus Lawn,Campus,85,85,85,Approach only. Confirm entry and actual step-free access.
+Gate 1,Central Auditorium,Campus,193,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Examination Cell,Campus,181,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,Central Canteen,Campus,154,154,154,Approach only. Confirm entry and actual step-free access.
+Gate 1,Yuba Coffee,Campus,200,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 1,Food Le Cafe,Campus,213,213,213,Approach only. Confirm entry and actual step-free access.
+Gate 1,Administration Block,Campus,55,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,University Gymnasium,Campus,307,307,307,Approach only. Confirm entry and actual step-free access.
+Gate 1,Campus Laundry,Campus,323,323,323,Approach only. Confirm entry and actual step-free access.
+Gate 1,OPD Building,Campus,375,375,375,Approach only. Confirm entry and actual step-free access.
+Gate 1,Integral Hospital · Block H,Campus,512,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 1,University Parking,Campus,290,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 1,Gate 2,Campus,395,395,395,Confirm gate hours and entry permission.
+Gate 1,Girls Hostel,Campus,716,No modeled path,No modeled path,Exterior approach only. Ask hostel staff about visitor access.
+Gate 1,Girls Old Hostel,Campus,573,No modeled path,No modeled path,Exterior approach only. Ask hostel staff about visitor access.
+Gate 1,Barrel-roof Hall,Campus,634,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 1,Boys Hostel · South Complex,Campus,812,812,812,Exterior approach only. Ask hostel staff about visitor access.
+Gate 1,Boys Hostel · North Complex,Campus,910,910,910,Exterior approach only. Ask hostel staff about visitor access.
+Gate 1,Boys Hostel Hall 4,Campus,1218,1218,1218,Exterior approach only. Ask hostel staff about visitor access.
+Gate 1,Gate 3 · East Gate,Campus,691,691,691,Confirm gate hours and entry permission.
+Gate 1,Library lobby,Indoor,223,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Portrait gallery,Indoor,235,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Reading room,Indoor,255,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Auditorium seating,Indoor,209,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Examination Cell lobby,Indoor,184,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,OPD entrance lobby,Indoor,381,381,381,Confirm visitor permission and the full indoor path.
+Gate 1,OPD atrium,Indoor,393,393,393,Confirm visitor permission and the full indoor path.
+Gate 1,Canteen north hall,Indoor,160,160,160,Confirm visitor permission and the full indoor path.
+Gate 1,Canteen by Block D,Indoor,220,173,173,Confirm visitor permission and the full indoor path.
+Gate 1,Barrel hall floor,Indoor,650,No modeled path,No modeled path,Confirm visitor permission and the full indoor path.
+Gate 1,Block D courtyard,Indoor,219,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Block E courtyard,Indoor,393,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Block F courtyard,Indoor,304,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Block N lobby,Indoor,317,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Administration lobby,Indoor,62,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Hospital entrance lobby,Indoor,519,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 1,Medical Block lobby,Indoor,384,384,384,Confirm visitor permission and the full indoor path.
+Gate 1,Gym training floor,Indoor,316,316,316,Confirm visitor permission and the full indoor path.
+Gate 1,B017 · Level 0,Block B,147,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 1,B117 · Level 1,Block B,228,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 1,B115 · Level 1,Block B,177,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 1,B008 · Level 0,Block B,168,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 1,B009 · Level 0,Block B,155,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 1,B139 · Level 1,Block B,176,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 2,Academic Block A,Campus,432,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Academic Block B,Campus,313,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Academic Block D,Campus,295,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Academic Block E,Campus,454,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Academic Block F,Campus,382,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Central Library · Block C,Campus,314,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Medical Academic Block N,Campus,180,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Medical Block,Campus,225,225,225,Approach only. Confirm entry and actual step-free access.
+Gate 2,University Ground,Campus,388,388,388,Approach only. Confirm entry and actual step-free access.
+Gate 2,Campus Lawn,Campus,337,337,337,Approach only. Confirm entry and actual step-free access.
+Gate 2,Central Auditorium,Campus,290,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Examination Cell,Campus,278,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,Central Canteen,Campus,272,272,272,Approach only. Confirm entry and actual step-free access.
+Gate 2,Yuba Coffee,Campus,206,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 2,Food Le Cafe,Campus,310,310,310,Approach only. Confirm entry and actual step-free access.
+Gate 2,Administration Block,Campus,390,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,University Gymnasium,Campus,154,154,154,Approach only. Confirm entry and actual step-free access.
+Gate 2,Campus Laundry,Campus,169,169,169,Approach only. Confirm entry and actual step-free access.
+Gate 2,OPD Building,Campus,243,243,243,Approach only. Confirm entry and actual step-free access.
+Gate 2,Integral Hospital · Block H,Campus,374,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 2,University Parking,Campus,128,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 2,Gate 1,Campus,395,395,395,Confirm gate hours and entry permission.
+Gate 2,Girls Hostel,Campus,563,No modeled path,No modeled path,Exterior approach only. Ask hostel staff about visitor access.
+Gate 2,Girls Old Hostel,Campus,419,No modeled path,No modeled path,Exterior approach only. Ask hostel staff about visitor access.
+Gate 2,Barrel-roof Hall,Campus,481,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 2,Boys Hostel · South Complex,Campus,659,659,659,Exterior approach only. Ask hostel staff about visitor access.
+Gate 2,Boys Hostel · North Complex,Campus,756,756,756,Exterior approach only. Ask hostel staff about visitor access.
+Gate 2,Boys Hostel Hall 4,Campus,1065,1065,1065,Exterior approach only. Ask hostel staff about visitor access.
+Gate 2,Gate 3 · East Gate,Campus,544,544,544,Confirm gate hours and entry permission.
+Gate 2,Library lobby,Indoor,321,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Portrait gallery,Indoor,332,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Reading room,Indoor,353,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Auditorium seating,Indoor,307,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Examination Cell lobby,Indoor,282,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,OPD entrance lobby,Indoor,248,248,248,Confirm visitor permission and the full indoor path.
+Gate 2,OPD atrium,Indoor,261,261,261,Confirm visitor permission and the full indoor path.
+Gate 2,Canteen north hall,Indoor,278,278,278,Confirm visitor permission and the full indoor path.
+Gate 2,Canteen by Block D,Indoor,317,291,291,Confirm visitor permission and the full indoor path.
+Gate 2,Barrel hall floor,Indoor,497,No modeled path,No modeled path,Confirm visitor permission and the full indoor path.
+Gate 2,Block D courtyard,Indoor,317,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Block E courtyard,Indoor,486,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Block F courtyard,Indoor,401,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Block N lobby,Indoor,187,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Administration lobby,Indoor,397,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Hospital entrance lobby,Indoor,381,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 2,Medical Block lobby,Indoor,231,231,231,Confirm visitor permission and the full indoor path.
+Gate 2,Gym training floor,Indoor,163,163,163,Confirm visitor permission and the full indoor path.
+Gate 2,B017 · Level 0,Block B,353,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 2,B117 · Level 1,Block B,426,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 2,B115 · Level 1,Block B,374,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 2,B008 · Level 0,Block B,365,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 2,B009 · Level 0,Block B,353,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 2,B139 · Level 1,Block B,374,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 3 · East Gate,Academic Block A,Campus,728,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Academic Block B,Campus,609,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Academic Block D,Campus,558,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Academic Block E,Campus,421,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Academic Block F,Campus,438,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Central Library · Block C,Campus,494,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Medical Academic Block N,Campus,397,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Medical Block,Campus,324,324,324,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,University Ground,Campus,355,355,355,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Campus Lawn,Campus,632,632,632,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Central Auditorium,Campus,519,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Examination Cell,Campus,532,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,Central Canteen,Campus,567,567,567,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Yuba Coffee,Campus,501,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Food Le Cafe,Campus,574,574,574,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Administration Block,Campus,686,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,University Gymnasium,Campus,407,407,407,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Campus Laundry,Campus,389,389,389,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,OPD Building,Campus,333,333,333,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Integral Hospital · Block H,Campus,212,No modeled path,No modeled path,Modeled stairs at the main entrance. Check alternatives on site.
+Gate 3 · East Gate,University Parking,Campus,439,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Gate 1,Campus,691,691,691,Confirm gate hours and entry permission.
+Gate 3 · East Gate,Gate 2,Campus,544,544,544,Confirm gate hours and entry permission.
+Gate 3 · East Gate,Girls Hostel,Campus,333,No modeled path,No modeled path,Exterior approach only. Ask hostel staff about visitor access.
+Gate 3 · East Gate,Girls Old Hostel,Campus,190,No modeled path,No modeled path,Exterior approach only. Ask hostel staff about visitor access.
+Gate 3 · East Gate,Barrel-roof Hall,Campus,251,No modeled path,No modeled path,Approach only. Confirm entry and actual step-free access.
+Gate 3 · East Gate,Boys Hostel · South Complex,Campus,126,126,126,Exterior approach only. Ask hostel staff about visitor access.
+Gate 3 · East Gate,Boys Hostel · North Complex,Campus,223,223,223,Exterior approach only. Ask hostel staff about visitor access.
+Gate 3 · East Gate,Boys Hostel Hall 4,Campus,532,532,532,Exterior approach only. Ask hostel staff about visitor access.
+Gate 3 · East Gate,Library lobby,Indoor,499,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Portrait gallery,Indoor,512,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Reading room,Indoor,533,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Auditorium seating,Indoor,535,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Examination Cell lobby,Indoor,536,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,OPD entrance lobby,Indoor,338,338,338,Confirm visitor permission and the full indoor path.
+Gate 3 · East Gate,OPD atrium,Indoor,351,351,351,Confirm visitor permission and the full indoor path.
+Gate 3 · East Gate,Canteen north hall,Indoor,573,573,573,Confirm visitor permission and the full indoor path.
+Gate 3 · East Gate,Canteen by Block D,Indoor,581,586,586,Confirm visitor permission and the full indoor path.
+Gate 3 · East Gate,Barrel hall floor,Indoor,267,No modeled path,No modeled path,Confirm visitor permission and the full indoor path.
+Gate 3 · East Gate,Block D courtyard,Indoor,580,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Block E courtyard,Indoor,452,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Block F courtyard,Indoor,457,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Block N lobby,Indoor,404,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Administration lobby,Indoor,692,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Hospital entrance lobby,Indoor,206,No modeled path,No modeled path,Modeled main entrance has stairs. Verify any ramp or lift.
+Gate 3 · East Gate,Medical Block lobby,Indoor,329,329,329,Confirm visitor permission and the full indoor path.
+Gate 3 · East Gate,Gym training floor,Indoor,416,416,416,Confirm visitor permission and the full indoor path.
+Gate 3 · East Gate,B017 · Level 0,Block B,649,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 3 · East Gate,B117 · Level 1,Block B,722,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 3 · East Gate,B115 · Level 1,Block B,670,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 3 · East Gate,B008 · Level 0,Block B,661,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 3 · East Gate,B009 · Level 0,Block B,649,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.
+Gate 3 · East Gate,B139 · Level 1,Block B,670,No modeled path,No modeled path,Both modeled front doors have steps. Verify entrance and lift access with staff.

@@ -1,0 +1,14 @@
+Topic,Status,What to check,Reference
+Hostel route geometry,Current dated requirement,Resolve six detour records before the routing test date. Carry the original source and any new evidence forward.,test/routing-service.test.js
+Office locations,Evidence gap,Seven directory entries lack a mapped or named address. Three others have an address but no Phase 1 pin. Confirm before extending directions.,src/campus-directory.js
+Provisional rooms,Evidence gap,"23 of 29 room numbers have provisional placement. Require door, level and navigable path evidence before adding one to Find.",src/block-b-interior-layout.js
+Barrel-roof Hall and service buildings,Evidence gap,The hall use and some service-building functions remain unconfirmed. Avoid inferred departmental or dining names.,SOURCES.md
+"Block A, clinical and residential interiors",Scope boundary,Route to the modeled approach or vestibule. A department or publicly documented floor does not prove room-level access.,src/places.js
+Software rendering,Performance watch,Low detail and reduced resolution still miss targets on shared CPU rendering. Collect physical GPU data before choosing optimizations.,src/walk-quality.js
+Production bundle,Performance watch,Vite reports a large main JavaScript chunk. Profile initial load and memory on devices before splitting code. Preserve offline loading.,vite.config.js
+Additional hardware,Earlier Walk plan,"If available, extend checks to an integrated-GPU Windows laptop for at least ten minutes and keyboard-only navigation. No physical evidence is in this pack.",docs/walk-mode-plan.md
+Escort motion,Earlier review to retest,"Try a short jump near an obstacle, a portal and a returning companion. Later movement changes supersede parts of the original report. Reproduce before filing.",docs/walk-characters-review.md
+Captions and focus,Earlier review to retest,"Inspect speech timing during conversation, focus after a dialog choice and touch overlap in both orientations.",src/main.js
+Ranking cost,Earlier review to retest,"Profile character ranking, path queries and allocation spikes on measured slow devices. Preserve speakers and guides.",src/walk-npcs.js
+Route rendering,Earlier review to retest,"Inspect cues at doglegs, off-path rerouting and entry to another world. Check for stale routes and misleading arrivals before changing anything.",docs/route-review-2.md
+Outside this plan,Scope boundary,"The design excludes multiplayer, logins, live identity, chat, fake online counts and wholesale engine rewrites. No such work is implied by open tests.",docs/walk-mode-plan.md

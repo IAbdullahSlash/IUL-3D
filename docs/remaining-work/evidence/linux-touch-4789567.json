@@ -1,0 +1,35 @@
+{
+  "format": "iul-walk-performance-v1",
+  "revision": "4789567213f10e50bff5d90cd20b56a737be8315",
+  "count": 16,
+  "seconds": 11,
+  "fps": 1,
+  "median": 717,
+  "p95": 1383,
+  "profiles": [
+    {
+      "mode": "battery",
+      "tier": "battery",
+      "scale": 1,
+      "count": 16,
+      "seconds": 11,
+      "fps": 1,
+      "median": 717,
+      "p95": 1383
+    }
+  ],
+  "periods": [
+    {
+      "count": 16,
+      "seconds": 11,
+      "fps": 1,
+      "median": 717,
+      "p95": 1383
+    }
+  ],
+  "jsHeapMB": {
+    "start": 69,
+    "peak": 69,
+    "end": 62
+  }
+}

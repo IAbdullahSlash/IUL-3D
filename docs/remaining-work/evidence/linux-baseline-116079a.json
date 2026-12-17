@@ -1,0 +1,26 @@
+{
+  "format": "iul-walk-performance-v1",
+  "revision": "116079a4b3e19e9bf14bf3c88556b7adcf2c0d61",
+  "count": 547,
+  "seconds": 902,
+  "fps": 1,
+  "median": 1283,
+  "p95": 3450,
+  "profiles": [
+    {
+      "mode": "auto",
+      "tier": "standard",
+      "scale": 1,
+      "count": 547,
+      "seconds": 902,
+      "fps": 1,
+      "median": 1283,
+      "p95": 3450
+    }
+  ],
+  "jsHeapMB": {
+    "start": 74,
+    "peak": 74,
+    "end": 68
+  }
+}

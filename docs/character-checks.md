@@ -1,5 +1,7 @@
 # Character and navigation checks
 
+See the [current action list](remaining-work/README.md) for production, phone, visitor and on-site checks. The dated reviews below preserve results from earlier revisions.
+
 ## Phone and access checks · 16 December 2026
 
 **W25** remains open for physical Android Chrome and iPhone Safari. The public `?walkCheck=1` link starts at Gate 1 and offers an opt-in tour. The timer measures 15 active minutes even if the tour finishes earlier. A foreground stall of more than a second used to restart the graphics controller on every sample. Auto now counts repeated stalls, keeps isolated pauses out of its decision and still discards hidden-tab time. The exported statistics retain slow frames, including during tier changes. Each five-minute summary shows how the walk changed over time. A change in frame time alone cannot establish device temperature.

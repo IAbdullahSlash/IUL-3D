@@ -1,0 +1,65 @@
+{
+  "format": "iul-walk-performance-v1",
+  "revision": "4789567213f10e50bff5d90cd20b56a737be8315",
+  "count": 42,
+  "seconds": 70,
+  "fps": 1,
+  "median": 1633,
+  "p95": 4150,
+  "profiles": [
+    {
+      "mode": "auto",
+      "tier": "standard",
+      "scale": 1,
+      "count": 9,
+      "seconds": 12,
+      "fps": 1,
+      "median": 683,
+      "p95": 4150
+    },
+    {
+      "mode": "auto",
+      "tier": "low",
+      "scale": 1,
+      "count": 7,
+      "seconds": 14,
+      "fps": 0,
+      "median": 1850,
+      "p95": 4583
+    },
+    {
+      "mode": "auto",
+      "tier": "low",
+      "scale": 0.85,
+      "count": 9,
+      "seconds": 14,
+      "fps": 1,
+      "median": 1767,
+      "p95": 2000
+    },
+    {
+      "mode": "auto",
+      "tier": "low",
+      "scale": 0.72,
+      "count": 17,
+      "seconds": 29,
+      "fps": 1,
+      "median": 1617,
+      "p95": 5000
+    }
+  ],
+  "periods": [
+    {
+      "count": 42,
+      "seconds": 70,
+      "fps": 1,
+      "median": 1633,
+      "p95": 4150
+    }
+  ],
+  "jsHeapMB": {
+    "start": 83,
+    "peak": 83,
+    "end": 63
+  }
+}
