@@ -18,3 +18,6 @@ Application,Method,Observed output,Scope
 4789567,npm run check:characters,"Guide wait, resume on foot and arrival with place details passed.",Local Linux
 4789567,npm run check:characters,"Both avatar rigs, journal opt-in, activity start, pause, resume and reset passed.",Local Linux
 4789567,npm run check:field,"Offline field sheet passed layout, scoring, report validation, save and reopen checks.",Local Linux
+4789567,Served bundle revision at https://iul-3d.vercel.app/,4789567213f10e50bff5d90cd20b56a737be8315,Hosted production 2026-12-17
+4789567,npm run check:deployment -- https://iul-3d.vercel.app/ 4789567…,"Portrait, landscape, both stair warnings and the OPD atrium route passed.",Hosted production 2026-12-17
+4789567,Open characters preview alias,Redirected to Vercel sign-in. Not checked.,Hosted preview 2026-12-17

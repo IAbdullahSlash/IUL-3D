@@ -8,13 +8,13 @@ Walk has three open items in the [27-item plan](registers/plan.csv). This folder
 
 | Work | Current evidence | What closes it |
 | --- | --- | --- |
-| **High · [W27 hosted checks](hosted-validation.md)** | The local production build passed. Network access to Vercel was blocked during testing. | Record both hosted revisions, the test results for each and any access restrictions. |
+| **High · [W27 hosted checks](hosted-validation.md)** | Production serves 4789567 and passed the hosted check on 17 December ([evidence](evidence/README.md#hosted-checks--17-december-2026)). The `characters` preview is behind Vercel sign-in. | Record both hosted revisions, the test results for each and any access restrictions. |
 | **High · [W25 phones](phone-performance.md)** | Desktop Chromium exercised touch and Auto. Physical phone results are missing. | Complete one 15-active-minute walk in Android Chrome and another in iPhone Safari. Retain exports, controls, memory and heat observations. |
 | **High · [W27 campus access](campus-access.md)** | 159 modeled gate trips, 57 with stairs-free paths both ways. No current field sign-off. | Confirm visitor limits, thresholds and continuous paths with staff. Review six hostel detours by **1 March 2027 UTC**. |
 | **Medium · [W08 first visits](visitor-trials.md)** | No visitor results collected. | Five independent first visits, four or more unaided completions and no unrecoverable stop. |
 | **[Release follow-up](release.md)** | Both branches have the same application source. | Decide what to keep or correct, verify the active deployment and retain a working fallback. |
 
-**[Download the 17-sheet Excel workbook](https://github.com/IAbdullahSlash/IUL-3D/raw/refs/heads/remaining-work/docs/remaining-work/Walk-remaining-work.xlsx)** · [Browse individual CSV files](registers)
+**[Download the 17-sheet Excel workbook](https://github.com/IAbdullahSlash/IUL-3D/raw/refs/heads/workstation/docs/remaining-work/Walk-remaining-work.xlsx)** · [Browse individual CSV files](registers)
 
 ## How to use this folder
 

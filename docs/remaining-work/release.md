@@ -8,7 +8,7 @@
 | --- | --- |
 | `4789567213f10e50bff5d90cd20b56a737be8315` | GitHub returned this commit for both `main` and `characters` on 17 December 2026. No merge between those heads is outstanding. |
 | `6ba0fbf210e91c015f627b9da277189ee8b6b3c8` | Earlier main revision. Its retained static build loaded, entered Walk, paused and returned to the map locally. Confirm the true last working production deployment in Vercel before rollback. |
-| `remaining-work` | Documentation branch. Its commit ID is different. Use the deployed application hash for the live checks. |
+| `workstation` | Documentation branch. Its commit ID is different. Use the deployed application hash for the live checks. |
 
 The earlier main revision is 36 commits behind the application snapshot. [Review that comparison](https://github.com/IAbdullahSlash/IUL-3D/compare/6ba0fbf...4789567). Both the campus-detailing and walk-mode remote tips were ancestors of the application snapshot at review time. Recheck the live branches whenever the app changes.
 

@@ -22,6 +22,17 @@
 
 The complete source-model export was 11,597,436 bytes. The model downloaded after a walk can reflect a different pose. The checker validates the structure of the download. The production build emitted a large JavaScript chunk warning. Check actual device load time before choosing an optimization.
 
+## Hosted checks · 17 December 2026
+
+| Check | Result | Interpretation |
+| --- | --- | --- |
+| Served revision, production | `https://iul-3d.vercel.app/` serves build `4789567213f10e50bff5d90cd20b56a737be8315` | The revision is embedded in the served JavaScript bundle and matches `main`. GitHub shows two successful Vercel builds for that commit, at 17:14 and 18:26 UTC on 16 December. |
+| `check:deployment`, production | Passed at 16:43 UTC from a Windows desktop with Chromium | Gate 1 guided test in Auto, timing export with the expected revision, both stair warnings and the OPD atrium route. [Transcript and captures](hosted-production). |
+| `characters` preview | Blocked | The branch alias redirects to Vercel sign-in. Protection was left in place. The branch points to the same commit as production. A signed-in manual check is still needed. |
+| Deployment IDs and fallback | Not recorded here | Vercel API access for the project needs a team authorization. Keep deployment IDs in the private release log. |
+
+The captures come from software WebGL, so their frame times say nothing about phones.
+
 ## Timing evidence and its limits
 
 | Export | Active seconds | Intervals | Median | p95 | JS heap MB, start / peak / end |

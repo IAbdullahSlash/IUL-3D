@@ -1,0 +1,39 @@
+
+> integral-campus-atlas@1.0.0 check:deployment
+> node scripts/check-deployment.mjs https://iul-3d.vercel.app/ 4789567213f10e50bff5d90cd20b56a737be8315
+
+Started the public Gate 1 test in Auto. Distance to canteen 160 m.
+Checked build 4789567213f10e50bff5d90cd20b56a737be8315 for 58 active seconds. [
+  {
+    mode: 'auto',
+    tier: 'low',
+    scale: 1,
+    count: 5,
+    seconds: 8,
+    fps: 1,
+    median: 1200,
+    p95: 4000
+  },
+  {
+    mode: 'auto',
+    tier: 'low',
+    scale: 0.85,
+    count: 13,
+    seconds: 27,
+    fps: 0,
+    median: 1017,
+    p95: 5000
+  },
+  {
+    mode: 'auto',
+    tier: 'low',
+    scale: 0.72,
+    count: 10,
+    seconds: 21,
+    fps: 0,
+    median: 2267,
+    p95: 5000
+  }
+]
+Gate 1 to OPD active in stairs-free mode.
+Portrait, landscape, both stair warnings and the OPD atrium route passed.
