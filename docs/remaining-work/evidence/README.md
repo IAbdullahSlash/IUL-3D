@@ -33,6 +33,17 @@ The complete source-model export was 11,597,436 bytes. The model downloaded afte
 
 The captures come from software WebGL, so their frame times say nothing about phones.
 
+## Engineering retests · 17 December 2026
+
+| Follow-up | Result |
+| --- | --- |
+| Escort motion | **Fixed.** A companion walked through a wall after a short relocation. Companions now catch up after any counted relocation or unwalkable move. Three regression tests. |
+| Captions and focus | **Passed** at three sizes with touch. The guide check-in now gives the distance left. |
+| Route rendering | **Passed** for 870 trips, 330 doglegs and off-route replanning. **Open:** at a narrow hostel fork, a drifting walker can be matched to the wrong leg. A candidate fix is on branch `hairpin-matching`. |
+| Ranking cost | **Measured.** Ranking is negligible. Traffic updates (up to 6.9 ms) and chase replans (up to 7.4 ms) are the candidates for phone profiling. |
+
+Desktop timings in Node indicate relative cost only. Repeat them on the W25 phones.
+
 ## Timing evidence and its limits
 
 | Export | Active seconds | Intervals | Median | p95 | JS heap MB, start / peak / end |

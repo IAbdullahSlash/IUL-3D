@@ -1439,6 +1439,15 @@ function renderTalk(npc, line, placeId, choices = walkTalkChoices) {
   // Moving through the dialogue replaces the buttons: keep keyboard focus on the first new choice.
   if (walkTalkDialog.open) options.querySelector('button')?.focus()
 }
+// A guide's check-in matches the distance still to walk: "nearly there" only when it is.
+function guideCheckIn() {
+  const session = walkNav?.guideId ? walkNav.session : null
+  // Without a live match (no session, or off the route) the progress can be stale.
+  if (!session || session.state !== 'navigating') return 'Still with me? Let’s keep going.'
+  const left = session.navigation.total - session.progress
+  if (left <= 60) return 'Still with me? We are nearly there.'
+  return `Still with me? About ${Math.round(left / 10) * 10} m to go to ${byId(walkNav.to).shortName.replace(/\.$/, '')}.`
+}
 function openWalkTalk(id) {
   const npc = npcScripts.get(id)
   if (!state.walking || !npc || document.querySelector('dialog[open]')) return
@@ -1453,7 +1462,7 @@ function openWalkTalk(id) {
   $('#walk-talk-name').textContent = npc.name
   $('#walk-talk-role').textContent = `${npc.role} · fictional character`
   const escort = scene.escort
-  if (escort?.id === id) renderTalk(npc, escort.kind === 'guide' ? 'Still with me? We are nearly there.' : 'What is it?', null, talkChoices(npc, dialogues[id].start.options))
+  if (escort?.id === id) renderTalk(npc, escort.kind === 'guide' ? guideCheckIn() : 'What is it?', null, talkChoices(npc, dialogues[id].start.options))
   else if (id === 'aisha' && journal.metAisha) {
     renderTalk(npc, 'Welcome back! Where are you headed this time?', null, talkChoices(npc, dialogues[id].start.options))
   } else renderNode(npc, 'start')
