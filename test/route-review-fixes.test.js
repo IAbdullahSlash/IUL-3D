@@ -138,3 +138,134 @@ test('from inside Block B, a route starts at a front door and says to leave by i
   assert.equal(router.route({ from: { point: [0, 0], worldId: 'elsewhere' }, to: { placeId: 'cafeteria' } }).code, 'unsupported-world')
   router.setPortals({})
 })
+
+test('at a hairpin whose legs run a metre apart, a drifting walker stays on the leg being walked', async () => {
+  const { getRoute, routingGraph } = await import('../src/places.js')
+  const isJunction = p => { const id = routingGraph.nodeAt(p); return !!id && routingGraph.adjacency.get(id).length >= 3 }
+  // These hostel routes turn round at a narrow fork (unconfirmed roads, W27A.05).
+  for (const [from, to] of [['girls-old-hostel', 'gate-3'], ['boys-hostel-south', 'girls-hostel'], ['girls-hostel', 'boys-hostel-south']]) {
+    for (const phase of [0, Math.PI]) {
+      const session = createNavigationSession(getRoute(from, to), { name: to }, { isJunction })
+      const nav = session.navigation
+      assert.ok(nav.reversals.length, `${from} → ${to} has a hairpin`)
+      let t = 0, worst = 0, off = false
+      const seen = new Set()
+      for (let d = 0; d <= nav.total + 1; d += 1.4 / 8) {
+        const seg = nav.segments.find(s => d <= s.start + s.length) ?? nav.segments.at(-1)
+        const f = Math.max(0, Math.min(1, (d - seg.start) / seg.length))
+        const nx = -(seg.b[1] - seg.a[1]) / seg.length, nz = (seg.b[0] - seg.a[0]) / seg.length, w = 1.5 * Math.sin(d / 7 + phase)
+        const view = session.update({ x: seg.a[0] + (seg.b[0] - seg.a[0]) * f + nx * w, z: seg.a[1] + (seg.b[1] - seg.a[1]) * f + nz * w, grounded: true }, (t += 125))
+        if (view.state === 'arrived') break
+        if (view.state === 'off-route') off = true
+        if (view.maneuver) seen.add(view.maneuver.station)
+        worst = Math.max(worst, Math.abs(view.progress - d))
+      }
+      assert.equal(off, false, `${from} → ${to}: stayed on the route`)
+      assert.equal(session.state, 'arrived')
+      assert.ok(worst < 6, `${from} → ${to}: progress within ${worst.toFixed(1)} m`)
+      for (const m of nav.maneuvers.filter(m => m.station > 3 && m.station < nav.total - 3))
+        assert.ok(seen.has(m.station), `${from} → ${to}: cue for the ${m.label} at ${Math.round(m.station)} m`)
+    }
+  }
+})
+
+// A walker drifting `w(d)` metres sideways at distance `d` along a navigation's polyline.
+function drifting(nav, d, w) {
+  const seg = nav.segments.find(s => d <= s.start + s.length) ?? nav.segments.at(-1)
+  const f = Math.max(0, Math.min(1, (d - seg.start) / seg.length))
+  const nx = -(seg.b[1] - seg.a[1]) / seg.length, nz = (seg.b[0] - seg.a[0]) / seg.length
+  return { x: seg.a[0] + (seg.b[0] - seg.a[0]) * f + nx * w, z: seg.a[1] + (seg.b[1] - seg.a[1]) * f + nz * w, grounded: true }
+}
+// Walks `stations` in order and returns the worst gap between true and matched progress.
+function walk(session, stations, w) {
+  let t = 0, worst = 0
+  for (const d of stations) {
+    const view = session.update(drifting(session.navigation, d, w(d)), (t += 125))
+    assert.notEqual(view.state, 'off-route', `on the route at ${d.toFixed(1)} m`)
+    if (view.state === 'arrived') break
+    worst = Math.max(worst, Math.abs(view.progress - d))
+  }
+  return worst
+}
+const steps = (from, to) => Array.from({ length: Math.round(Math.abs(to - from) / .175) + 1 }, (_, i) => from + Math.sign(to - from) * i * .175)
+
+test('walking back through a hairpin follows the legs in reverse', () => {
+  // Out 20 m, turn round at the tip, back 20 m with the legs 1.2 m apart at the
+  // open end, then away at a right angle. The walker drifts up to 0.9 m.
+  const points = [[0, 0], [0, -20], [1.2, -.4], [21.2, -.4]]
+  assert.equal(buildNavigation({ points }).reversals.length, 1)
+  const session = createNavigationSession({ points }, { name: 'X' })
+  const worst = walk(session, [...steps(0, 34), ...steps(34, 4)], d => .9 * Math.sin(d / 3))
+  assert.ok(worst < 2.5, `progress within ${worst.toFixed(1)} m out, round and back`)
+})
+
+test('hairpins in a row each turn at their own tip', () => {
+  // A zigzag: four legs 1.2 m apart at their open ends, turning at three tips.
+  const points = [[0, 0], [0, -20], [1.2, -.4], [2.4, -20.8], [3.6, -1.2], [23.6, -1.2]]
+  const nav = buildNavigation({ points })
+  assert.equal(nav.reversals.length, 3)
+  const session = createNavigationSession({ points }, { name: 'X' })
+  const worst = walk(session, steps(0, nav.total - 5), d => .9 * Math.sin(d / 3))
+  assert.ok(worst < 2.5, `progress within ${worst.toFixed(1)} m through every tip`)
+})
+
+test('a drift outside the tip hold neither loses the turn nor undoes it', () => {
+  // Reproductions from the Codex review: the match falls back within the 1.5 m
+  // hysteresis band onto the incoming leg, the outgoing leg, or one then the other.
+  const points = [[0, 0], [0, -20], [1.2, -.4], [21.2, -.4]]
+  for (const drifts of [[[-5, -19]], [[5, -19.5]], [[5, -19.5], [4.7, -19.3]]]) {
+    const session = createNavigationSession({ points }, { name: 'X' })
+    const at = (ms, x, z) => session.update({ x, z }, ms)
+    at(0, 0, -18)
+    assert.equal(at(1500, 0, -20).progress, 20)
+    drifts.forEach(([x, z], i) => at(2500 + 250 * i, x, z))
+    const [x, z] = drifts.at(-1)
+    // Walk the outgoing leg without re-entering the tip gate.
+    for (let i = 1; i <= 10; i++) at(3000 + 1400 * i, .12 * i, -20 + 1.96 * i)
+    const end = at(17300, 1.2, 0)
+    assert.ok(Math.abs(end.progress - (20 + Math.hypot(1.2, 19.6))) < 1e-6, `drift to (${x}, ${z}): progress ${end.progress.toFixed(1)}`)
+  }
+})
+
+test('after replanning fails near a hairpin, walking back onto either leg is found again', () => {
+  // Reproduction from the Codex review: off the route beside the tip until
+  // replanning gives up, then back onto the incoming leg and round the turn.
+  const points = [[0, 0], [0, -20], [1.2, -.4], [21.2, -.4]]
+  const session = createNavigationSession({ points }, { name: 'X' })
+  let t = 0, view
+  const go = (to, from) => {
+    const n = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / .25))
+    for (let i = 1; i <= n; i++) view = session.update({ x: from[0] + (to[0] - from[0]) * i / n, z: from[1] + (to[1] - from[1]) * i / n }, (t += 250), { plan: () => null })
+  }
+  view = session.update({ x: 0, z: -18 }, t)
+  go([0, -20], [0, -18]); go([-7, -20], [0, -20]); go([-7, -15], [-7, -20])
+  while (session.state !== 'failed') view = session.update({ x: -7, z: -15 }, (t += 250), { plan: () => null })
+  go([0, -15], [-7, -15])
+  assert.ok(Math.abs(view.progress - 15) < .5, `back on the incoming leg at ${view.progress.toFixed(1)} m`)
+  go([0, -20], [0, -15]); go([.9, -5.3], [0, -20])
+  assert.ok(Math.abs(view.progress - (20 + Math.hypot(.9, 14.7))) < .5, `round the turn at ${view.progress.toFixed(1)} m`)
+})
+
+test('found again at a hairpin tip from off the route, the walker is matched to the leg they leave along', async () => {
+  // Reproduction from the Codex review: the tip belongs to both legs, so the
+  // leg is unknown until the walker is clear of it.
+  const { getRoute, routingGraph } = await import('../src/places.js')
+  const isJunction = p => { const id = routingGraph.nodeAt(p); return !!id && routingGraph.adjacency.get(id).length >= 3 }
+  // Off the route south of the tip, or north-west of it (found again 1.09 m from the tip).
+  for (const [off, back] of [[[196, -69], [[[196, -58.875], 29], [[195, -59], 4]]], [[192.25, -49], [[[195, -59], 41]]]]) {
+    const session = createNavigationSession(getRoute('girls-old-hostel', 'gate-3'), { name: 'Gate 3' }, { isJunction })
+    let t = 0, view, at = [203, -58]
+    const go = (to, n) => {
+      const from = at
+      for (let i = 1; i <= n; i++) view = session.update({ x: from[0] + (to[0] - from[0]) * i / n, z: from[1] + (to[1] - from[1]) * i / n }, (t += 250), { plan: () => null })
+      at = to
+    }
+    session.update({ x: 203, z: -58 }, t)
+    go([195, -59], 32); go(off, 40)
+    while (session.state !== 'failed') view = session.update({ x: off[0], z: off[1] }, (t += 250), { plan: () => null })
+    for (const [to, n] of back) go(to, n)
+    go([208.5, -52.5], 60)
+    assert.equal(view.state, 'navigating')
+    assert.ok(Math.abs(view.progress - 47.9) < 1, `from ${off}: progress ${view.progress.toFixed(1)} on the outgoing leg`)
+  }
+})

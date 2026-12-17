@@ -35,6 +35,9 @@ const DONE_AFTER = 2.5
 const FAIL_AFTER = 5
 /** Fastest plausible travel (cycling), m/s, for matching. */
 const MAX_SPEED = 7
+// Gap difference (m) between a hairpin's legs below which a walker found again
+// beside it could be on either leg.
+const UNSURE_MARGIN = 1.5
 
 function labelFor(angle) {
   const a = Math.abs(angle)
@@ -77,6 +80,19 @@ export function buildNavigation(route, { isJunction = () => false } = {}) {
     const a = points[i - 1], b = points[i], length = distance(a, b)
     segments.push({ a, b, length, heading: headingOf(a, b), start: total, index: i - 1 })
     total += length
+  }
+  // Hairpins: adjacent legs that double back (over ~143°). Their legs can run a
+  // metre apart, so matching passes the tip through a gate (see matchOnRoute).
+  // `axis` points away from the tip, along both legs; `q` below measures along it.
+  const reversals = []
+  for (let i = 1; i < segments.length; i++) {
+    const A = segments[i - 1], B = segments[i]
+    if (!A.length || !B.length) continue
+    const ua = [(A.b[0] - A.a[0]) / A.length, (A.b[1] - A.a[1]) / A.length]
+    const ub = [(B.b[0] - B.a[0]) / B.length, (B.b[1] - B.a[1]) / B.length]
+    if (ua[0] * ub[0] + ua[1] * ub[1] >= -.8) continue
+    const ax = ub[0] - ua[0], az = ub[1] - ua[1], n = Math.hypot(ax, az)
+    reversals.push({ A, B, tip: B.a, axis: [ax / n, az / n] })
   }
   // Path names by station, from the route's legs when it has them.
   const names = []
@@ -137,7 +153,7 @@ export function buildNavigation(route, { isJunction = () => false } = {}) {
     m.from = nameAt(Math.max(0, m.station - 0.5))
   }
   kept.forEach((m, i) => { const next = kept[i + 1]; if (next && next.station - m.station <= THEN_WITHIN) m.then = next })
-  return { segments, maneuvers: kept, total, finish: points.at(-1), nameAt, corridorAt, start: points[0] }
+  return { segments, maneuvers: kept, total, finish: points.at(-1), nameAt, corridorAt, start: points[0], reversals }
 }
 
 /**
@@ -145,12 +161,52 @@ export function buildNavigation(route, { isJunction = () => false } = {}) {
  * window) unless `global`; `jump` is how far beyond that window the best match lies
  * (0 when it is within reach). `motion` ([dx, dz] since the last update) favours
  * segments running the way the walker is moving, where paths cross.
+ *
+ * At a hairpin (nav.reversals) the two legs can lie closer than a walker's drift,
+ * so position alone cannot tell them apart. With `leg` (the segment last matched)
+ * the match stays on that leg until the walker reaches the tip, holds at the tip
+ * while they turn, and moves to the other leg once they leave the tip along it.
+ * `armed` is the hairpin being turned, returned as `match.armed`. This works the
+ * same walking forwards or back; an ordinary corner never enters it.
  */
-export function matchOnRoute(nav, point, last, { dt = 0.125, global = false, motion = null } = {}) {
+export function matchOnRoute(nav, point, last, { dt = 0.125, global = false, motion = null, leg = null, armed = null, corridor = nav.corridorAt } = {}) {
   const reach = global ? Infinity : MAX_SPEED * Math.max(dt, 0.05) + 6
   const moving = motion && Math.hypot(...motion) > 0.3 ? Math.hypot(...motion) : 0
-  let best = null
+  let best = null, pair = null, preferred = null, suppress = null
+  if (!global && leg && last !== null) {
+    // A leg can belong to two hairpins (one at each end): the one being turned,
+    // else the one whose tip is nearer.
+    const pairs = nav.reversals?.filter(r => r.A === leg || r.B === leg) ?? []
+    pair = pairs.includes(armed) ? armed
+      : pairs.sort((a, b) => distance(point, a.tip) - distance(point, b.tip))[0] ?? null
+  }
+  if (pair) {
+    const other = leg === pair.A ? pair.B : pair.A
+    const q = (point[0] - pair.tip[0]) * pair.axis[0] + (point[1] - pair.tip[1]) * pair.axis[1]
+    const project = seg => {
+      const { point: on, t } = projectOntoSegment(point, seg.a, seg.b)
+      return { gap: distance(point, on), station: seg.start + t * seg.length, segment: seg, on, jump: 0 }
+    }
+    const entering = q <= .55 && distance(point, pair.tip) <= 2 && Math.abs(last - pair.B.start) <= reach
+    // The legs swap only through the gate: whichever this step rules out stays
+    // out even when the preferred match is too far to take.
+    if (armed === pair || entering) {
+      if (q >= 1.05) {
+        preferred = { ...project(other), armed: null }
+        suppress = leg
+      } else {
+        preferred = { gap: distance(point, pair.tip), station: pair.B.start, segment: leg, on: pair.tip, jump: 0, armed: pair }
+        suppress = other
+      }
+    } else {
+      preferred = project(leg)
+      suppress = other
+    }
+    if (Math.abs(preferred.station - last) > reach || preferred.gap > corridor(preferred.station)) preferred = null
+    if (preferred) best = { ...preferred, score: preferred.gap }
+  }
   for (const seg of nav.segments) {
+    if (preferred ? seg === pair.A || seg === pair.B : seg === suppress) continue
     const { point: on, t } = projectOntoSegment(point, seg.a, seg.b)
     const station = seg.start + t * seg.length, gap = distance(point, on)
     const jump = last === null ? 0 : Math.max(0, Math.abs(station - last) - reach)
@@ -207,6 +263,10 @@ export function createNavigationSession(route, destination, options = {}) {
   let nav = buildNavigation(route, options)
   let current = route
   let state = 'navigating', station = null, lastTime = null, maneuverIndex = 0, lastPoint = null
+  // The leg last matched and the hairpin being turned, if any: see matchOnRoute.
+  // `unsure` is a hairpin the walker was found beside from off the route: the tip
+  // belongs to both legs, so which one they are on is unknown until clear of it.
+  let leg = null, armed = null, unsure = null
   let offSince = null, retryAt = 0, failures = 0, lastAnnouncement = null, version = 1
   // On the route within the corridor (from the path's width unless given); off it
   // beyond the corridor plus 1.5 m, so the decision does not flicker at the edge.
@@ -222,6 +282,7 @@ export function createNavigationSession(route, destination, options = {}) {
       state = 'navigating'
       const match = matchOnRoute(nav, point, null, { global: true })
       station = match.station
+      settleLeg(point, match, true)
       return match
     }
     failures++
@@ -237,7 +298,21 @@ export function createNavigationSession(route, destination, options = {}) {
     maneuverIndex = 0
     offSince = null
     lastPoint = null
+    leg = armed = unsure = null
     version++
+  }
+
+  // Records the matched leg for the hairpin gate. A walker found again from off
+  // the route (or on a new route) beside a hairpin, where its other leg is about
+  // as close, could be on either: the gate waits until the legs tell them apart.
+  function settleLeg(point, match, recovering) {
+    const gapTo = seg => distance(point, projectOntoSegment(point, seg.a, seg.b).point)
+    const pair = nav.reversals.find(r => r === unsure || r.A === match.segment || r.B === match.segment)
+    if (recovering && pair) {
+      const other = match.segment === pair.A ? pair.B : pair.A
+      unsure = gapTo(other) - match.gap < UNSURE_MARGIN ? pair : null
+    } else if (unsure && Math.abs(gapTo(unsure.A) - gapTo(unsure.B)) >= UNSURE_MARGIN) unsure = null
+    leg = unsure ? null : match.segment ?? leg
   }
 
   /**
@@ -253,12 +328,25 @@ export function createNavigationSession(route, destination, options = {}) {
     lastTime = time
     const motion = lastPoint ? [point[0] - lastPoint[0], point[1] - lastPoint[1]] : null
     lastPoint = point
-    let match = matchOnRoute(nav, point, station, { dt, global: station === null || state === 'off-route', motion })
+    // Off the route, or after replanning failed, find the walker anywhere on it.
+    const global = station === null || state === 'off-route' || state === 'failed'
+    // Found again after losing the route (the first match of a session is not).
+    const recovering = global && station !== null
+    let match = matchOnRoute(nav, point, station, { dt, global, motion, leg, armed, corridor: corridorAt })
     // A match beyond plausible travel is not taken: it reads as leaving the route,
     // and the global match while off the route recovers it.
     const away = match.gap + match.jump
     const corridor = corridorAt(match.station), leaveAt = corridor + 1.5
-    if (away <= corridor || (state === 'navigating' && away <= leaveAt)) station = match.station
+    if (away <= corridor || (state === 'navigating' && away <= leaveAt)) {
+      station = match.station
+      const entered = leg
+      settleLeg(point, match, recovering)
+      // A match outside the gate (a brief drift beyond the tip hold) keeps the
+      // turn armed while it stays on the leg it was entered from. Reaching the
+      // other leg that way completes the turn.
+      armed = global || !leg ? null : match.armed !== undefined ? match.armed
+        : armed && leg === entered ? armed : null
+    }
     // Leaving the route: beyond the corridor for most of a second.
     if (away > leaveAt) {
       offSince ??= time
