@@ -14,9 +14,11 @@ Walk has three open items in the [27-item plan](registers/plan.csv). This folder
 | **Medium · [W08 first visits](visitor-trials.md)** | No visitor results collected. | Five independent first visits, four or more unaided completions and no unrecoverable stop. |
 | **[Release follow-up](release.md)** | Both branches have the same application source. | Decide what to keep or correct, verify the active deployment and retain a working fallback. |
 
+**[Download the 17-sheet Excel workbook](https://github.com/IAbdullahSlash/IUL-3D/raw/refs/heads/remaining-work/docs/remaining-work/Walk-remaining-work.xlsx)** · [Browse individual CSV files](registers)
+
 ## How to use this folder
 
-1. Open the [action list](actions.md) or copy the [editable CSV](registers/actions.csv) into a spreadsheet. Choose an owner for each active item. Each row gives the evidence needed. Conditional actions apply only when triggered.
+1. Open the [action list](actions.md), use the workbook or copy the [editable CSV](registers/actions.csv) into a spreadsheet. The workbook’s **Start** tab links to every sheet. It counts completed actions and scores the five visitor trials. Blue columns hold your observations. Choose an owner for each active item. Each row gives the evidence needed. Conditional actions apply only when triggered.
 2. Download the [offline field sheet](../walk-field-checks.html) and open it locally. Use **Save notes** before closing it. Store raw phone records and participant notes in a private project folder. The [blank templates](templates) give more space for detail.
 3. Use the [evidence summary](evidence/README.md) to avoid rerunning completed work without a reason. If a check fails, record the exact build and an anonymous reproduction in the [issue template](templates/issues.csv).
 4. Update the [decision log](templates/sign-off.csv) with dated evidence and a reviewer role. Share only a sanitized summary on GitHub. A blank cell means no observation has been recorded.
