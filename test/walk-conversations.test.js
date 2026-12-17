@@ -246,3 +246,82 @@ test('a blocked guide waits at the wall and gives up once without announcing arr
   assert.equal(sim.escort, null)
   assert.deepEqual(sim.drainEvents().map(event => event.type), ['gave-up'])
 })
+
+test('a companion never walks through a wall after the walker is moved through it', () => {
+  // 3.8 m moves are under the 4 m jump threshold, so only the wall check can
+  // catch them. The second move goes straight back, right after a catch-up.
+  const wall = { x: 0, z: 0, hw: 5, hd: .12, c: 1, s: 0, base: -.2, top: 2.5 }
+  const space = createWalkSpace([[-5, -5], [5, -5], [5, 5], [-5, 5]], [wall])
+  const companion = campusNpcs.find(npc => npc.id === 'yusuf')
+  const sim = createNpcSimulation([companion], {
+    space, snap: () => space.spawn([0, 1], 0),
+    snapBehind: pose => space.spawn([pose.x, pose.z + Math.sign(pose.z)], 0),
+  })
+  const friend = sim.npcs[0]
+  const walker = { ...space.spawn([0, 1], 0), heading: Math.PI }
+  Object.assign(friend, { x: 0, y: walker.y, z: 1 })
+  sim.startCompanion(friend.id)
+  sim.update(.1, walker)
+  sim.drainEvents()
+  for (const z of [-2.8, 1]) {
+    Object.assign(walker, space.spawn([0, z], 0))
+    for (let i = 0; i < 30; i++) {
+      const before = { x: friend.x, z: friend.z }
+      sim.update(.1, walker)
+      const snapped = sim.drainEvents().some(event => event.type === 'caught-up')
+      if (!snapped) assert.notEqual(space.traverse([before.x, before.z], [friend.x, friend.z], friend.y), null,
+        `walked from z ${before.z.toFixed(2)} to ${friend.z.toFixed(2)} through the wall`)
+    }
+    assert.equal(Math.sign(friend.z), Math.sign(z), `ended on the walker's side of the wall (z ${friend.z.toFixed(2)})`)
+  }
+})
+
+test('a companion keeps following a walker who slides around a post', () => {
+  const post = { x: 0, z: 0, hw: .3, hd: .3, c: 1, s: 0, base: -.2, top: 2.5, circular: true }
+  const space = createWalkSpace([[-8, -8], [8, -8], [8, 8], [-8, 8]], [post])
+  const companion = campusNpcs.find(npc => npc.id === 'yusuf')
+  const sim = createNpcSimulation([companion], {
+    space, snap: () => space.spawn([0, 4], 0), snapBehind: pose => space.spawn([pose.x, pose.z + 1], 0),
+  })
+  const friend = sim.npcs[0]
+  const walker = { ...space.spawn([0, 3], 0), heading: Math.PI }
+  Object.assign(friend, { x: 0, y: walker.y, z: 4.6 })
+  sim.startCompanion(friend.id)
+  // Walk past the post the way the collision solver would: around it, at
+  // jogging speed and 10 updates a second.
+  for (let i = 0; i <= 40; i++) {
+    const a = Math.PI * i / 40
+    Object.assign(walker, { x: .9 * Math.sin(a), z: 3 * Math.cos(a) })
+    sim.update(.1, walker)
+  }
+  assert.deepEqual(sim.drainEvents(), [], 'no catch-up snap during ordinary walking')
+})
+
+test('a short relocation marked by the walker view also makes a companion catch up', () => {
+  // 2 m is within a cyclist's single-update reach, so only the walker's own
+  // relocation count can tell this move apart from walking.
+  const wall = { x: 0, z: 0, hw: 5, hd: .12, c: 1, s: 0, base: -.2, top: 2.5 }
+  const space = createWalkSpace([[-5, -5], [5, -5], [5, 5], [-5, 5]], [wall])
+  const companion = campusNpcs.find(npc => npc.id === 'yusuf')
+  const sim = createNpcSimulation([companion], {
+    space, snap: () => space.spawn([0, 1], 0),
+    snapBehind: pose => space.spawn([pose.x, pose.z - .8], 0),
+  })
+  const friend = sim.npcs[0]
+  const walker = { ...space.spawn([0, 1], 0), heading: Math.PI, relocations: 1 }
+  Object.assign(friend, { x: 0, y: walker.y, z: 1.6 })
+  sim.startCompanion(friend.id)
+  sim.update(.1, walker)
+  Object.assign(walker, space.spawn([0, -1], 0), { relocations: 2 })
+  const events = []
+  for (let i = 0; i < 30; i++) {
+    const before = { x: friend.x, z: friend.z }
+    sim.update(.1, walker)
+    const batch = sim.drainEvents()
+    events.push(...batch.map(event => event.type))
+    if (!batch.some(event => event.type === 'caught-up')) assert.notEqual(space.traverse([before.x, before.z], [friend.x, friend.z], friend.y), null,
+      `walked from z ${before.z.toFixed(2)} to ${friend.z.toFixed(2)} through the wall`)
+  }
+  assert.deepEqual(events, ['caught-up'])
+  assert.ok(friend.z < -wall.hd)
+})

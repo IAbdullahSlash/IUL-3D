@@ -40,6 +40,10 @@ export function createWalkingView({
   let faceTarget = null
   let sensitivity = 1, cameraDistance = defaultZoom, pace = 1
   let invert = false, comfort = false, visualHeight = 0
+  // Counts moves that put the walker somewhere new instead of walking there
+  // (a world change, quick travel, a shared view, Return to path). Escorts
+  // catch up after one rather than follow a straight line from the old spot.
+  let relocations = 0
   let gyroX = 0, gyroY = 0
   let orbit = null, shoulderSide = 1, precisionKey = 'KeyC', touchOrbit = true, assistDoors = true
   // Free look separates view rotation from the direction of travel, including
@@ -330,6 +334,7 @@ export function createWalkingView({
       ? (space.restore(spawn) ?? space.spawn([spawn.x, spawn.z], 3))
       : space.spawn([spawn.x, spawn.z], 3)
     if (!candidate) return false
+    relocations++
     position = { ...candidate }
     visualHeight = candidate.y
     lastSafe = { ...candidate }
@@ -362,6 +367,7 @@ export function createWalkingView({
       zoom = cameraDistance
       bindInput()
     }
+    relocations++
     position = { ...start }
     visualHeight = start.y
     lastSafe = { ...start }
@@ -497,7 +503,7 @@ export function createWalkingView({
     get active() { return !!position },
     get locked() { return locked() },
     get pose() {
-      return position ? { ...position, heading, radius: cycling && !interior ? riderRadius : walkerRadius } : null
+      return position ? { ...position, heading, relocations, radius: cycling && !interior ? riderRadius : walkerRadius } : null
     },
     actorCanStand({ x, z, yaw, radius, halfLength }) {
       const dx = halfLength * Math.sin(yaw), dz = halfLength * Math.cos(yaw)
@@ -551,6 +557,7 @@ export function createWalkingView({
       if (!target || !space.clear(target.x, target.y, target.z)) return false
       releaseInput()
       clearTransientState()
+      relocations++
       position = { ...target }
       visualHeight = target.y
       rigReset = true

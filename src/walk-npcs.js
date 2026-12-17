@@ -86,8 +86,10 @@ function turn(current, target, rate, dt) {
 // companion keeps the `follow` gap and jumps back behind the walker when left
 // `catchUp` metres behind, on another floor, or after the walker is moved
 // (quick travel, a new start, leaving a building): any move of more than
-// `jump` metres between two updates.
-export const escortSpacing = { guideWait: 6, guideClose: 2.5, giveUp: 60, abandon: 45, follow: 1.6, catchUp: 28, floor: 1.5, jump: 4 }
+// `jump` metres between two updates. A shorter move of more than `slide` metres
+// (beyond a cyclist's 10 m/s over the 0.24 s frame clamp) is a jump too when no
+// straight walk joins its ends: it went through a wall, so its footprints can't be followed.
+export const escortSpacing = { guideWait: 6, guideClose: 2.5, giveUp: 60, abandon: 45, follow: 1.6, catchUp: 28, floor: 1.5, jump: 4, slide: 2.5 }
 
 function stepTowards(npc, tx, tz, speed, dt) {
   const dx = tx - npc.x, dz = tz - npc.z, gap = Math.hypot(dx, dz)
@@ -425,10 +427,16 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
       time += dt
       // The walker was moved rather than walked (quick travel, a new start, a door).
       const distance = walker && lastWalker ? Math.hypot(walker.x - lastWalker.x, walker.z - lastWalker.z) : 0
-      const jumped = distance > escortSpacing.jump
+      // The walker view counts its relocations. Without that count (tests,
+      // other callers), a long move that no straight walk explains counts too.
+      const relocated = walker?.relocations !== undefined && lastWalker?.relocations !== undefined &&
+        walker.relocations !== lastWalker.relocations
+      const throughWall = !!space && distance > escortSpacing.slide && distance <= escortSpacing.jump &&
+        space.traverse([lastWalker.x, lastWalker.z], [walker.x, walker.z], lastWalker.y) === null
+      const jumped = relocated || distance > escortSpacing.jump || throughWall
       const walkerSpeed = jumped || !dt ? 0 : distance / dt
       const motion = distance ? { x: (walker.x - lastWalker.x) / distance, z: (walker.z - lastWalker.z) / distance } : null
-      lastWalker = walker ? { x: walker.x, z: walker.z } : null
+      lastWalker = walker ? { x: walker.x, y: walker.y, z: walker.z, relocations: walker.relocations } : null
       const escort = this.escort
       for (const npc of npcs) {
         if (npc.escort && npc.talkingTo !== 'walker') {
