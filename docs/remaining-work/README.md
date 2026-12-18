@@ -14,6 +14,8 @@ Walk has three open items in the [27-item plan](registers/plan.csv). This folder
 | **Medium · [W08 first visits](visitor-trials.md)** | No visitor results collected. | Five independent first visits, four or more unaided completions and no unrecoverable stop. |
 | **[Release follow-up](release.md)** | Both branches have the same application source. | Decide what to keep or correct, verify the active deployment and retain a working fallback. |
 
+The workbook is a 17 December snapshot. The [action tracker](registers/actions.csv) holds the current status.
+
 **[Download the 17-sheet Excel workbook](https://github.com/IAbdullahSlash/IUL-3D/raw/refs/heads/workstation/docs/remaining-work/Walk-remaining-work.xlsx)** · [Browse individual CSV files](registers)
 
 ## How to use this folder

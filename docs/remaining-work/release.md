@@ -7,8 +7,8 @@
 | Record | Verified scope |
 | --- | --- |
 | `4789567213f10e50bff5d90cd20b56a737be8315` | GitHub returned this commit for both `main` and `characters` on 17 December 2026. No merge between those heads is outstanding. |
-| `6ba0fbf210e91c015f627b9da277189ee8b6b3c8` | Earlier main revision. Its retained static build loaded, entered Walk, paused and returned to the map locally. Confirm the true last working production deployment in Vercel before rollback. |
-| `workstation` | Documentation branch. Its commit ID is different. Use the deployed application hash for the live checks. |
+| `6ba0fbf210e91c015f627b9da277189ee8b6b3c8` | Earlier main revision and production until 16 December. A static build of it is archived with its checksum (see step 2 under [restoration](#if-restoration-is-required)). Confirm the true last working production deployment in Vercel before rollback. |
+| `workstation` | Remaining-work documentation plus application fixes (companion catch-up, guide check-in, share-link address) and `check:hosted`. Merged into `main` on 18 December. Use the deployed application hash for the live checks. |
 
 The earlier main revision is 36 commits behind the application snapshot. [Review that comparison](https://github.com/IAbdullahSlash/IUL-3D/compare/6ba0fbf...4789567). Both the campus-detailing and walk-mode remote tips were ancestors of the application snapshot at review time. Recheck the live branches whenever the app changes.
 
@@ -54,7 +54,7 @@ Save command results, time, actual revision and browser version. Compare with [t
 ## If restoration is required
 
 1. Preserve the failing deployment, domain mapping, revision, evidence and timestamp. Identify the last working production deployment in the correct Vercel project. Verify its assets and supported controls in isolation.
-2. Use Vercel’s rollback or promotion workflow under the release owner’s authority. A saved local ZIP is a recovery aid. Confirm its build provenance and compatibility before using it.
+2. Use Vercel’s rollback or promotion workflow under the release owner’s authority. A saved local ZIP is a recovery aid. Confirm its build provenance and compatibility before using it. The previous production build, `6ba0fbf`, is kept outside the repository as `iul-3d-6ba0fbf-dist.zip` with a provenance note giving its commit, toolchain, build time and SHA-256 (`d9b26c11…1f35`). It was built on 17 December from a clean worktree at that commit. Ask the release owner for its location, and check the checksum before you deploy it.
 3. Confirm the production domain returns the intended restored application in a clean browser and a returning tab. Check map load, Walk entry, movement, pause, exit, a basic route and a compatible shared link. A previous version can lack the new guided test, so verify its deployment directly.
 4. Record the time, impact, restored revision and remaining limitations. Correct the repository through reviewed changes, validate the replacement, then recheck production. Preserve the failure record for regression testing.
 

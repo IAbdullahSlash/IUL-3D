@@ -6,18 +6,19 @@ On 17 December 2026 GitHub returned the same full SHA for `main` and `characters
 
 ## Establish the version
 
-1. In Vercel, open the IUL-3D project and record the current production deployment, the **characters** preview and the last working production deployment. Keep full deployment IDs and private dashboard details in the release record. Use the preview for **characters**, not the preview for this documentation branch.
+1. In Vercel, open the IUL-3D project and record the current production deployment, the **characters** preview and the last working production deployment. Keep full deployment IDs and private dashboard details in the release record. Use the preview for **characters**, not the preview for this documentation branch. A Git branch does not prove a preview exists: on 17 December the `characters` branch alias redirected to Vercel sign-in, so confirm the preview and its commit in the dashboard before testing it.
 2. In a local clone with Node.js 22.12 or newer, check the live refs. The application revision used in this packet is `4789567213f10e50bff5d90cd20b56a737be8315`. If either branch moves, compare the changes and record the expected SHA for each target independently.
 3. Try each URL in a fresh browser. Record redirects, authentication, failed assets, console errors, whether WebGL loads and any visible fallback. Keep production and preview evidence in separate directories.
 
 ```sh
 git ls-remote --heads origin main characters
 npm ci
+export VITE_CAMPUS_REVISION="$(git rev-parse HEAD)"
 npm run build
 npm run check:deployment
 ```
 
-The last command with no URL uses the local `dist/` directory. It cannot validate the hosted release. The script launches a Chromium browser. Set `CAMPUS_EXPORT_BROWSER` to the installed Chromium executable if required.
+Stamp the build with `VITE_CAMPUS_REVISION` as above, or the local check cannot compare the revision. The last command with no URL uses the local `dist/` directory. It cannot validate the hosted release. The script launches a Chromium browser. Set `CAMPUS_EXPORT_BROWSER` to the installed Chromium executable if required.
 
 ## Run the hosted check
 

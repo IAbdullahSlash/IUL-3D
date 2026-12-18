@@ -21,3 +21,7 @@ Application,Method,Observed output,Scope
 4789567,Served bundle revision at https://iul-3d.vercel.app/,4789567213f10e50bff5d90cd20b56a737be8315,Hosted production 2026-12-17
 4789567,npm run check:deployment -- https://iul-3d.vercel.app/ 4789567…,"Portrait, landscape, both stair warnings and the OPD atrium route passed.",Hosted production 2026-12-17
 4789567,Open characters preview alias,Redirected to Vercel sign-in. Not checked.,Hosted preview 2026-12-17
+47d09e4,release.md check list (12 steps),All passed,Local Windows 2026-12-18
+4789567,npm run check:hosted -- https://iul-3d.vercel.app/,"W27V.04 to W27V.06, REL.04 and keyboard-only passed on desktop.",Hosted production 2026-12-18
+6ba0fbf,Fallback archive unpacked and served,"Map, Walk entry, pause and exit with no errors.",Local Windows 2026-12-18
+dist,Cold load at phone size with CPU slowed 4x,"Fast 4G map ready 14.3 s; Slow 4G header 14.6 s; 0.63 MB",Local Windows 2026-12-18

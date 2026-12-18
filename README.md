@@ -42,6 +42,7 @@ npm run build     # Generate dist/ for a static web host
 npm run check:phone # Test touch, both share links and timing downloads against the production build
 npm run check:field # Test the offline field sheet with sample results
 npm run check:deployment # Try the guided phone test and stairs-free search against dist/
+npm run check:hosted # Desktop hosted flows and keyboard-only navigation, against dist/ or an HTTPS URL
 npm run preview   # Serve the production build locally
 ```
 

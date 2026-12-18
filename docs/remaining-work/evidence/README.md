@@ -33,6 +33,19 @@ The complete source-model export was 11,597,436 bytes. The model downloaded afte
 
 The captures come from software WebGL, so their frame times say nothing about phones.
 
+## Desktop hosted checks, release run and load · 18 December 2026
+
+| Check | Result |
+| --- | --- |
+| `check:hosted` against production (`4789567`) | **Passed.** W27V.04: Gate 1 to Block D, Aisha declined once, then a guided walk, a detour via the canteen, one arrival announcement and the place card. W27V.05: six Block B rooms planned through both front entrances, the B139 link restored on Level 1, and the OPD trip leaves by a front entrance, never the side door. W27V.06: both lobby stair warnings, the OPD atrium route and the hostel visitor note. The journal stores nothing without consent, share links carry none of it, and Clear journal erases it. Recording, replay and the GLB export (11.6 MB, valid header) all work. REL.04: a cold visit, then a returning visit with no stale walk, dialog or journal. |
+| Keyboard only (in `check:hosted`) | **Passed.** Tab reaches Walk. R, E and F open the route picker, the conversation and Find, each focused. Escape and Exit return focus to the view or the Walk button. The route fields were set directly, so native dropdown keys were not tested. |
+| Release check list on `47d09e4` (`release.md`) | **All 12 passed:** tests, routes, access, guides, characters, walk, build, phone, local deployment, field sheet, standalone export and offline. |
+| Fallback `6ba0fbf` | Archived and checksummed. Unpacked, it loads, enters Walk, pauses and exits with no errors. |
+| Cold load of the production build, phone size, CPU slowed 4× | Fast 4G: header at 1.1 s, map ready at 14.3 s. Slow 4G: header at 14.6 s, map ready at 14.7 s. 0.63 MB transferred, 26 MB JS heap. The page stays blank until the main script arrives, because JavaScript draws the header. Software WebGL inflates the time to map ready. |
+| Share link address | **Fixed after these checks:** an opened `#walk=` link used to stay in the address, so a reload after leaving Walk reopened that spot and the same link could not open again. `check:phone` covers the fix. |
+
+The desktop passes do not replace the phone portions of W27V.04 to W27V.06 or REL.04.
+
 ## Engineering retests · 17 December 2026
 
 | Follow-up | Result |
