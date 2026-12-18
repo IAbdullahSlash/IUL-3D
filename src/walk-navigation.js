@@ -15,16 +15,54 @@ export function planWalkPath(origin, destination, canReach, options) {
   return getRouteToPoint(origin, destination.point, canReach, undefined, options)
 }
 
-/** A point `distance` short of `target` on the walker's side, snapped to clear ground. */
-export function findApproachPoint(target, from, snap, distance = 2) {
+/**
+ * Clear points `distance` from `target`, nearest the walker's side first, then
+ * turning away from it in 45° steps either way. Duplicates (snapped onto the
+ * same ground) are dropped.
+ */
+export function approachPoints(target, from, snap, distance = 2) {
   const dx = from[0] - target[0], dz = from[1] - target[1], length = Math.hypot(dx, dz)
-  const tries = length > 1e-6 ? [[dx / length, dz / length]] : []
-  for (const angle of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) tries.push([Math.cos(angle), Math.sin(angle)])
-  for (const [ux, uz] of tries) {
-    const spot = snap([target[0] + ux * distance, target[1] + uz * distance])
-    if (spot && Math.hypot(spot.x - target[0], spot.z - target[1]) < distance + 1) return spot
+  const facing = length > 1e-6 ? Math.atan2(dz, dx) : 0
+  const spots = []
+  for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    const angle = facing + turn * Math.PI / 4
+    const spot = snap([target[0] + Math.cos(angle) * distance, target[1] + Math.sin(angle) * distance])
+    if (!spot || Math.hypot(spot.x - target[0], spot.z - target[1]) >= distance + 1) continue
+    if (spots.some(s => Math.hypot(s.x - spot.x, s.z - spot.z) < .3)) continue
+    spots.push(spot)
+  }
+  return spots
+}
+
+/**
+ * A route from `from` to the first approach point around `target` that `plan`
+ * can reach ({ ...route, spot }), or null. A person on the far side of a step,
+ * wall or kerb can often be reached from another side.
+ */
+export function routeToApproach(target, from, snap, plan, distance = 2, tried = [], avoid = []) {
+  for (const spot of approachPoints(target, from, snap, distance)) {
+    // A side already tried on this walk (it stalled, or ended out of reach).
+    if (tried.some(([x, z]) => Math.hypot(spot.x - x, spot.z - z) < .5)) continue
+    const route = plan([spot.x, spot.z])
+    // A route back through a place where an earlier attempt stalled is no better.
+    if (route && !avoid.some(point => nearPolyline(point, route.points.slice(1), 1))) return { ...route, spot }
   }
   return null
+}
+
+function nearPolyline([x, z], points, within) {
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1], [bx, bz] = points[i]
+    const dx = bx - ax, dz = bz - az, length = dx * dx + dz * dz
+    const t = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length)) : 0
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < within) return true
+  }
+  return false
+}
+
+/** The first of approachPoints: a point `distance` short of `target` on the walker's side. */
+export function findApproachPoint(target, from, snap, distance = 2) {
+  return approachPoints(target, from, snap, distance)[0] ?? null
 }
 
 /**

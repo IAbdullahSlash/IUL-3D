@@ -33,12 +33,13 @@ export const campusNpcs = [
   },
   {
     id: 'zoya', name: 'Zoya', role: 'Student · Block D', seed: 43, place: 'block-d', partner: 'imran',
-    stops: [{ along: 9, side: 2.6 }],
+    // 9.4 m along keeps Imran clear of the parked motorbikes beside the approach.
+    stops: [{ along: 9.4, side: 2.6 }],
     activities: { talk: 1 },
   },
   {
     id: 'imran', name: 'Imran', role: 'Student · Block D', seed: 44, place: 'block-d', partner: 'zoya',
-    stops: [{ along: 9, side: 3.8 }],
+    stops: [{ along: 9.4, side: 3.8 }],
     activities: { talk: 1 },
   },
   {

@@ -564,6 +564,7 @@ export function createActors(scene, { paths, places }) {
   traffic.update(time);
   mounted.update(time, follow);
   let lastWalker = null;
+  const lastPeople = new WeakMap();
   const collidableVehicles = vehicles.filter(actor => actor.radius);
   function nearbyActors(collection, count, pose) {
     const nearby = [];
@@ -629,7 +630,7 @@ export function createActors(scene, { paths, places }) {
         ...(traffic.group.visible ? nearbyActors(collidableVehicles, collidableVehicles.length, pose) : []),
       ];
     },
-    update(deltaSeconds, walker, canStand, escort) {
+    update(deltaSeconds, walker, canStand, escort, people = []) {
       const dt = Math.max(0, Math.min(0.12, deltaSeconds));
       time += dt;
       // Each frame starts a new set of passing claims. Stable drawing order
@@ -638,17 +639,33 @@ export function createActors(scene, { paths, places }) {
       // The guide moves immediately after the traffic update. Reserve their
       // current footprint so a passing bike or pedestrian cannot take it.
       if (escort && Math.abs(escort.y - GROUND) < 1.5) claims.push(escort);
+      // The eleven named characters (walk-npcs.js) are people too, wherever they
+      // are: bikes brake for them and students step round them, as for the visitor.
+      if (walker) for (const person of people) {
+        if (Math.abs(person.y - GROUND) >= 1.5) continue;
+        // Their velocity lets a bike see that someone crossing will be clear in time.
+        const last = lastPeople.get(person);
+        Object.assign(person, last && dt ? { vx: (person.x - last.x) / dt, vz: (person.z - last.z) / dt } : { vx: 0, vz: 0 });
+        lastPeople.set(person, { x: person.x, z: person.z });
+        if (person === escort) continue;
+        claims.push(person);
+        occupied.push(person);
+      }
       if (walker && students.group.visible) for (let i = 0; i < students.count; i++) {
         const peer = studentOrder[i];
         if (Math.abs(peer.x - walker.x) < 7 && Math.abs(peer.z - walker.z) < 7) occupied.push(peer);
       }
       if (students.group.visible && groups.length) {
-        const local = walker && walker.y <= GROUND + 1.8 ? [walker, ...claims, ...occupied] : [];
+        // The visitor upstairs is not in a group's way; everyone else still is.
+        const local = walker ? [...(walker.y <= GROUND + 1.8 ? [walker] : []), ...claims, ...occupied] : [];
         for (const group of groups) {
           if (group.first >= students.count) continue;
           const lead = group.members[0];
           const near = walker && Math.hypot(lead.x - walker.x, lead.z - walker.z) < 16;
-          group.update(dt, near ? local : [], near ? canStand : undefined);
+          // Away from the visitor a group still makes way for named characters.
+          const others = near ? local : people.filter(p => Math.abs(p.y - GROUND) < 1.5 &&
+            Math.abs(p.x - lead.x) < 16 && Math.abs(p.z - lead.z) < 16);
+          group.update(dt, others, near ? canStand : undefined);
           if (near) for (let i = 0; i < group.members.length && group.first + i < students.count; i++)
             claims.push(group.members[i]);
         }
@@ -658,9 +675,12 @@ export function createActors(scene, { paths, places }) {
       const motion = Math.hypot(vx, vz) < 12 ? { x: vx, z: vz } : { x: 0, z: 0 };
       lastWalker = walker ? { x: walker.x, z: walker.z } : null;
       let crossing = null;
+      // A visitor upstairs or indoors is not in the traffic's way, but the
+      // named characters outdoors still are.
+      const ground = walker && (walker.y <= GROUND + 1.8 ? walker : { x: 1e9, y: GROUND, z: 1e9, radius: 0 });
       const place = actor => {
         if (actor.grouped) return;
-        if (!walker || !actor.radius || walker.y > GROUND + 1.8) {
+        if (!ground || !actor.radius || (ground !== walker && !claims.length)) {
           actor.sideShift = 0;
           actor.pace = 1;
           actor.brakingForVisitor = false;
@@ -669,12 +689,12 @@ export function createActors(scene, { paths, places }) {
         }
         const previous = { x: actor.x, z: actor.z, yaw: actor.yaw, swing: 0, bob: 0 };
         const braking = actor.brakingForVisitor;
-        const pace = actor.halfLength ? bikePace(actor, walker, motion, dt, claims) : 1;
+        const pace = actor.halfLength ? bikePace(actor, ground, motion, dt, claims) : 1;
         if (!braking && actor.brakingForVisitor && traffic.group.visible && !actor.parked) crossing = actor;
         actor.delay += dt * (1 - pace);
         actor.locate(time - actor.delay);
-        if (!steerPastWalker(actor, previous, walker, dt, canStand, claims, occupied)) actor.delay += dt * pace;
-        if (!actor.halfLength && Math.hypot(actor.x - walker.x, actor.z - walker.z) < 6) claims.push(actor);
+        if (!steerPastWalker(actor, previous, ground, dt, canStand, claims, occupied)) actor.delay += dt * pace;
+        if (!actor.halfLength && Math.hypot(actor.x - ground.x, actor.z - ground.z) < 6) claims.push(actor);
       };
       students.update(time, place);
       traffic.update(time, place);

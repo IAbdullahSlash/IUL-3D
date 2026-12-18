@@ -435,7 +435,7 @@ export function createWalkingView({
      * movement input cancels it, including an optional continuation through
      * an interior exit.
      */
-    followPath(points, { stopShort = .35, arrivalRadius = ARRIVAL_RADIUS, onArrive, onExit, onEnter, endHeight } = {}) {
+    followPath(points, { stopShort = .35, arrivalRadius = ARRIVAL_RADIUS, onArrive, onBlocked, onExit, onEnter, endHeight } = {}) {
       if (!position || paused || points.length < 2) return false
       standUp()
       if (bench && bench.phase !== 'standing') return false
@@ -443,7 +443,7 @@ export function createWalkingView({
       const end = space.supportAt(ex, ez, position.y) ?? space.spawn([ex, ez], 0)
       auto = {
         follower: createPathFollower(points, { stopShort }), target: { x: ex, y: endHeight ?? end?.y ?? position.y, z: ez },
-        follow: !gyro.enabled, stalled: 0, best: -Infinity, arrivalRadius, onArrive, onExit, onEnter,
+        follow: !gyro.enabled, stalled: 0, best: -Infinity, arrivalRadius, onArrive, onBlocked, onExit, onEnter,
       }
       invalidate()
       return true
@@ -742,8 +742,10 @@ export function createWalkingView({
           cancelAuto()
           onArrive?.()
         } else if (auto.stalled >= 2.5 - 1e-6) {
-          onAutoStatus('Path blocked. Walk around it or choose another route.')
+          // `onBlocked` may try another way (true); otherwise say so.
+          const { onBlocked } = auto
           cancelAuto()
+          if (!onBlocked?.()) onAutoStatus('Path blocked. Walk around it or choose another route.')
         } else {
           // A crossing may clear while we wait, or a gap can open on the
           // other side. Retry at most every 350 ms within the same stall budget.

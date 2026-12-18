@@ -325,3 +325,26 @@ test('a short relocation marked by the walker view also makes a companion catch 
   assert.deepEqual(events, ['caught-up'])
   assert.ok(friend.z < -wall.hd)
 })
+
+test('a guide waits, without giving up, while the visitor talks to someone else', () => {
+  // Flat ground covering the whole campus, so every stop of both characters exists.
+  const space = createWalkSpace([[-600, -600], [600, -600], [600, 600], [-600, 600]], [])
+  const roster = ['faizan', 'sana'].map(id => campusNpcs.find(npc => npc.id === id))
+  const sim = createNpcSimulation(roster, { space, snap: p => space.spawn(p, 3) })
+  const [faizan, sana] = ['faizan', 'sana'].map(id => sim.byId.get(id))
+  Object.assign(faizan, { x: 0, y: 0, z: 0 })
+  Object.assign(sana, { x: 0, y: 0, z: 2 })
+  const visitor = { ...space.spawn([0, 1], 0), heading: 0 }
+  assert.ok(sim.startGuide('faizan', [[0, 0], [0, -40]], 'library'))
+  // Faizan walks ahead; the visitor stops beside Sana and talks for 90 s.
+  for (let i = 0; i < 50; i++) sim.update(.1, visitor)
+  assert.ok(sim.beginConversation('sana'))
+  for (let i = 0; i < 900; i++) sim.update(.1, visitor)
+  assert.deepEqual(sim.drainEvents().map(e => e.type), [], 'no give-up during the conversation')
+  assert.equal(sim.escort, faizan, 'still guiding')
+  sim.endConversation('sana')
+  // Back on the way: the same trip continues.
+  for (let i = 0; i < 200; i++) { visitor.z = Math.max(-38, visitor.z - .14); sim.update(.1, visitor) }
+  assert.equal(sim.escort, faizan)
+  assert.ok(faizan.z < -20, `guide carried on (z ${faizan.z.toFixed(1)})`)
+})

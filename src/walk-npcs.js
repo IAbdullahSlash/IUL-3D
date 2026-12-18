@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { batchActors, student } from './actors.js'
 import { createFigureBatch } from './crowd-figures.js'
 import { stopPoint } from './campus-npcs.js'
-import { actorFootprint, obstacleRange } from './walk-traffic.js'
+import { actorFootprint, obstacleRange, overlapsWalker } from './walk-traffic.js'
 import { passingLane } from './walk-navigation.js'
 
 // Campus NPCs for Walk mode: a simulation that is plain data (testable without a
@@ -152,17 +152,39 @@ function walkGuide(npc, escort, dt, space, obstacles) {
       const lane = passingLane(pose, corner, points => space.clearPassage(pose, points, obstacles, npc.radius))
       if (lane) escort.pass = lane
     }
+    if (escort.blocked > 1) stepOutOfLane(npc, escort, dt, space, obstacles, y)
     return false
   }
   escort.floor = floor
   escort.blocked = 0
   escort.retryAt = undefined
+  escort.aside = 0
   stepTowards(npc, tx, tz, speed, dt)
   if (t === 1) {
     if (next) escort.pass.shift()
     else escort.index++
   }
   return escort.index >= escort.path.length
+}
+
+// A bike braking for a guide in its lane waits for them, while the guide may be
+// waiting for the bike or for the visitor. Step sideways off the bike's
+// centreline (up to 1.2 m, on level, clear ground) so it can pass.
+function stepOutOfLane(npc, escort, dt, space, obstacles, y = npc.y) {
+  if (!space || (escort.aside ?? 0) >= 1.2) return
+  const bike = obstacles?.find(body => (body.dx || body.dz) && Math.hypot(body.x - npc.x, body.z - npc.z) < 2.5)
+  if (!bike) return
+  const length = Math.hypot(bike.dx, bike.dz), lx = -bike.dz / length, lz = bike.dx / length
+  const across = (npc.x - (bike.ax + bike.dx / 2)) * lx + (npc.z - (bike.az + bike.dz / 2)) * lz
+  if (Math.abs(across) >= bike.radius + npc.radius + .1) return // already clear of its lane
+  const side = Math.sign(across) || 1
+  const move = Math.min(1.2 * dt, 1.2 - (escort.aside ?? 0))
+  const aside = [npc.x + lx * side * move, npc.z + lz * side * move]
+  const floor = space.traverse([npc.x, npc.z], aside, y, obstacles, npc.radius)
+  if (floor === null || Math.abs(floor - y) > .11) return
+  npc.x = aside[0]
+  npc.z = aside[1]
+  escort.aside = (escort.aside ?? 0) + move
 }
 
 /**
@@ -188,10 +210,18 @@ function followGround(npc, dt, groundAt, track = npc.escort) {
  * back to the walker). `snapBehind(walker)` finds a spot behind the walker on
  * their floor, or null.
  */
-export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed = 0, motion, canPair, space, obstacles } = {}) {
+export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed = 0, motion, canPair, space, obstacles, holding = false } = {}) {
   const escort = npc.escort
   const gap = walker ? Math.hypot(walker.x - npc.x, walker.z - npc.z) : Infinity
   if (escort.kind === 'guide') {
+    // While the visitor talks to someone else the guide waits where they are.
+    // No waiting time counts toward giving up or heading home.
+    if (holding) {
+      if (!escort.arrived) npc.state = 'wait'
+      standStill(npc, walker?.x, walker?.z, dt)
+      followGround(npc, dt, groundAt)
+      return null
+    }
     if (escort.arrived) {
       standStill(npc, walker?.x, walker?.z, dt)
       // Keep settling onto the ground: the last step may have come between samples.
@@ -199,21 +229,31 @@ export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpee
       escort.wait -= dt
       return null
     }
-    if (gap > escortSpacing.guideWait) {
+    // A visitor who has overtaken the guide (past a bike, say) is ahead, not
+    // behind: catch up to lead again rather than wait for them.
+    // Judge along the route: the first corner more than a metre away.
+    const corner = escort.path.slice(escort.index).find(([x, z]) => Math.hypot(x - npc.x, z - npc.z) > 1)
+    const overtaken = !!corner && !!walker && (walker.x - npc.x) * (corner[0] - npc.x) + (walker.z - npc.z) * (corner[1] - npc.z) > 0
+    if (overtaken && gap > escortSpacing.abandon) return 'gave-up'
+    if (!overtaken && gap > escortSpacing.guideWait) {
       escort.speed = 0
       escort.behind = (escort.behind ?? 0) + dt
       if (gap > escortSpacing.abandon || escort.behind > escortSpacing.giveUp) return 'gave-up'
       npc.state = 'wait'
       standStill(npc, walker?.x, walker?.z, dt)
+      escort.waitingFor = (escort.waitingFor ?? 0) + dt
+      if (escort.waitingFor > 1) stepOutOfLane(npc, escort, dt, space, obstacles)
       followGround(npc, dt, groundAt)
       return null
     }
+    escort.waitingFor = 0
     escort.behind = 0
     npc.state = 'walk'
     // Keep a short lead at the player's pace, slowing as the gap opens.
     // A stop or detour should leave a guide waiting nearby.
     const base = gap < escortSpacing.guideClose ? 1.6 : 1.3
-    const target = Math.max(base, Math.min(5, walkerSpeed + (escortSpacing.guideClose - gap) * .8))
+    const lead = overtaken ? -gap : gap
+    const target = Math.max(base, Math.min(5, walkerSpeed + (escortSpacing.guideClose - lead) * .8))
     escort.speed = target + ((escort.speed ?? base) - target) * Math.exp(-10 * dt)
     const done = space ? walkGuide(npc, escort, dt, space, obstacles) : walkPath(npc, escort, escort.speed, dt)
     if (space) npc.y += ((escort.floor ?? npc.y) - npc.y) * Math.min(1, dt * 10)
@@ -297,7 +337,7 @@ export function updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpee
  * Advances one NPC by `dt` seconds. `walker` is the visitor's pose or null;
  * `groundAt(x, z, y)` (as for followGround) keeps a roaming NPC on the ground.
  */
-export function updateNpcState(npc, dt, walker, random, time, groundAt, hour, escort) {
+export function updateNpcState(npc, dt, walker, random, time, groundAt, hour, escort, traffic = []) {
   if (npc.talkingTo === 'walker' && walker) {
     npc.yaw = turn(npc.yaw, angleTo(npc, walker.x, walker.z), 6, dt)
     npc.swing = .12 * Math.sin(time * 2.3 + npc.phase)
@@ -313,7 +353,61 @@ export function updateNpcState(npc, dt, walker, random, time, groundAt, hour, es
       Math.abs((person.y ?? npc.y) - npc.y) < 1.5 &&
       Math.hypot(person.x - npc.x, person.z - npc.z) < Math.max(yieldDistance, npc.speed * dt + .65) &&
       (person.x - npc.x) * dx + (person.z - npc.z) * dz > 0
-    const blocked = yielding(walker) || yielding(escort)
+    const step = gap > 1e-6 ? Math.min(gap, npc.speed * dt) / gap : 0
+    const next = { x: npc.x + dx * step, z: npc.z + dz * step, radius: npc.radius }
+    // Bikes and students (`traffic`, footprints near the NPC) brake or step
+    // aside for a named character, and the character waits for one in its path.
+    // A bike braking for someone in its lane waits for them, so after a second
+    // the character steps aside (up to 1.2 m, away from the blocking body) to
+    // let it pass, and stays aside until the way to the stop is clear.
+    const away = npc.giveWay
+    const ahead = away && gap > 1e-6
+      ? [.4, .8, 1.2, 1.6].map(d => ({ x: npc.x + dx / gap * d, z: npc.z + dz / gap * d, radius: npc.radius }))
+      : []
+    const blocker = traffic.find(body => (overlapsWalker(body, next, .02) && !overlapsWalker(body, npc, .02)) ||
+      ahead.some(point => overlapsWalker(body, point, .02)))
+    const inWay = !!blocker
+    const blocked = yielding(walker) || yielding(escort) || inWay
+    // A bike whose lane this character stands in, ahead of it: it brakes and
+    // waits for them, whatever they are waiting for themselves.
+    const laneBike = traffic.find(body => {
+      if (body.ax === undefined || !(body.dx || body.dz)) return false
+      const length = Math.hypot(body.dx, body.dz), fx = body.dx / length, fz = body.dz / length
+      const ox = npc.x - (body.ax + body.dx / 2), oz = npc.z - (body.az + body.dz / 2)
+      const ahead = ox * fx + oz * fz, across = ox * fz - oz * fx
+      return ahead > -length / 2 && ahead < 7 && Math.abs(across) < body.radius + npc.radius + .1
+    })
+    npc.trafficWait = blocked && (inWay || laneBike) ? (npc.trafficWait ?? 0) + dt : 0
+    if (!inWay && !laneBike) npc.giveWay = null
+    const cause = laneBike ?? blocker
+    // Step aside at once when the bike blocking this step is the one waiting for
+    // them; otherwise after a second of waiting.
+    if (cause && (blocker === laneBike || npc.trafficWait > 1) && gap > 1e-6 && (npc.giveWay?.moved ?? 0) < 1.2) {
+      // Sideways off a bike's centreline, or across the way to the stop for a
+      // student. Away from the blocker first, the other way if that is blocked.
+      let lx = -dz / gap, lz = dx / gap, cx = cause.x, cz = cause.z
+      if (cause.ax !== undefined && (cause.dx || cause.dz)) {
+        const length = Math.hypot(cause.dx, cause.dz)
+        lx = -cause.dz / length
+        lz = cause.dx / length
+        cx = cause.ax + cause.dx / 2
+        cz = cause.az + cause.dz / 2
+      }
+      const preferred = Math.sign((npc.x - cx) * lx + (npc.z - cz) * lz) || 1
+      const move = Math.min(npc.speed * dt, 1.2 - (npc.giveWay?.moved ?? 0))
+      for (const side of npc.giveWay?.side ? [npc.giveWay.side] : [preferred, -preferred]) {
+        const aside = { x: npc.x + lx * side * move, z: npc.z + lz * side * move, radius: npc.radius }
+        const ground = groundAt?.(aside.x, aside.z, npc.y)
+        if (groundAt && (ground === undefined || Math.abs(ground - npc.y) >= .12)) continue
+        if (traffic.some(body => overlapsWalker(body, aside, .02))) continue
+        npc.x = aside.x
+        npc.z = aside.z
+        npc.giveWay = { side, moved: (npc.giveWay?.moved ?? 0) + move }
+        npc.yaw = turn(npc.yaw, Math.atan2(dx, dz), 10, dt)
+        break
+      }
+      npc.giveWay ??= { side: 0, moved: 0 }
+    }
     if (gap < .05) {
       npc.x = tx
       npc.z = tz
@@ -385,8 +479,12 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
     drainEvents() { return events.splice(0) },
     /** The NPC walking with or guiding the walker, if any. */
     get escort() { return npcs.find((npc) => npc.escort && npc.escort.kind !== 'home') ?? null },
-    /** Starts a guide along route points [[x, z]…] to `placeId`. */
-    startGuide(id, points, placeId, canJoin) {
+    /**
+     * Starts a guide along route points [[x, z]…] to `placeId`. `join(from, to)`
+     * may plan a short path ([[x, z]…]) for a guide who cannot step straight
+     * onto the route, round a wall or a kerb, say.
+     */
+    startGuide(id, points, placeId, canJoin, join) {
       const npc = byId.get(id)
       if (!npc || points.length < 1) return null
       // Join ahead where possible, or use the walker's first waypoint to
@@ -394,7 +492,12 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
       if (canJoin) {
         const from = [npc.x, npc.z]
         if (points.length > 1 && canJoin(points[1], from)) points = points.slice(1)
-        else if (!canJoin(points[0], from)) return null
+        else if (!canJoin(points[0], from)) {
+          const target = points.length > 1 ? 1 : 0
+          const path = join?.(from, points[target])
+          if (!path || path.length < 2) return null
+          points = [...path, ...points.slice(target + 1)]
+        }
       }
       for (const other of npcs) if (other !== npc && other.escort && other.escort.kind !== 'home') sendHome(other)
       npc.escort = { kind: 'guide', path: points.map(([x, z]) => [x, z]), index: 0, placeId, arrived: false, wait: 0 }
@@ -438,12 +541,13 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
       const motion = distance ? { x: (walker.x - lastWalker.x) / distance, z: (walker.z - lastWalker.z) / distance } : null
       lastWalker = walker ? { x: walker.x, y: walker.y, z: walker.z, relocations: walker.relocations } : null
       const escort = this.escort
+      const holding = npcs.some(npc => npc.talkingTo === 'walker')
       for (const npc of npcs) {
         if (npc.escort && npc.talkingTo !== 'walker') {
           if (jumped && npc.escort.kind === 'follow') { npc.escort.trail.length = 0; npc.escort.jumped = true }
           const obstacles = space && npc.escort.kind === 'guide'
             ? [...this.obstaclesNear(npc), ...trafficNear(npc)] : []
-          const event = updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed, motion, canPair, space, obstacles })
+          const event = updateEscort(npc, dt, walker, { snapBehind, groundAt, walkerSpeed, motion, canPair, space, obstacles, holding })
           if (event) events.push({ type: event, npc })
           // A guide left behind, or one who has arrived and waited, heads home.
           if (event === 'gave-up' || (npc.escort?.kind === 'guide' && npc.escort.arrived && npc.escort.wait <= 0)) sendHome(npc)
@@ -455,7 +559,8 @@ export function createNpcSimulation(roster, { snap, seed = 7, groundAt = () => u
         const far = walker && Math.hypot(npc.x - walker.x, npc.z - walker.z) > farDistance
         npc.sleep += dt
         if (far && npc.sleep < .5) continue
-        updateNpcState(npc, npc.sleep, walker, random, time, groundAt, hour, escort)
+        const traffic = npc.state === 'walk' ? trafficNear(npc) : []
+        updateNpcState(npc, npc.sleep, walker, random, time, groundAt, hour, escort, traffic)
         npc.sleep = 0
       }
       // Sample both partners after the simulation step so a new activity is

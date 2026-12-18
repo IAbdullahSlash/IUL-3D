@@ -74,3 +74,25 @@ test('both rigs have backpack choices using the existing animation sets', () => 
   }
   assert.deepEqual([...rigs].sort(), ['men', 'women'])
 })
+
+test('restored progress with a gap does not skip a stop', () => {
+  // Reproduction from the Codex review: a saved lawn check-in without the library.
+  const store = new Map([['iul.walk.journal.v1', JSON.stringify(['sana', 'sana/garden'])]])
+  const storage = () => ({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) })
+  const journal = createWalkJournal(storage)
+  const reading = outings.find(o => o.host === 'sana')
+  assert.equal(journal.progress(reading), 0)
+  assert.ok(journal.arrive(reading, 'library'))
+  assert.equal(journal.progress(reading), 1, 'the lawn still needs a visit')
+  assert.ok(journal.arrive(reading, 'garden'))
+  assert.equal(journal.progress(reading), 2)
+})
+
+test('check-ins for an activity that was never started are not restored', () => {
+  const store = new Map([['iul.walk.journal.v1', JSON.stringify(['sana/library'])]])
+  const storage = () => ({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) })
+  const journal = createWalkJournal(storage)
+  const reading = outings.find(o => o.host === 'sana')
+  assert.equal(journal.started(reading), false)
+  assert.equal(journal.progress(reading), 0)
+})

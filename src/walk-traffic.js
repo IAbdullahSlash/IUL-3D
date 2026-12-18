@@ -29,7 +29,10 @@ export function bikePace(bike, walker, motion, dt, others = []) {
     const dx = person.x - bike.x, dz = person.z - bike.z
     const ahead = dx * fx + dz * fz
     if (ahead < 0 || ahead > 7) return
-    const clearance = bike.radius + person.radius + .22
+    // The visitor gets a margin for stepping into the lane. Others (named
+    // characters, students) stop the bike only if it would actually touch them;
+    // someone standing beside the lane must not hold a bike there.
+    const clearance = bike.radius + person.radius + (person === walker ? .22 : .02)
     const gap = ahead - bike.halfLength - clearance
     const across = dx * fz - dz * fx
     // A pedestrian already alongside the frame needs the bike to clear the
@@ -46,7 +49,8 @@ export function bikePace(bike, walker, motion, dt, others = []) {
   // One cue per approach. Ignore braking for someone else and use a
   // separate release threshold so small steering corrections stay quiet.
   bike.brakingForVisitor = target < (bike.brakingForVisitor ? 1 : .85)
-  for (const other of others) yieldTo(other, 0, 0)
+  // Named characters carry their velocity (actors.update); others count as still.
+  for (const other of others) yieldTo(other, other.vx ?? 0, other.vz ?? 0)
   bike.pace = Math.min(target, (bike.pace ?? 1) + dt * 1.4)
   return bike.pace
 }
@@ -68,7 +72,10 @@ function atNarrowing(actor, person, lateralX, lateralZ, canStand) {
 /** Keep one passing side until clear. A blocked pass waits in place. */
 export function steerPastWalker(actor, previous, walker, dt, canStand, others = [], occupied = []) {
   const original = { x: actor.x, z: actor.z }
-  if (Math.hypot(actor.x - walker.x, actor.z - walker.z) > obstacleRange && !actor.sideShift) return true
+  // Far from the visitor, steer only round other people in range (named
+  // characters, an escort): otherwise keep to the lane at no extra cost.
+  const near = person => Math.abs(actor.x - person.x) < obstacleRange && Math.abs(actor.z - person.z) < obstacleRange
+  if (Math.hypot(actor.x - walker.x, actor.z - walker.z) > obstacleRange && !actor.sideShift && !others.some(near)) return true
   const lateralX = Math.cos(actor.yaw), lateralZ = -Math.sin(actor.yaw)
   const path = actorFootprint(actor)
   // In the immediate vicinity, also leave space for students who have already

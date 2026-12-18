@@ -34,6 +34,14 @@ export function createWalkJournal(storage = () => globalThis.localStorage) {
     if (Array.isArray(ids)) {
       saved = true
       for (const id of ids) if (known.has(id)) recorded.add(id)
+      // Check-ins happen in order. Drop any after a gap (an edited or partly
+      // written save) so no stop of an outing is skipped.
+      for (const outing of outings) {
+        // Check-ins without the activity having been started are not progress.
+        if (!recorded.has(outing.host)) for (const stop of outing.stops) recorded.delete(outing.host + '/' + stop)
+        const first = outing.stops.findIndex(stop => !recorded.has(outing.host + '/' + stop))
+        if (first !== -1) for (const stop of outing.stops.slice(first)) recorded.delete(outing.host + '/' + stop)
+      }
     }
   } catch { /* Device storage can be unavailable even on the first read. */ }
 

@@ -219,8 +219,8 @@ export const dialogues = {
       options: [back],
     },
     spots: {
-      line: 'The Central Library when I need quiet, the Campus Lawn when I don\'t. Want me to show you the library?',
-      options: [{ label: 'Sure, show me', go: 'library' }, back],
+      line: 'The Central Library when I need quiet, the Campus Lawn when I don\'t. Want me to point you to the library?',
+      options: [{ label: 'Yes, point the way', go: 'library' }, back],
     },
   },
 

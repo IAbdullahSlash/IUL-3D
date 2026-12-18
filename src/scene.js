@@ -31,7 +31,7 @@ import {createNpcPresenter,createNpcSimulation} from './walk-npcs.js'
 import {createInteractionFocus,selectInteractable} from './walk-interactions.js'
 import {createEscortTalk} from './walk-escort.js'
 import {seatFromAnchor} from './walk-seats.js'
-import {findApproachPoint,planWalkPath} from './walk-navigation.js'
+import {planWalkPath,routeToApproach} from './walk-navigation.js'
 import {characterIds,characterPack,walkOutfits} from './character-pack.js'
 import {createAnimatedCharacter,loadCharacterPack,loadFigureLooks} from './walk-character.js'
 import {createCrowdCharacters} from './crowd-characters.js'
@@ -653,7 +653,7 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
           onWalkPosition(walkPose,t,false,null)
           walkAudio.update(walkPose,walking.interior,walking.riding,!!conversationId)
           if(!reducedMotion.matches){
-            const bike=actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand,npcSim?.escort)
+            const bike=actors.update(Math.min(dt,.12),walkPose,walking.actorCanStand,npcSim?.escort,npcSim?.npcs)
             if(bike && !conversationId && !walking.interior && bikeNotice(bike,walkPose,t,walking.canSee,onBikeNotice))walkAudio.bikeBell()
           }
           // With reduced motion only a guide or companion moves: the walker asked for them.
@@ -1171,20 +1171,30 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
   // Walking to a person: aim 2 m short of them and re-plan about once a second
   // if they have moved more than 1.5 m.
   const chaseLimit=8
-  function walkToNpc(id,canReach,onArrive,options,replans=0){
+  function walkToNpc(id,canReach,onArrive,options,replans=0,tried=[],avoid=[]){
     const npc=npcSim?.byId.get(id), pose=walking.pose
     if(!npc || !pose)return false
-    const spot=findApproachPoint([npc.x,npc.z],[pose.x,pose.z],point=>walking.findSpawn(point,1),1.8)
-    if(!spot)return false
-    const route=planWalkPath([pose.x,pose.z],{point:[spot.x,spot.z]},canReach,options)
+    // Try each side of them until one can be reached (stairs-free, say).
+    const route=routeToApproach([npc.x,npc.z],[pose.x,pose.z],point=>walking.findSpawn(point,1),
+      point=>planWalkPath([pose.x,pose.z],{point},canReach,options),1.8,tried,avoid)
+    // A side that stalls or ends out of reach is not tried again on this walk,
+    // nor any route back through the place where it stalled.
+    const another=(stall)=>replans<chaseLimit && walkToNpc(id,canReach,onArrive,options,replans+1,
+      [...tried,[route.spot.x,route.spot.z]],stall ? [...avoid,stall] : avoid)
     if(!route || !walking.followPath(route.points,{stopShort:.3,onArrive(){
       npcChase=null
       const here=walking.pose
       if(activeWorld==='campus' && here && Math.hypot(npc.x-here.x,npc.z-here.z)<=3 && inReach(here,npc)){
         onArrive?.()
-      }else if(replans>=chaseLimit || !walkToNpc(id,canReach,onArrive,options,replans+1)){
+      }else if(!another()){
         onAutoStatus(`${npc.name} is out of reach. Move closer to talk.`)
       }
+    },onBlocked(){
+      npcChase=null
+      const here=walking.pose
+      if(another(here && [here.x,here.z]))return true
+      onAutoStatus(`${npc.name} is out of reach. Move closer to talk.`)
+      return true
     }}))return false
     npcChase={id,canReach,onArrive,options,replans,last:[npc.x,npc.z],next:performance.now()+1200}
     return true
@@ -1272,8 +1282,10 @@ export function createCampusScene(host,{onCameraChange=()=>{},onSelect=()=>{},on
     },
     /** A guide walks ahead along route points [[x, z]…] to `placeId`, waiting for the walker. */
     startGuide(id,points,placeId,stairsFree){
-      const npc=npcSim?.startGuide(id,points,placeId,(to,from)=>
-        stairsFree ? walking.isStepFree(from,to) : walking.canReach(to,from))
+      const canJoin=(to,from)=>stairsFree ? walking.isStepFree(from,to) : walking.canReach(to,from)
+      const options=stairsFree ? {stairsFree:true,stepFreeEdge:(a,b)=>walking.stepFreeEdge(a,b)} : undefined
+      const npc=npcSim?.startGuide(id,points,placeId,canJoin,
+        (from,to)=>planWalkPath(from,{point:to},(target,start)=>canJoin(target,start??from),options)?.points)
       if(npc)escortTalk.begin(npc,placeId)
       return npc
     },

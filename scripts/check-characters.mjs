@@ -101,8 +101,9 @@ try {
     assert.deepEqual(covered, [], 'covered controls at ' + width)
     await shot('guide-' + width)
   }
-  // Just far enough to leave the guide waiting, still on the same avenue.
-  await position(-170.038, -19.86)
+  // Fall back behind the gate, far enough to leave the guide waiting. A visitor
+  // who has gone ahead along the route instead is caught up with, not waited for.
+  await position(-202.364, -37.782)
   await waitForText('#walk-instruction', 'Aisha is waiting')
   assert.equal(await page.locator('#walk-solo').textContent(), 'Resume from here')
   await shot('waiting')

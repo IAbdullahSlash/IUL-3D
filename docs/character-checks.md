@@ -2,6 +2,29 @@
 
 See the [current action list](remaining-work/README.md) for production, phone, visitor and on-site checks. The dated reviews below preserve results from earlier revisions.
 
+## Character review · 18 December 2026
+
+Codex reviewed the characters and their interactions on `ef0dee8`, then reviewed the fixes. Each defect was reproduced before it was fixed. Most have a Node regression test that fails without the fix. The talk-panel list, Yusuf's wording and the directions fallback were checked in the browser or by reading the code.
+
+| Finding | Change | Check |
+| --- | --- | --- |
+| Find gave up on a person when the nearest side had no stairs-free route, as for Kabir from Gate 1 | Walking to a person tries each side in turn. A side that stalls or ends out of reach is not tried again, nor is any route back through the place where it stalled | `test/character-approach.test.js` |
+| Imran stood 17 cm inside a parked motorbike at Block D | Zoya and Imran stand 0.4 m further along, still facing each other on level ground | `test/character-placement.test.js` |
+| Moving bikes, students and walking groups could pass through a named character, including while the visitor was upstairs, and a walking character could walk into a stopped bike | Traffic and walking groups brake for and steer round all eleven characters, and a walking character waits for traffic in its path | `test/character-placement.test.js` |
+| A bike braking for a character in its lane and the character waiting for the bike could hold each other up indefinitely, and in turn stall the visitor or a guide | A character standing in a bike's lane steps sideways off it (up to 1.2 m, on level clear ground), at once when that bike blocks their own step, and stays aside until the way is clear. A guide does the same while walking or waiting. Bikes stop only for named characters they would touch, and see which way those characters are moving | `test/character-placement.test.js`, `check:guides` |
+| A visitor who overtook a guide (passing a bike, say) was treated as falling behind, so the guide slowed down, waited and gave up | The guide judges ahead or behind along the route and catches up to lead again. `check:characters` now leaves the visitor behind the guide to test waiting | `test/character-approach.test.js`, `check:guides` |
+| A guide gave up after about a minute while the visitor talked to someone else | A guide holds position, with no time counted, during any conversation | `test/walk-conversations.test.js` |
+| Faizan could offer a walk he could not start | A guide joins the route by a planned connector, up to about 28 m in Codex's sample. If even that fails, the visitor gets directions at once, and "Follow me" is said only when a guide really sets off | `test/character-approach.test.js` |
+| A saved journal with a gap, or with check-ins for an activity never started, skipped a stop | Only in-order check-ins of started activities are restored | `test/walk-journal.test.js` |
+| Nandini listed five of Block B's six departments | The talk panel lists every unit and scrolls at phone sizes | Browser check at 320 × 568, 568 × 320 and 1024 × 700 |
+| Yusuf offered to "show" the library but only pointed the way | His line and choice now say he points the way | Dialogue text |
+
+Stairs-free walks to characters from the three gates rose from 18 to 27 of 33 **planned** routes. In Codex's follower simulation with reduced motion and frozen traffic, fewer completed: 14 of 27 stairs-free and 17 of 33 ordinary. Stalls now try another side, but the follower and phone runs remain the real measure. The traffic update cost rose from 0.54 to 0.59 ms median in the Node measurement. `check:guides` now drives the guides with the same wiring as the app, and all 680 trips pass.
+
+New coverage in `test/character-coverage.test.js`: the cast register matches every character, role, base and guide destination. Every place a dialogue option points to exists. Every guide destination is walkable from each of the guide's stops. At every quarter hour each character picks an activity it can do. It checks place IDs, not every mention of a place in the dialogue text.
+
+These are Node simulations on the real collision space plus a few browser checks. They do not replace the W25 phone runs or the W08 visitor trials. Codex also listed longer escort life-cycle, Block B transition and talk-accessibility tests. They are not yet automated.
+
 ## Phone and access checks · 16 December 2026
 
 **W25** remains open for physical Android Chrome and iPhone Safari. The public `?walkCheck=1` link starts at Gate 1 and offers an opt-in tour. The timer measures 15 active minutes even if the tour finishes earlier. A foreground stall of more than a second used to restart the graphics controller on every sample. Auto now counts repeated stalls, keeps isolated pauses out of its decision and still discards hidden-tab time. The exported statistics retain slow frames, including during tier changes. Each five-minute summary shows how the walk changed over time. A change in frame time alone cannot establish device temperature.

@@ -934,12 +934,12 @@ function routeFromHere(to, tour = null, stairsFree = state.stairsFree, guide = n
     return false
   }
   const escort = scene.escort
-  if (guide) {
-    if (!scene.startGuide(guide.id, route.points, to, stairsFree)) {
-      showWalkMessage(`${guide.name} can’t join this path. Ask for directions instead.`)
-      return false
-    }
-  } else if (escort?.kind === 'guide') scene.sendHome(escort.id)
+  if (guide && !scene.startGuide(guide.id, route.points, to, stairsFree)) {
+    // No way for the guide to join from here: give the directions instead of a dead end.
+    showNpcSpeech({ name: guide.name, line: `I can’t walk this way with you. Here are directions to ${byId(to).shortName}.` })
+    guide = null
+  }
+  if (!guide && escort?.kind === 'guide') scene.sendHome(escort.id)
   activeTour = tour
   if (walkRoutePicker.open) walkRoutePicker.close()
   // A route from here replaces the planner's route: leaving walk mode must not
@@ -1421,7 +1421,8 @@ function renderTalk(npc, line, placeId, choices = walkTalkChoices) {
   $('#walk-talk-line').textContent = line
   const units = placeId ? buildingProfiles[placeId]?.units ?? [] : []
   const list = $('#walk-talk-units')
-  list.replaceChildren(...units.slice(0, 5).map((unit) => {
+  // Every unit, so a building with six departments lists all six.
+  list.replaceChildren(...units.map((unit) => {
     const item = document.createElement('li')
     item.textContent = unit.location ? `${unit.name} · ${unit.location}` : unit.name
     return item
@@ -1507,7 +1508,7 @@ function chooseWalkTalkOption(index) {
   const route = option.route ?? option.go
   if (option.tour) routeFromHere(firstDayTour[0], { index: 0 })
   else if (option.guide && routeFromHere(option.guide, null, state.stairsFree, npc)) {
-    showNpcSpeech({ name: npc.name, line: `Follow me to ${byId(option.guide).shortName}. I’ll wait if you stop.` })
+    if (scene.escort?.id === npc.id && scene.escort.kind === 'guide') showNpcSpeech({ name: npc.name, line: `Follow me to ${byId(option.guide).shortName}. I’ll wait if you stop.` })
   } else if (option.join) {
     if (scene.startCompanion(npc.id)) showNpcSpeech({ name: npc.name, line: 'Sure, let’s go! You lead the way.' })
   } else if (option.leave) {

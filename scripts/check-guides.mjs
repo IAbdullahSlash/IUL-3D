@@ -10,6 +10,7 @@ import { campusPaths } from '../src/campus-site.js'
 import { createNavigationSession } from '../src/navigation-session.js'
 import { getRouteFromPoint, places } from '../src/places.js'
 import { createNpcSimulation } from '../src/walk-npcs.js'
+import { planWalkPath } from '../src/walk-navigation.js'
 import { campusWalkSpace } from './campus-walk-space.mjs'
 import { actorFootprint, overlapsWalker } from '../src/walk-traffic.js'
 import { createWalkingView } from '../src/walking.js'
@@ -79,7 +80,9 @@ function run({ id, to }, seed, count) {
     const canReach = (point, from) => view.canReach(point, from)
     const route = getRouteFromPoint(origin, to, canReach)
     assert.ok(route, 'No route')
-    assert.ok(sim.startGuide(id, route.points, to, canReach), 'Guide could not join')
+    // As the app does: a guide who cannot step onto the route joins by a short path.
+    const join = (from, target) => planWalkPath(from, { point: target }, (p, start) => canReach(p, start ?? from))?.points
+    assert.ok(sim.startGuide(id, route.points, to, canReach, join), 'Guide could not join')
     if (count) group.push(...queue(route.points, seed, count))
     const nav = createNavigationSession(route, { name: to }, { canArrive: (_, end) => view.canReach(end) })
     let announcements = 0, arrivals = 0, guideArrivals = 0
@@ -89,7 +92,7 @@ function run({ id, to }, seed, count) {
       const obstacles = nearby(view.pose)
       assert.ok(!overlaps(view.pose, obstacles), 'Visitor overlapped traffic')
       view.update(dt, obstacles)
-      traffic?.update(dt, view.pose, view.actorCanStand, sim.escort)
+      traffic?.update(dt, view.pose, view.actorCanStand, sim.escort, sim.npcs)
       sim.update(dt, view.pose, { hour: 12 })
       assert.ok(!overlaps(guide, nearby(guide)), 'Guide overlapped traffic')
       const state = nav.update(view.pose, time * 1000)
