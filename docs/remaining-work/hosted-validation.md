@@ -7,7 +7,7 @@ On 17 December 2026 GitHub returned the same full SHA for `main` and `characters
 ## Establish the version
 
 1. In Vercel, open the IUL-3D project and record the current production deployment, the **characters** preview and the last working production deployment. Keep full deployment IDs and private dashboard details in the release record. Use the preview for **characters**, not the preview for this documentation branch. A Git branch does not prove a preview exists: on 17 December the `characters` branch alias redirected to Vercel sign-in, so confirm the preview and its commit in the dashboard before testing it.
-2. In a local clone with Node.js 22.12 or newer, check the live refs. The production revision to expect is the commit the field candidate tag points to: `git rev-parse 'field-candidate-2026-12-18^{}'` (with the quotes in PowerShell too). The 17 December checks below used `4789567`. If a branch moves, compare the changes and record the expected SHA for each target independently.
+2. In a local clone with Node.js 22.12 or newer, check the live refs. The production revision to expect is the commit the field candidate tag points to: `git rev-parse 'field-candidate-2026-12-18b^{}'` (with the quotes in PowerShell too). The 17 December checks below used `4789567`. If a branch moves, compare the changes and record the expected SHA for each target independently.
 3. Try each URL in a fresh browser. Record redirects, authentication, failed assets, console errors, whether WebGL loads and any visible fallback. Keep production and preview evidence in separate directories.
 
 ```sh
@@ -25,7 +25,7 @@ Stamp the build with `VITE_CAMPUS_REVISION` as above, or the local check cannot 
 The commands below use Bash. Run the production command from the repository root. Use the expected hash that Vercel assigns to the target, never a hash guessed from the served file.
 
 ```sh
-expected="$(git rev-parse 'field-candidate-2026-12-18^{}')"
+expected="$(git rev-parse 'field-candidate-2026-12-18b^{}')"
 captures="$(mktemp -d)"
 mkdir -p "$captures/production" "$captures/characters"
 CAMPUS_CAPTURE_DIR="$captures/production" npm run check:deployment -- https://iul-3d.vercel.app/ "$expected"

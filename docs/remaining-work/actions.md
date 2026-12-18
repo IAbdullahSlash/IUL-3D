@@ -157,7 +157,7 @@ Live decision, regression checks and conditional recovery.
   - When the build changes · Release · Conditional
 
 - [ ] **REL.03 · Release** — Record a keep, fix or rollback decision based on the observed release.
-  - Document the decision and follow-up owner. `main` serves the field candidate (`field-candidate-2026-12-18`). See the [draft](release-review-draft.md).
+  - Document the decision and follow-up owner. `main` serves the field candidate (`field-candidate-2026-12-18b`). See the [draft](release-review-draft.md).
   - After review · Sign-off · Open
 
 - [ ] **REL.04 · Release** — Verify the production domain, including cold and returning visits and the essential flows on phones.

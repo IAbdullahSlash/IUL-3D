@@ -6,12 +6,12 @@
 
 ## REL.01 · Evidence against the intended release
 
-| Release | Production build of `main`, tagged `field-candidate-2026-12-18`. Application code as `4ac59c9`. |
+| Release | Production build of `main`, tagged `field-candidate-2026-12-18b`. Application code as `d7ed906`, which includes the 18 December character fixes. |
 | --- | --- |
-| Passed | `check:deployment` and `check:hosted` against production. Desktop W27V.04 to W27V.06 and REL.04. Keyboard-only navigation. The 12-step release check list on `47d09e4`. |
+| Passed | `check:deployment` and `check:hosted` against production with `d7ed906` live (and earlier with `4ac59c9`). 347 unit tests, 680 guided trips and the route check on `d7ed906`. Desktop W27V.04 to W27V.06 and REL.04. Keyboard-only navigation. The 12-step release check list on `47d09e4`. |
 | Outstanding | Physical Android and iPhone runs (W25). Visitor trials (W08). Campus access confirmation (W27A). The protected `characters` preview and deployment identifiers (W27V.01 to W27V.03, W27V.07). |
 | Known limitations | A hostel fork can briefly show "off route" when a walker drifts (the fix is on branch `hairpin-matching`, not merged). Modeled steps only: accessible entrances still need confirming with the university. |
-| Recovery | The previous production build `6ba0fbf` is archived with its checksum and loads. Vercel's own rollback is preferred. |
+| Recovery | The preceding candidate `field-candidate-2026-12-18` (`4ac59c9` code) can be restored with Vercel's rollback. The older build `6ba0fbf` is archived with its checksum and loads. |
 | Risk assessment | *pending: release owner* |
 
 ## REL.03 · Recommended disposition
@@ -25,7 +25,3 @@
 | Date | *pending* |
 | Follow-up owner | *pending* |
 | Deferred items, with reasons | *pending* |
-
-## Not yet on production
-
-`workstation` has character fixes from the 18 December review that are not live: walking to a person from another side, the Block D pair placement, traffic and walking characters avoiding each other, guides waiting during other conversations, guides joining by a short path, gapped journal restores, and all Block B departments in conversation. Merging them changes the production build, so freeze a new candidate if they ship before field testing.
