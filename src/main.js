@@ -1668,6 +1668,9 @@ function openSharedWalk() {
   if (startWalking({ view }, 'Shared viewpoint')) {
     document.querySelector('dialog[open]')?.close()
     closeDrawer()
+    // The link has done its job. Drop it from the address (without a history
+    // entry), so a reload returns to the map and the same link opens again.
+    history.replaceState(history.state, '', location.pathname + location.search)
   }
 }
 function jumpWalking() {

@@ -128,12 +128,24 @@ try {
     const label = page.locator('#walk-origin')
     if (view.world) await label.filter({ hasText: /Level 1.*B139/ }).waitFor()
     else await label.waitFor({ state: 'hidden' })
+    assert.equal(new URL(page.url()).hash, '', 'an opened share link leaves the address')
     const restored = await spot()
     assert.equal(restored.world, view.world)
     for (const key of ['x', 'y', 'z', 'heading', 'pitch', 'zoom']) {
       assert.ok(Math.abs(restored[key] - view[key]) < .001, key + ' did not survive link restoration')
     }
   }
+  // The same link opens again in the same tab, and leaving Walk then reloading returns to the map.
+  await tap('walk-pause')
+  await tap('walk-exit')
+  await page.locator('#walk-hud').waitFor({ state: 'hidden' })
+  await page.evaluate(encoded => { location.hash = new URLSearchParams({ walk: encoded }).toString() }, encodeWalkView(start))
+  await page.locator('#walk-hud').waitFor()
+  await tap('walk-pause')
+  await tap('walk-exit')
+  await page.reload()
+  await page.locator('.map-loading').waitFor({ state: 'hidden' })
+  assert.ok(await page.locator('#walk-hud').isHidden(), 'a reload after leaving Walk shows the map')
   console.log('Production app restored both Block B Level 1 and original campus share links.')
   assert.deepEqual(errors, [])
   console.log('Frame statistics and both phone orientations passed for 11 people and 24 indoor destinations.')
