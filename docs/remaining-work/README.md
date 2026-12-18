@@ -18,6 +18,8 @@ The workbook is a 17 December snapshot. The [action tracker](registers/actions.c
 
 **[Download the 17-sheet Excel workbook](https://github.com/IAbdullahSlash/IUL-3D/raw/refs/heads/workstation/docs/remaining-work/Walk-remaining-work.xlsx)** · [Browse individual CSV files](registers)
 
+**Field testers start with the [frozen test candidate](candidate.md).** It names the one build, address and revision to check before every session.
+
 ## How to use this folder
 
 1. Open the [action list](actions.md), use the workbook or copy the [editable CSV](registers/actions.csv) into a spreadsheet. The workbook’s **Start** tab links to every sheet. It counts completed actions and scores the five visitor trials. Blue columns hold your observations. Choose an owner for each active item. Each row gives the evidence needed. Conditional actions apply only when triggered.

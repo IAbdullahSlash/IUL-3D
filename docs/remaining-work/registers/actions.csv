@@ -1,5 +1,5 @@
 Action,Priority,Suggested role,Work,Evidence to close,Timing,Record in,Status,Assignee,Evidence or issue,Date
-W25.01,High,QA,Select the candidate and align test conditions.,"Record full SHA, device, OS, browser, battery, heat and settings.",Before timing,Phone runs,Open,,,
+W25.01,High,QA,Select the candidate and align test conditions.,"Record full SHA, device, OS, browser, battery, heat and settings.",Before timing,Phone runs,Partial,,Candidate frozen: candidate.md and tag field-candidate-2026-12-18. Device conditions are recorded per run by testers.,2026-12-18
 W25.02,High,Android tester,Run the guided walk on physical Android Chrome.,"900 active seconds, rotation, two thumbs, steering release, guide and outfit. Save original JSON.",Build identified,Phone runs,Open,,,
 W25.03,High,iOS tester,Repeat the trip on a physical iPhone in Safari.,"900 active seconds and a separate export. Verify touch, rotation and saving on iOS.",Same build,Phone runs,Open,,,
 W25.04,High,QA,"Visit Gate 1, canteen, Block B, ground and return. Test a library doorway and a crossing.","Log crowds, thresholds, handoff and control issues with scene and device.",Both phones,Manual checks,Open,,,

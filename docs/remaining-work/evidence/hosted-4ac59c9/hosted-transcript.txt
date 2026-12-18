@@ -1,0 +1,12 @@
+REL.04 cold visit: 200 · HTML cache-control: public, max-age=0, must-revalidate
+  after the jump to block-d: Continue to Block D · 10 m remaining
+W27V.04 Gate 1 → Block D: declined, guided by Aisha, detoured via the canteen, one arrival with place details.
+W27V.05 six rooms planned from Gate 1 and from the OPD, through West Entrance and East Entrance
+W27V.05 B139 share link restored Level 1; the OPD trip leaves by the East Entrance
+  after the jump to girls-hostel: Continue to Girls Hostel · 8 m remaining
+W27V.06 both lobby stair warnings and the hostel visitor note shown.
+W27V.06 journal: no storage without consent, none in share links, cleared on reset.
+W27V.06 recorded, replayed and ended a walk; exported a valid 11.6 MB GLB.
+REL.04 address after leaving Walk: clean
+REL.04 returning visit: map, no stale walk, dialog or journal; Walk enters again.
+Keyboard only: reached Walk, opened route, talk and Find, paused and exited, with focus returned each time.

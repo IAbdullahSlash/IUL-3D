@@ -23,6 +23,11 @@ const journalKey = 'iul.walk.journal.v1'
 let browser, current
 const log = (...a) => console.log(...a)
 
+// JavaScript draws the page, so wait for the Walk button before the map overlay.
+async function ready(page) {
+  await page.locator('[data-action="walk"]').first().waitFor({ state: 'attached' })
+  await page.locator('.map-loading').waitFor({ state: 'hidden' })
+}
 async function open(context) {
   const page = await context.newPage()
   current = page
@@ -32,7 +37,7 @@ async function open(context) {
   page.on('response', r => { if (r.status() >= 400 && new URL(r.url()).origin === new URL(url).origin) errors.push(r.status() + ' ' + new URL(r.url()).pathname) })
   const response = await page.goto(url, { waitUntil: 'domcontentloaded' })
   assert.ok(response.ok(), 'Server returned ' + response.status())
-  await page.locator('.map-loading').waitFor({ state: 'hidden' })
+  await ready(page)
   assert.equal(await page.evaluate(() => '__atlasDebug' in window), false, 'production build')
   return { page, errors, response }
 }
@@ -156,18 +161,23 @@ try {
   // W27V.05 · Block B: room search picks a front door, the B139 link restores
   // Level 1, and a trip to the OPD leaves by a front door.
   await act(page, 'clear-walk-guidance')
-  await jump(page, 'gate')
+  // Plan every modeled room from two sides of campus. Each plan must enter by a
+  // front entrance, and between them both entrances must be used.
   const doors = new Set()
-  for (const code of ['B008', 'B009', 'B017', 'B115', 'B117', 'B139']) {
-    await find(page, code, 'room', code)
-    await page.locator('#walk-instruction').filter({ hasText: /Enter Block B · / }).waitFor()
-    doors.add((await text(page, '#walk-instruction')).replace('Enter Block B · ', ''))
-    await page.locator('#walk-room-go').or(page.locator('#walk-instruction')).first().waitFor()
-    await page.keyboard.press('w') // a step takes over the automatic walk
-    await act(page, 'clear-walk-guidance')
+  for (const start of ['gate', 'opd']) {
+    await jump(page, start)
+    for (const code of ['B008', 'B009', 'B017', 'B115', 'B117', 'B139']) {
+      await find(page, code, 'room', code)
+      await page.locator('#walk-instruction').filter({ hasText: /Enter Block B · / }).waitFor()
+      const door = (await text(page, '#walk-instruction')).replace('Enter Block B · ', '')
+      assert.match(door, /^(West|East) Entrance$/, 'a front entrance for ' + code)
+      doors.add(door)
+      await page.keyboard.press('w') // a step takes over the automatic walk
+      await act(page, 'clear-walk-guidance')
+    }
   }
   assert.equal(doors.size, 2, 'both front entrances used: ' + [...doors].join(', '))
-  log('W27V.05 six rooms planned from Gate 1 through', [...doors].join(' and '))
+  log('W27V.05 six rooms planned from Gate 1 and from the OPD, through', [...doors].join(' and '))
   const router = createBlockBRouter(createBlockBInteriorSpace())
   const room = router.route(getBlockBPortals()[0].interior.spawn, 'B139').path.at(-1)
   const indoor = { x: room.x, y: room.y, z: room.z, heading: 1, pitch: -.12, zoom: 4, world: 'block-b' }
@@ -230,14 +240,22 @@ try {
   if (!await page.locator('#walk-pause-dialog[open]').count()) await pause(page)
   log('W27V.06 journal: no storage without consent, none in share links, cleared on reset.')
 
+  // Record on the open ground, where walking forward is never blocked by a wall.
+  await act(page, 'resume-walk')
+  await jump(page, 'ground')
+  await pause(page)
   await act(page, 'walk-spots')
   await act(page, 'record-walk')
   await page.locator('#walk-pause-dialog').waitFor({ state: 'hidden' })
   await page.locator('#viewport').focus()
-  // Jog for long enough to cover 2 m even at well under one frame a second.
+  // Jog with repeated keydowns, as a held key sends. Walk resumes on the next
+  // drawn frame after a dialog closes, which software WebGL can delay by
+  // seconds, and a single keydown sent while paused is ignored.
   await page.keyboard.down('Shift')
-  await page.keyboard.down('w')
-  await page.waitForTimeout(20_000)
+  for (let t = 0; t < 30_000; t += 500) {
+    await page.keyboard.down('w')
+    await page.waitForTimeout(500)
+  }
   await page.keyboard.up('w')
   await page.keyboard.up('Shift')
   await pause(page)
@@ -265,7 +283,7 @@ try {
   // Walk (check:phone covers the reload). A returning visitor opens the plain address.
   log('REL.04 address after leaving Walk:', new URL(page.url()).hash ? 'still has the shared #walk hash' : 'clean')
   await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await page.locator('.map-loading').waitFor({ state: 'hidden' })
+  await ready(page)
   const leftover = await page.evaluate(k => ({ walking: !document.querySelector('#walk-hud').hidden, journal: localStorage.getItem(k), dialogs: document.querySelectorAll('dialog[open]').length }), journalKey)
   assert.deepEqual(leftover, { walking: false, journal: null, dialogs: 0 })
   await walkMode(page)

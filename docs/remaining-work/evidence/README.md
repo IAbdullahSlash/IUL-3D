@@ -44,6 +44,8 @@ The captures come from software WebGL, so their frame times say nothing about ph
 | Cold load of the production build, phone size, CPU slowed 4× | Fast 4G: header at 1.1 s, map ready at 14.3 s. Slow 4G: header at 14.6 s, map ready at 14.7 s. 0.63 MB transferred, 26 MB JS heap. The page stays blank until the main script arrives, because JavaScript draws the header. Software WebGL inflates the time to map ready. |
 | Share link address | **Fixed after these checks:** an opened `#walk=` link used to stay in the address, so a reload after leaving Walk reopened that spot and the same link could not open again. `check:phone` covers the fix. |
 
+After the merge, production served `4ac59c9`. `check:deployment` and `check:hosted` both passed against it end to end, including the cleared share-link address ([transcripts and captures](hosted-4ac59c9)). That build, with documentation-only changes since, is the [field test candidate](../candidate.md).
+
 The desktop passes do not replace the phone portions of W27V.04 to W27V.06 or REL.04.
 
 ## Engineering retests · 17 December 2026
