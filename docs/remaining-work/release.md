@@ -6,6 +6,7 @@
 
 | Record | Verified scope |
 | --- | --- |
+| `field-candidate-2026-12-18` | Production from 18 December: `main` after merging `workstation`. Application code as `4ac59c9`, verified with `check:deployment` and `check:hosted`. See the [candidate](candidate.md). |
 | `4789567213f10e50bff5d90cd20b56a737be8315` | GitHub returned this commit for both `main` and `characters` on 17 December 2026. No merge between those heads is outstanding. |
 | `6ba0fbf210e91c015f627b9da277189ee8b6b3c8` | Earlier main revision and production until 16 December. A static build of it is archived with its checksum (see step 2 under [restoration](#if-restoration-is-required)). Confirm the true last working production deployment in Vercel before rollback. |
 | `workstation` | Remaining-work documentation plus application fixes (companion catch-up, guide check-in, share-link address) and `check:hosted`. Merged into `main` on 18 December. Use the deployed application hash for the live checks. |

@@ -18,6 +18,7 @@
     "check:phone": "node scripts/check-phone.mjs",
     "check:deployment": "node scripts/check-deployment.mjs",
     "check:hosted": "node scripts/check-hosted.mjs",
+    "check:detours": "node scripts/check-detour-review.mjs",
     "check:field": "node scripts/check-field.mjs",
     "measure:walk": "node scripts/measure-walk.mjs",
     "measure:stride": "node scripts/measure-stride.mjs",

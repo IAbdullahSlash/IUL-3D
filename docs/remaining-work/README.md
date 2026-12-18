@@ -4,7 +4,7 @@
 
 Walk has three open items in the [27-item plan](registers/plan.csv). This folder breaks them and the release follow-up into [36 actions](actions.md). The work spans digital navigation, device performance and permission to enter real buildings. Keep a separate record for each.
 
-**Start with the live site.** At the last remote check, `main` and `characters` both pointed to `4789567`. There is no remaining merge between those revisions. Vercel reported success twice. The deployment status alone cannot establish which build a visitor receives. Verify the served revision on [production](https://iul-3d.vercel.app/) and the characters preview before comparing phones.
+**Start with the live site.** On 18 December `workstation` was merged into `main`. [Production](https://iul-3d.vercel.app/) serves the [field test candidate](candidate.md), tagged `field-candidate-2026-12-18`. The deployment status alone cannot establish which build a visitor receives. Compare the served revision with the tag (`git rev-parse 'field-candidate-2026-12-18^{}'`) before comparing phones. Later work on `workstation` is not live until it is merged again.
 
 | Work | Current evidence | What closes it |
 | --- | --- | --- |

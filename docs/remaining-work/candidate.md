@@ -16,7 +16,7 @@
 
 ## Before each session
 
-1. Open the address in a fresh tab. In **Pause → Settings → Check performance**, the downloaded JSON must report the revision the tag points to (`git rev-parse field-candidate-2026-12-18`, or the tag's page on GitHub). Any other revision is a different build: stop and record it.
+1. Open the address in a fresh tab. In **Pause → Settings → Check performance**, the downloaded JSON must report the revision the tag points to (`git rev-parse 'field-candidate-2026-12-18^{}'`, or the commit on the tag's page on GitHub). Any other revision is a different build: stop and record it.
 2. Note the device, OS, browser version, battery level, room temperature and graphics setting in the [phone runs](templates/phone-runs.csv) template.
 3. Keep sound, reduced motion and comfort view as the protocol for that run specifies. Change nothing else between devices.
 
